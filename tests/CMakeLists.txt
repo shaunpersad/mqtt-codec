@@ -1,0 +1,6 @@
+project(mqtt_codec)
+
+set(CMAKE_CXX_STANDARD 14)
+
+add_executable(tests_run types/binary/mqtt_binary_decode.cpp types/int2/mqtt_int2_decode.cpp types/int4/mqtt_int4_decode.cpp types/intv/mqtt_intv_decode.cpp types/utf8_string/mqtt_utf8_string_decode.cpp)
+target_link_libraries(tests_run mqtt_codec)

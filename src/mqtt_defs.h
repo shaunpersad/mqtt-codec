@@ -1,0 +1,349 @@
+#ifndef MQTT_CODEC_MQTT_DEFS_H
+#define MQTT_CODEC_MQTT_DEFS_H
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+#include <sys/types.h>
+
+#if defined(_WIN32) && !defined(__MINGW32__) && \
+  (!defined(_MSC_VER) || _MSC_VER<1600) && !defined(__WINE__)
+#include <BaseTsd.h>
+#include <stddef.h>
+typedef __int8 int8_t;
+typedef unsigned __int8 uint8_t;
+typedef __int16 int16_t;
+typedef unsigned __int16 uint16_t;
+typedef __int32 int32_t;
+typedef unsigned __int32 uint32_t;
+typedef __int64 int64_t;
+typedef unsigned __int64 uint64_t;
+#else
+#include <stdint.h>
+#endif
+
+/**
+ * FUNCTION RESULTS
+ */
+typedef enum mqtt_result {
+  MQTT_RESULT_CONTINUE = -2,
+  MQTT_RESULT_ERROR = -1,
+  MQTT_RESULT_IGNORE = 0,
+  MQTT_RESULT_DONE = 1
+} mqtt_result;
+
+/**
+ * BASIC TYPES
+ */
+typedef uint8_t mqtt_byte;
+typedef uint16_t mqtt_int2;
+typedef uint32_t mqtt_int4;
+typedef uint32_t mqtt_intv;
+typedef struct {
+  mqtt_int2 length;
+  mqtt_byte *data;
+} mqtt_binary;
+typedef struct {
+  mqtt_int2 length;
+  mqtt_byte *data;
+} mqtt_utf8_string;
+typedef struct {
+  mqtt_utf8_string *name;
+  mqtt_utf8_string *value;
+} mqtt_utf8_string_pair;
+
+/**
+ * REASON CODES
+ */
+typedef enum mqtt_reason_code {
+  MQTT_REASON_CODE_SUCCESS = 0x00u,
+  MQTT_REASON_CODE_NORMAL_DISCONNECTION = 0x00u,
+  MQTT_REASON_CODE_GRANTED_QOS_0 = 0x00u,
+  MQTT_REASON_CODE_GRANTED_QOS_1 = 0x01u,
+  MQTT_REASON_CODE_GRANTED_QOS_2 = 0x02u,
+  MQTT_REASON_CODE_DISCONNECT_WITH_WILL_MESSAGE = 0x04u,
+  MQTT_REASON_CODE_NO_MATCHING_SUBSCRIBERS = 0x10u,
+  MQTT_REASON_CODE_NO_SUBSCRIPTION_EXISTED = 0x11u,
+  MQTT_REASON_CODE_CONTINUE_AUTHENTICATION = 0x18u,
+  MQTT_REASON_CODE_REAUTHENTICATE = 0x19u,
+  MQTT_REASON_CODE_UNSPECIFIED_ERROR = 0x80u,
+  MQTT_REASON_CODE_MALFORMED_PACKET = 0x81u,
+  MQTT_REASON_CODE_PROTOCOL_ERROR = 0x82u,
+  MQTT_REASON_CODE_IMPLEMENTATION_SPECIFIC_ERROR = 0x83u,
+  MQTT_REASON_CODE_UNSUPPORTED_PROTOCOL_VERSION = 0x84u,
+  MQTT_REASON_CODE_CLIENT_IDENTIFIER_NOT_VALID = 0x85u,
+  MQTT_REASON_CODE_BAD_USERNAME_OR_PASSWORD = 0x86u,
+  MQTT_REASON_CODE_NOT_AUTHORIZED = 0x87u,
+  MQTT_REASON_CODE_SERVER_UNAVAILABLE = 0x88u,
+  MQTT_REASON_CODE_SERVER_BUSY = 0x89u,
+  MQTT_REASON_CODE_BANNED = 0x8Au,
+  MQTT_REASON_CODE_SERVER_SHUTTING_DOWN = 0x8Bu,
+  MQTT_REASON_CODE_BAD_AUTHENTICATION_METHOD = 0x8Cu,
+  MQTT_REASON_CODE_KEEP_ALIVE_TIMEOUT = 0x8Du,
+  MQTT_REASON_CODE_SESSION_TAKEN_OVER = 0x8Eu,
+  MQTT_REASON_CODE_TOPIC_FILTER_INVALID = 0x8Fu,
+  MQTT_REASON_CODE_TOPIC_NAME_INVALID = 0x90u,
+  MQTT_REASON_CODE_PACKET_IDENTIFIER_IN_USE = 0x91u,
+  MQTT_REASON_CODE_PACKET_IDENTIFIER_NOT_FOUND = 0x92u,
+  MQTT_REASON_CODE_RECEIVE_MAXIMUM_EXCEEDED = 0x93u,
+  MQTT_REASON_CODE_TOPIC_ALIAS_INVALID = 0x94u,
+  MQTT_REASON_CODE_PACKET_TOO_LARGE = 0x95u,
+  MQTT_REASON_CODE_MESSAGE_RATE_TOO_HIGH = 0x96u,
+  MQTT_REASON_CODE_QUOTA_EXCEEDED = 0x97u,
+  MQTT_REASON_CODE_ADMINISTRATIVE_ACTION = 0x98u,
+  MQTT_REASON_CODE_PAYLOAD_FORMAT_INVALID = 0x99u,
+  MQTT_REASON_CODE_RETAIN_NOT_SUPPORTED = 0x9Au,
+  MQTT_REASON_CODE_QOS_NOT_SUPPORTED = 0x9Bu,
+  MQTT_REASON_CODE_USE_ANOTHER_SERVER = 0x9Cu,
+  MQTT_REASON_CODE_SERVER_MOVED = 0x9Du,
+  MQTT_REASON_CODE_SHARED_SUBSCRIPTIONS_NOT_SUPPORTED = 0x9Eu,
+  MQTT_REASON_CODE_CONNECTION_RATE_EXCEEDED = 0x9Fu,
+  MQTT_REASON_CODE_MAXIMUM_CONNECT_TIME = 0xA0u,
+  MQTT_REASON_CODE_SUBSCRIPTION_IDENTIFIERS_NOT_SUPPORTED = 0xA1u,
+  MQTT_REASON_CODE_WILDCARD_SUBSCRIPTIONS_NOT_SUPPORTED = 0xA2u
+} mqtt_reason_code;
+
+/**
+ * PROPERTY IDENTIFIERS
+ */
+typedef enum mqtt_property_identifier {
+  MQTT_PROPERTY_IDENTIFIER_PAYLOAD_FORMAT_INDICATOR = 0x01u,
+  MQTT_PROPERTY_IDENTIFIER_MESSAGE_EXPIRY_INTERVAL = 0x02u,
+  MQTT_PROPERTY_IDENTIFIER_CONTENT_TYPE = 0x03u,
+  MQTT_PROPERTY_IDENTIFIER_RESPONSE_TOPIC = 0x08u,
+  MQTT_PROPERTY_IDENTIFIER_CORRELATION_DATA = 0x09u,
+  MQTT_PROPERTY_IDENTIFIER_SUBSCRIPTION_IDENTIFIER = 0x0Bu,
+  MQTT_PROPERTY_IDENTIFIER_SESSION_EXPIRY_INTERVAL = 0x11u,
+  MQTT_PROPERTY_IDENTIFIER_ASSIGNED_CLIENT_IDENTIFIER = 0x12u,
+  MQTT_PROPERTY_IDENTIFIER_SERVER_KEEP_ALIVE = 0x13u,
+  MQTT_PROPERTY_IDENTIFIER_AUTHENTICATION_METHOD = 0x15u,
+  MQTT_PROPERTY_IDENTIFIER_AUTHENTICATION_DATA = 0x16u,
+  MQTT_PROPERTY_IDENTIFIER_REQUEST_PROBLEM_INFORMATION = 0x17u,
+  MQTT_PROPERTY_IDENTIFIER_WILL_DELAY_INTERVAL = 0x18u,
+  MQTT_PROPERTY_IDENTIFIER_REQUEST_RESPONSE_INFORMATION = 0x19u,
+  MQTT_PROPERTY_IDENTIFIER_RESPONSE_INFORMATION = 0x1Au,
+  MQTT_PROPERTY_IDENTIFIER_SERVER_REFERENCE = 0x1Cu,
+  MQTT_PROPERTY_IDENTIFIER_REASON_STRING = 0x1Fu,
+  MQTT_PROPERTY_IDENTIFIER_RECEIVE_MAXIMUM = 0x21u,
+  MQTT_PROPERTY_IDENTIFIER_TOPIC_ALIAS_MAXIMUM = 0x22u,
+  MQTT_PROPERTY_IDENTIFIER_TOPIC_ALIAS = 0x23u,
+  MQTT_PROPERTY_IDENTIFIER_MAXIMUM_QOS = 0x24u,
+  MQTT_PROPERTY_IDENTIFIER_RETAIN_AVAILABLE = 0x25u,
+  MQTT_PROPERTY_IDENTIFIER_USER_PROPERTY = 0x26u,
+  MQTT_PROPERTY_IDENTIFIER_MAXIMUM_PACKET_SIZE = 0x27u,
+  MQTT_PROPERTY_IDENTIFIER_WILDCARD_SUBSCRIPTION_AVAILABLE = 0x28u,
+  MQTT_PROPERTY_IDENTIFIER_SUBSCRIPTION_IDENTIFIER_AVAILABLE = 0x29u,
+  MQTT_PROPERTY_IDENTIFIER_SHARED_SUBSCRIPTION_AVAILABLE = 0x2Au
+} mqtt_property_identifier;
+
+/**
+ * PACKET TYPES
+ */
+typedef enum mqtt_control_packet_type {
+  MQTT_CONTROL_PACKET_TYPE_RESERVED,
+  MQTT_CONTROL_PACKET_TYPE_CONNECT,
+  MQTT_CONTROL_PACKET_TYPE_CONNACK,
+  MQTT_CONTROL_PACKET_TYPE_PUBLISH,
+  MQTT_CONTROL_PACKET_TYPE_PUBACK,
+  MQTT_CONTROL_PACKET_TYPE_PUBREC,
+  MQTT_CONTROL_PACKET_TYPE_PUBREL,
+  MQTT_CONTROL_PACKET_TYPE_PUBCOMP,
+  MQTT_CONTROL_PACKET_TYPE_SUBSCRIBE,
+  MQTT_CONTROL_PACKET_TYPE_SUBACK,
+  MQTT_CONTROL_PACKET_TYPE_UNSUBSCRIBE,
+  MQTT_CONTROL_PACKET_TYPE_UNSUBACK,
+  MQTT_CONTROL_PACKET_TYPE_PINGREQ,
+  MQTT_CONTROL_PACKET_TYPE_PINGRESP,
+  MQTT_CONTROL_PACKET_TYPE_DISCONNECT,
+  MQTT_CONTROL_PACKET_TYPE_AUTH
+} mqtt_control_packet_type;
+
+/**
+ * PACKETS
+ */
+/**
+ * Choosing not to save the spec's protocol name (MQTT),
+ * since it's a constant for 3.1.1 and 5, and that's what we support.
+ */
+typedef struct {
+  uint8_t protocol_version; // saved both here and on the parser
+  struct {
+    unsigned int username : 1; // renamed from spec's "user name flag"
+    unsigned int password : 1; // renamed from spec's "password flag"
+    unsigned int will_retain : 1;
+    unsigned int will_qos : 2;
+    unsigned int will : 1; // renamed from spec's "will flag"
+    unsigned int clean : 1; // serves both 3.1.1's "clean session" and 5's "clean start"
+    unsigned int reserved : 1;
+  } flags;
+  mqtt_int2 keep_alive;
+} mqtt_connect_packet;
+
+typedef struct {
+  struct {
+    unsigned int session_present: 1;
+    mqtt_byte connect_reason_code;
+  } flags;
+} mqtt_connack_packet;
+
+typedef struct {
+  mqtt_int2 packet_identifier;
+  struct {
+    unsigned int dup : 1;
+    unsigned int qos : 2;
+    unsigned int retain : 1;
+  } flags; // these flags come from the fixed header, but are saved here instead for clarity
+} mqtt_publish_packet;
+
+typedef struct {
+  struct {
+    unsigned int type : 4;
+    unsigned int flags : 4;
+  } header;
+  mqtt_intv remaining_length;
+  union {
+    mqtt_connect_packet connect;
+    mqtt_connack_packet connack;
+    mqtt_publish_packet publish;
+  } body;
+} mqtt_packet;
+
+/**
+ * DECODER
+ */
+enum mqtt_decoder_state {
+  PARSE_FIXED_HEADER_FIRST_BYTE,
+  PARSE_FIXED_HEADER_REMAINING_LENGTH,
+  PARSE_CONNECT_PROTOCOL_NAME,
+  PARSE_CONNECT_PROTOCOL_VERSION,
+  PARSE_CONNECT_FLAGS,
+  PARSE_CONNECT_KEEP_ALIVE,
+  PARSE_CONNECT_PROPERTY_LENGTH,
+  PARSE_CONNECT_PROPERTIES,
+  PARSE_CONNECT_CLIENT_IDENTIFIER,
+  PARSE_CONNECT_WILL_PROPERTY_LENGTH,
+  PARSE_CONNECT_WILL_PROPERTIES,
+  PARSE_CONNECT_WILL_TOPIC,
+  PARSE_CONNECT_WILL_PAYLOAD,
+  PARSE_CONNECT_USERNAME,
+  PARSE_CONNECT_PASSWORD,
+};
+
+/**
+ * CODEC
+ */
+typedef enum mqtt_codec_mode {
+  MQTT_CODEC_MODE_SERVER,
+  MQTT_CODEC_MODE_CLIENT
+} mqtt_codec_mode;
+
+typedef struct mqtt_codec {
+  mqtt_codec_mode mode: 1;
+  uint8_t protocol_version: 4;
+  void *context;
+  struct {
+    mqtt_packet packet;
+    enum mqtt_reason_code reason_code;
+
+    // decoding state
+    enum mqtt_decoder_state state;
+    size_t data_parsed;
+    size_t data_length;
+
+    // intv state
+    mqtt_intv intv_value;
+    uint8_t intv_length;
+
+    // int2 state
+    mqtt_int2 int2_value;
+    uint8_t int2_length;
+
+    // int4 state
+    mqtt_int4 int4_value;
+    uint8_t int4_length;
+
+    // binary state
+    mqtt_int2 binary_length;
+    mqtt_int2 binary_total_size;
+    uint8_t binary_total_size_length;
+
+    // utf8 string state
+    uint32_t utf8_state;
+    uint32_t utf8_code_point;
+    size_t utf8_string_start_index;
+    int utf8_string_start_index_set: 1;
+
+    // utf8 string pair state
+    int utf8_string_pair_length;
+
+    // properties state
+    mqtt_byte current_property;
+    mqtt_intv properties_total_size;
+    mqtt_intv properties_length;
+    uint64_t seen_properties;
+    uint64_t allowed_properties;
+  } decoder;
+} mqtt_codec;
+
+typedef mqtt_result (*mqtt_byte_cb) (mqtt_codec *codec, mqtt_byte value);
+typedef mqtt_result (*mqtt_int2_cb) (mqtt_codec *codec, mqtt_int2 value);
+typedef mqtt_result (*mqtt_int4_cb) (mqtt_codec *codec, mqtt_int4 value);
+typedef mqtt_result (*mqtt_intv_cb) (mqtt_codec *codec, mqtt_intv value);
+typedef mqtt_result (*mqtt_binary_cb) (mqtt_codec *codec, const mqtt_byte *at, mqtt_int2 length, mqtt_int2 total_length);
+typedef mqtt_result (*mqtt_utf8_string_cb) (mqtt_codec *codec, const mqtt_byte *at, mqtt_int2 length, mqtt_int2 total_length);
+typedef mqtt_result (*mqtt_cb) (mqtt_codec *codec);
+
+typedef struct mqtt_codec_settings {
+
+  mqtt_intv max_packet_size;
+
+  mqtt_byte_cb on_property_payload_format_indicator;
+  mqtt_int4_cb on_property_message_expiry_interval;
+  mqtt_utf8_string_cb on_property_content_type;
+  mqtt_utf8_string_cb on_property_response_topic;
+  mqtt_binary_cb on_property_correlation_data;
+  mqtt_intv_cb on_property_subscription_identifier;
+  mqtt_int4_cb on_property_session_expiry_interval;
+  mqtt_utf8_string_cb on_property_assigned_client_identifier;
+  mqtt_int2_cb on_property_server_keep_alive;
+  mqtt_utf8_string_cb on_property_authentication_method;
+  mqtt_binary_cb on_property_authentication_data;
+  mqtt_byte_cb on_property_request_problem_information;
+  mqtt_int4_cb on_property_will_delay_interval;
+  mqtt_byte_cb on_property_request_response_information;
+  mqtt_utf8_string_cb on_property_response_information;
+  mqtt_utf8_string_cb on_property_server_reference;
+  mqtt_utf8_string_cb on_property_reason_string;
+  mqtt_int2_cb on_property_receive_maximum;
+  mqtt_int2_cb on_property_topic_alias_maximum;
+  mqtt_int2_cb on_property_topic_alias;
+  mqtt_byte_cb on_property_maximum_qos;
+  mqtt_byte_cb on_property_retain_available;
+  mqtt_utf8_string_cb on_property_user_property_name;
+  mqtt_utf8_string_cb on_property_user_property_value;
+  mqtt_int4_cb on_property_maximum_packet_size;
+  mqtt_byte_cb on_property_wildcard_subscription_available;
+  mqtt_byte_cb on_property_subscription_identifier_available;
+  mqtt_byte_cb on_property_shared_subscription_available;
+
+  mqtt_cb on_connect_begin;
+  mqtt_intv_cb on_connect_properties_begin;
+  mqtt_utf8_string_cb on_connect_payload_client_identifier;
+  mqtt_intv_cb on_connect_payload_will_properties_begin;
+  mqtt_utf8_string_cb on_connect_payload_will_topic;
+  mqtt_binary_cb on_connect_payload_will_payload;
+  mqtt_utf8_string_cb on_connect_payload_username;
+  mqtt_binary_cb on_connect_payload_password;
+  mqtt_cb on_connect_end;
+
+  mqtt_cb on_publish_begin;
+  mqtt_intv_cb on_publish_properties_begin;
+  mqtt_intv_cb on_publish_payload;
+  mqtt_cb on_publish_end;
+} mqtt_codec_settings;
+
+
+#ifdef __cplusplus
+}
+#endif
+#endif //MQTT_CODEC_MQTT_DEFS_H
