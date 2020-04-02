@@ -6,12 +6,12 @@ extern "C" {
 
 #include "mqtt_defs.h"
 
-void mqtt_codec_settings_init(mqtt_codec_settings *settings);
-void mqtt_codec_init(mqtt_codec *codec, void *context);
+void mqtt_codec_init(mqtt_codec *codec);
 
-enum mqtt_result mqtt_codec_decode(mqtt_codec *codec, const mqtt_codec_settings *settings, const mqtt_byte *data, size_t data_length);
+enum mqtt_result mqtt_codec_decode(mqtt_codec *codec, const mqtt_codec_settings *settings,
+                                   const mqtt_byte *data, size_t data_length);
 
 #ifdef __cplusplus
 }
 #endif
-#endif //MQTT_CODEC_MQTT_CODEC_H
+#endif // MQTT_CODEC_MQTT_CODEC_H

@@ -6,8 +6,8 @@ extern "C" {
 
 #include <sys/types.h>
 
-#if defined(_WIN32) && !defined(__MINGW32__) && \
-  (!defined(_MSC_VER) || _MSC_VER<1600) && !defined(__WINE__)
+#if defined(_WIN32) && !defined(__MINGW32__) && (!defined(_MSC_VER) || _MSC_VER < 1600) &&         \
+    !defined(__WINE__)
 #include <BaseTsd.h>
 #include <stddef.h>
 typedef __int8 int8_t;
@@ -172,7 +172,7 @@ typedef struct {
     unsigned int password : 1; // renamed from spec's "password flag"
     unsigned int will_retain : 1;
     unsigned int will_qos : 2;
-    unsigned int will : 1; // renamed from spec's "will flag"
+    unsigned int will : 1;  // renamed from spec's "will flag"
     unsigned int clean : 1; // serves both 3.1.1's "clean session" and 5's "clean start"
     unsigned int reserved : 1;
   } flags;
@@ -181,7 +181,7 @@ typedef struct {
 
 typedef struct {
   struct {
-    unsigned int session_present: 1;
+    unsigned int session_present : 1;
     mqtt_byte connect_reason_code;
   } flags;
 } mqtt_connack_packet;
@@ -192,7 +192,8 @@ typedef struct {
     unsigned int dup : 1;
     unsigned int qos : 2;
     unsigned int retain : 1;
-  } flags; // these flags come from the fixed header, but are saved here instead for clarity
+  } flags; // these flags come from the fixed header, but are saved here instead
+           // for clarity
 } mqtt_publish_packet;
 
 typedef struct {
@@ -209,91 +210,24 @@ typedef struct {
 } mqtt_packet;
 
 /**
- * DECODER
- */
-enum mqtt_decoder_state {
-  MQTT_DECODER_STATE_FIXED_HEADER_FIRST_BYTE,
-  MQTT_DECODER_STATE_FIXED_HEADER_REMAINING_LENGTH,
-  MQTT_DECODER_STATE_CONNECT_PROTOCOL_NAME,
-  MQTT_DECODER_STATE_CONNECT_PROTOCOL_VERSION,
-  MQTT_DECODER_STATE_CONNECT_FLAGS,
-  MQTT_DECODER_STATE_CONNECT_KEEP_ALIVE,
-  MQTT_DECODER_STATE_CONNECT_PROPERTY_LENGTH,
-  MQTT_DECODER_STATE_CONNECT_PROPERTIES,
-  MQTT_DECODER_STATE_CONNECT_CLIENT_IDENTIFIER,
-  MQTT_DECODER_STATE_CONNECT_WILL_PROPERTY_LENGTH,
-  MQTT_DECODER_STATE_CONNECT_WILL_PROPERTIES,
-  MQTT_DECODER_STATE_CONNECT_WILL_TOPIC,
-  MQTT_DECODER_STATE_CONNECT_WILL_PAYLOAD,
-  MQTT_DECODER_STATE_CONNECT_USERNAME,
-  MQTT_DECODER_STATE_CONNECT_PASSWORD,
-};
-
-/**
  * CODEC
  */
-typedef enum mqtt_codec_mode {
-  MQTT_CODEC_MODE_SERVER = 1,
-  MQTT_CODEC_MODE_CLIENT
-} mqtt_codec_mode;
 
-typedef struct mqtt_codec {
-  mqtt_codec_mode mode: 1;
-  uint8_t protocol_version: 4;
-  void *context;
-  struct {
-    mqtt_packet packet;
-    enum mqtt_reason_code reason_code;
+typedef struct mqtt_codec mqtt_codec;
+typedef struct mqtt_codec_settings mqtt_codec_settings;
 
-    // decoding state
-    enum mqtt_decoder_state state;
-    size_t data_parsed;
-    size_t data_length;
+typedef mqtt_result (*mqtt_byte_cb)(mqtt_codec *codec, mqtt_byte value);
+typedef mqtt_result (*mqtt_int2_cb)(mqtt_codec *codec, mqtt_int2 value);
+typedef mqtt_result (*mqtt_int4_cb)(mqtt_codec *codec, mqtt_int4 value);
+typedef mqtt_result (*mqtt_intv_cb)(mqtt_codec *codec, mqtt_intv value);
+typedef mqtt_result (*mqtt_binary_cb)(mqtt_codec *codec, const mqtt_byte *at, mqtt_int2 length,
+                                      mqtt_int2 total_length);
+typedef mqtt_result (*mqtt_utf8_string_cb)(mqtt_codec *codec, const mqtt_byte *at, mqtt_int2 length,
+                                           mqtt_int2 total_length);
+typedef mqtt_result (*mqtt_cb)(mqtt_codec *codec);
+typedef mqtt_result (*mqtt_decoder_state)(mqtt_codec *codec, const mqtt_byte byte);
 
-    // intv state
-    mqtt_intv intv_value;
-    uint8_t intv_length;
-
-    // int2 state
-    mqtt_int2 int2_value;
-    uint8_t int2_length;
-
-    // int4 state
-    mqtt_int4 int4_value;
-    uint8_t int4_length;
-
-    // binary state
-    mqtt_int2 binary_length;
-    mqtt_int2 binary_total_size;
-    uint8_t binary_total_size_length;
-
-    // utf8 string state
-    uint32_t utf8_state;
-    uint32_t utf8_code_point;
-    size_t utf8_string_start_index;
-    int utf8_string_start_index_set: 1;
-
-    // utf8 string pair state
-    int utf8_string_pair_length;
-
-    // properties state
-    mqtt_byte current_property;
-    mqtt_intv properties_total_size;
-    mqtt_intv properties_length;
-    uint64_t seen_properties;
-    uint64_t allowed_properties;
-  } decoder;
-} mqtt_codec;
-
-typedef mqtt_result (*mqtt_byte_cb) (mqtt_codec *codec, mqtt_byte value);
-typedef mqtt_result (*mqtt_int2_cb) (mqtt_codec *codec, mqtt_int2 value);
-typedef mqtt_result (*mqtt_int4_cb) (mqtt_codec *codec, mqtt_int4 value);
-typedef mqtt_result (*mqtt_intv_cb) (mqtt_codec *codec, mqtt_intv value);
-typedef mqtt_result (*mqtt_binary_cb) (mqtt_codec *codec, const mqtt_byte *at, mqtt_int2 length, mqtt_int2 total_length);
-typedef mqtt_result (*mqtt_utf8_string_cb) (mqtt_codec *codec, const mqtt_byte *at, mqtt_int2 length, mqtt_int2 total_length);
-typedef mqtt_result (*mqtt_cb) (mqtt_codec *codec);
-
-typedef struct mqtt_codec_settings {
+struct mqtt_codec_settings {
 
   mqtt_intv max_packet_size;
 
@@ -340,10 +274,60 @@ typedef struct mqtt_codec_settings {
   mqtt_intv_cb on_publish_properties_begin;
   mqtt_intv_cb on_publish_payload;
   mqtt_cb on_publish_end;
-} mqtt_codec_settings;
+};
 
+typedef enum mqtt_codec_mode { MQTT_CODEC_MODE_SERVER = 1, MQTT_CODEC_MODE_CLIENT } mqtt_codec_mode;
+
+struct mqtt_codec {
+  mqtt_codec_mode mode : 1;
+  uint8_t protocol_version : 4;
+  mqtt_codec_settings settings;
+  void *context;
+  struct {
+    mqtt_packet packet;
+    enum mqtt_reason_code reason_code;
+
+    // decoding state
+    mqtt_decoder_state state;
+    const mqtt_byte *data;
+    size_t data_parsed;
+    size_t data_length;
+
+    // intv state
+    mqtt_intv intv_value;
+    uint8_t intv_length;
+
+    // int2 state
+    mqtt_int2 int2_value;
+    uint8_t int2_length;
+
+    // int4 state
+    mqtt_int4 int4_value;
+    uint8_t int4_length;
+
+    // binary state
+    mqtt_int2 binary_length;
+    mqtt_int2 binary_total_size;
+    uint8_t binary_total_size_length;
+
+    // utf8 string state
+    uint32_t utf8_state;
+    uint32_t utf8_code_point;
+    size_t utf8_string_start_index;
+    int utf8_string_start_index_set : 1;
+
+    // utf8 string pair state
+    int utf8_string_pair_length;
+
+    // properties state
+    mqtt_byte current_property;
+    mqtt_intv properties_length;
+    uint64_t seen_properties;
+    uint64_t allowed_properties;
+  } decoder;
+};
 
 #ifdef __cplusplus
 }
 #endif
-#endif //MQTT_CODEC_MQTT_DEFS_H
+#endif // MQTT_CODEC_MQTT_DEFS_H

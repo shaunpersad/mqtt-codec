@@ -1,6 +1,6 @@
 #include "mqtt_intv_decode.h"
 
-static const uint32_t multipliers[4] = { 1, 128, 16384, 2097152 };
+static const uint32_t multipliers[4] = {1, 128, 16384, 2097152};
 
 mqtt_result mqtt_intv_decode(mqtt_byte byte, mqtt_intv *value, uint8_t *length) {
   if (!(*length)) {
@@ -17,4 +17,19 @@ mqtt_result mqtt_intv_decode(mqtt_byte byte, mqtt_intv *value, uint8_t *length) 
     return MQTT_RESULT_ERROR;
   }
   return MQTT_RESULT_IGNORE;
+}
+
+mqtt_result mqtt_intv_emit(mqtt_codec *codec, mqtt_byte byte, mqtt_intv_cb cb) {
+  mqtt_result result =
+      mqtt_intv_decode(byte, &codec->decoder.intv_value, &codec->decoder.intv_length);
+  switch (result) {
+    case MQTT_RESULT_DONE:
+      cb(codec, codec->decoder.intv_value);
+    case MQTT_RESULT_ERROR:
+      codec->decoder.reason_code = MQTT_REASON_CODE_MALFORMED_PACKET;
+      break;
+    default:
+      break;
+  }
+  return result;
 }
