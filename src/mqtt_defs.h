@@ -281,8 +281,8 @@ typedef enum mqtt_codec_mode { MQTT_CODEC_MODE_SERVER = 1, MQTT_CODEC_MODE_CLIEN
 struct mqtt_codec {
   mqtt_codec_mode mode : 1;
   uint8_t protocol_version : 4;
-  mqtt_codec_settings settings;
-  void *context;
+  const mqtt_codec_settings *settings;
+  const void *context;
   struct {
     mqtt_packet packet;
     enum mqtt_reason_code reason_code;

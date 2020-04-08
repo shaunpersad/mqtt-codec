@@ -4,7 +4,7 @@
 extern "C" {
 #endif
 
-#include "../../mqtt_defs.h"
+#include "../mqtt_defs.h"
 
 mqtt_result mqtt_header_decode_first_byte(mqtt_codec *codec, mqtt_byte byte);
 mqtt_result mqtt_header_decode_remaining_length(mqtt_codec *codec, mqtt_byte byte);

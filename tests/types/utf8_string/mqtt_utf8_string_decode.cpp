@@ -2,7 +2,7 @@
 #include "../../_catch/catch.hpp"
 
 // some good examples here: https://www.cl.cam.ac.uk/~mgk25/ucs/examples/UTF-8-test.txt
-TEST_CASE("mqtt_utf8_string_decode", "[types][utf8_string][decode]") {
+TEST_CASE("mqtt_utf8_string_decode", "[unit][types][utf8_string][decode]") {
 
   mqtt_byte byte = 0;
   mqtt_int2 total_size = 0;

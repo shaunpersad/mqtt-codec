@@ -2,7 +2,7 @@
 #include "../../../src/types/intv/mqtt_intv_decode.h"
 #include "../../_catch/catch.hpp"
 
-TEST_CASE("mqtt_intv_decode", "[types][intv][decode]") {
+TEST_CASE("mqtt_intv_decode", "[unit][types][intv][decode]") {
 
   mqtt_byte byte = 0;
   mqtt_intv value = 0;

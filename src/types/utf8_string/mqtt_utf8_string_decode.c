@@ -1,5 +1,6 @@
 #include "mqtt_utf8_string_decode.h"
 
+#include "../../_shared/mqtt_callbacks.h"
 #include "../binary/mqtt_binary_decode.h"
 
 /**
@@ -478,13 +479,17 @@ mqtt_result mqtt_utf8_string_emit(mqtt_codec *codec, mqtt_byte byte, mqtt_utf8_s
   }
   if (!codec->decoder.utf8_string_start_index_set) {
     codec->decoder.utf8_string_start_index = codec->decoder.data_parsed;
+    codec->decoder.utf8_string_start_index_set = 1;
   }
   if (result == MQTT_RESULT_DONE ||
       codec->decoder.data_parsed == (codec->decoder.data_length - 1)) {
-    cb(codec, &codec->decoder.data[codec->decoder.utf8_string_start_index],
-       codec->decoder.data_parsed - codec->decoder.utf8_string_start_index,
-       codec->decoder.binary_total_size);
-    codec->decoder.utf8_string_start_index = 0;
+    if (mqtt_utf8_string_callback(cb, codec, &codec->decoder.data[codec->decoder.utf8_string_start_index],
+                                  codec->decoder.data_parsed - codec->decoder.utf8_string_start_index,
+                                  codec->decoder.binary_total_size) == MQTT_RESULT_ERROR) {
+      return MQTT_RESULT_ERROR;
+    } else {
+      codec->decoder.utf8_string_start_index = 0;
+    }
   }
   return result;
 }

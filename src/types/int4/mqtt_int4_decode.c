@@ -1,4 +1,5 @@
 #include "mqtt_int4_decode.h"
+#include "../../_shared/mqtt_callbacks.h"
 
 static const mqtt_byte shifts[4] = {24u, 16u, 8u, 0};
 
@@ -19,7 +20,7 @@ mqtt_result mqtt_int4_emit(mqtt_codec *codec, const mqtt_byte byte, const mqtt_i
       mqtt_int4_decode(byte, &codec->decoder.int4_value, &codec->decoder.int4_length);
   switch (result) {
     case MQTT_RESULT_DONE:
-      cb(codec, codec->decoder.int4_value);
+      return mqtt_int4_callback(cb, codec, codec->decoder.int4_value);
     case MQTT_RESULT_ERROR:
       codec->decoder.reason_code = MQTT_REASON_CODE_MALFORMED_PACKET;
       break;

@@ -1,7 +1,7 @@
 #include "../../../src/types/int4/mqtt_int4_decode.h"
 #include "../../_catch/catch.hpp"
 
-TEST_CASE("mqtt_int4_decode", "[types][int4][decode]") {
+TEST_CASE("mqtt_int4_decode", "[unit][types][int4][decode]") {
 
   mqtt_byte byte = 0;
   mqtt_int4 value = 0;

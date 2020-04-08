@@ -1,7 +1,7 @@
 #include "../../../src/types/binary/mqtt_binary_decode.h"
 #include "../../_catch/catch.hpp"
 
-TEST_CASE("mqtt_binary_decode", "[types][binary][decode]") {
+TEST_CASE("mqtt_binary_decode", "[unit][types][binary][decode]") {
 
   mqtt_byte byte = 0;
   mqtt_int2 total_size = 0;

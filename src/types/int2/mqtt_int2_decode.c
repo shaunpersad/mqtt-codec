@@ -1,4 +1,5 @@
 #include "mqtt_int2_decode.h"
+#include "../../_shared/mqtt_callbacks.h"
 
 static const mqtt_int2 shifts[2] = {8u, 0};
 static const int returns[2] = {MQTT_RESULT_DONE, MQTT_RESULT_IGNORE};
@@ -17,8 +18,7 @@ mqtt_result mqtt_int2_emit(mqtt_codec *codec, const mqtt_byte byte, const mqtt_i
       mqtt_int2_decode(byte, &codec->decoder.int2_value, &codec->decoder.int2_length);
   switch (result) {
     case MQTT_RESULT_DONE:
-      cb(codec, codec->decoder.int2_value);
-      break;
+      return mqtt_int2_callback(cb, codec, codec->decoder.int2_value);
     case MQTT_RESULT_ERROR:
       codec->decoder.reason_code = MQTT_REASON_CODE_MALFORMED_PACKET;
       break;
