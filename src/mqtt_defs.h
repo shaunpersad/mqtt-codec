@@ -22,6 +22,9 @@ typedef unsigned __int64 uint64_t;
 #include <stdint.h>
 #endif
 
+#define MQTT_MAX_PACKET_SIZE (268435455 + 4 + 1)
+#define MQTT_MAX_RECEIVE_MAXIMUM 65535
+
 /**
  * FUNCTION RESULTS
  */
@@ -229,7 +232,9 @@ typedef mqtt_result (*mqtt_decoder_state)(mqtt_codec *codec, const mqtt_byte byt
 
 struct mqtt_codec_settings {
 
-  mqtt_intv max_packet_size;
+  mqtt_int4 max_packet_size;
+  mqtt_int2 receive_maximum;
+  mqtt_int2 keep_alive;
 
   mqtt_byte_cb on_property_payload_format_indicator;
   mqtt_int4_cb on_property_message_expiry_interval;
@@ -276,10 +281,14 @@ struct mqtt_codec_settings {
   mqtt_cb on_publish_end;
 };
 
-typedef enum mqtt_codec_mode { MQTT_CODEC_MODE_SERVER = 1, MQTT_CODEC_MODE_CLIENT } mqtt_codec_mode;
+typedef enum mqtt_codec_state {
+  MQTT_CODEC_STATE_NONE = 0,
+  MQTT_CODEC_STATE_SERVER_RECEIVED_CONNECT,
+  MQTT_CODEC_STATE_CLIENT_SENT_CONNECT
+} mqtt_codec_state;
 
 struct mqtt_codec {
-  mqtt_codec_mode mode : 1;
+  mqtt_codec_state state;
   uint8_t protocol_version : 4;
   const mqtt_codec_settings *settings;
   const void *context;
@@ -325,6 +334,10 @@ struct mqtt_codec {
     uint64_t seen_properties;
     uint64_t allowed_properties;
   } decoder;
+  struct {
+    mqtt_int4 max_packet_size;
+    mqtt_int2 receive_maximum;
+  } encoder;
 };
 
 #ifdef __cplusplus

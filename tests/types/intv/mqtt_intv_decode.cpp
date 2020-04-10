@@ -1,4 +1,3 @@
-#define CATCH_CONFIG_MAIN
 #include "../../../src/types/intv/mqtt_intv_decode.h"
 #include "../../_catch/catch.hpp"
 

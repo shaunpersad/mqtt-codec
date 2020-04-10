@@ -1,11 +1,11 @@
 #include "mqtt_connect_decode.h"
+#include "../../_shared/mqtt_callbacks.h"
+#include "../../_shared/mqtt_header_decode.h"
+#include "../../_shared/mqtt_properties_decode.h"
 #include "../../types/binary/mqtt_binary_decode.h"
 #include "../../types/int2/mqtt_int2_decode.h"
 #include "../../types/intv/mqtt_intv_decode.h"
 #include "../../types/utf8_string/mqtt_utf8_string_decode.h"
-#include "../../_shared/mqtt_callbacks.h"
-#include "../../_shared/mqtt_header_decode.h"
-#include "../../_shared/mqtt_properties_decode.h"
 
 static const char protocol[4] = {'M', 'Q', 'T', 'T'};
 static const uint64_t FLAG = 1u;

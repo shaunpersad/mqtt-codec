@@ -1,6 +1,6 @@
 #include "../_catch/catch.hpp"
 
-TEST_CASE("mqtt_header_decode_first_byte", "[unit][_shared][header][decode]") {
+TEST_CASE("mqtt_header_decode_first_byte", "[unit][shared][header][decode]") {
 
   SECTION("parses the packet type correctly and moves on to the remaining length") {
 
@@ -19,7 +19,7 @@ TEST_CASE("mqtt_header_decode_first_byte", "[unit][_shared][header][decode]") {
   }
 }
 
-TEST_CASE("mqtt_header_decode_remaining_length", "[unit][_shared][header][decode]") {
+TEST_CASE("mqtt_header_decode_remaining_length", "[unit][shared][header][decode]") {
 
   SECTION("parses the remaining length correctly and moves on to the proper state") {
 

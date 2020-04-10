@@ -1,11 +1,11 @@
 #include "mqtt_properties_decode.h"
-#include "mqtt_callbacks.h"
 #include "../types/binary/mqtt_binary_decode.h"
 #include "../types/int2/mqtt_int2_decode.h"
 #include "../types/int4/mqtt_int4_decode.h"
 #include "../types/intv/mqtt_intv_decode.h"
 #include "../types/utf8_string/mqtt_utf8_string_decode.h"
 #include "../types/utf8_string_pair/mqtt_utf8_string_pair_decode.h"
+#include "mqtt_callbacks.h"
 
 static const uint64_t FLAG = 1u;
 

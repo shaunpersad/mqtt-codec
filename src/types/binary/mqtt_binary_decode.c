@@ -1,6 +1,6 @@
 #include "mqtt_binary_decode.h"
-#include "../int2/mqtt_int2_decode.h"
 #include "../../_shared/mqtt_callbacks.h"
+#include "../int2/mqtt_int2_decode.h"
 
 mqtt_result mqtt_binary_decode(mqtt_byte byte, mqtt_int2 *total_size, uint8_t *total_size_length,
                                mqtt_int2 *length) {
@@ -49,7 +49,8 @@ mqtt_result mqtt_binary_emit(mqtt_codec *codec, const mqtt_byte byte, const mqtt
     case MQTT_RESULT_CONTINUE:
       codec->decoder.data_parsed += (skip - 1);
       codec->decoder.binary_length += skip;
-      if (mqtt_binary_callback(cb, codec, &codec->decoder.data[index], codec->decoder.binary_length - 2,
+      if (mqtt_binary_callback(cb, codec, &codec->decoder.data[index],
+                               codec->decoder.binary_length - 2,
                                codec->decoder.binary_total_size) == MQTT_RESULT_ERROR) {
         return MQTT_RESULT_ERROR;
       }

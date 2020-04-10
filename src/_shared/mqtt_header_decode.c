@@ -1,5 +1,5 @@
-#include "string.h"
 #include "mqtt_header_decode.h"
+#include "string.h"
 
 #include "../mqtt_defs.h"
 #include "../packets/connect/mqtt_connect_decode.h"
@@ -41,19 +41,39 @@ mqtt_result mqtt_header_decode_first_byte(mqtt_codec *codec, const mqtt_byte byt
   memset(&(codec->decoder.packet), 0, sizeof(codec->decoder.packet));
   codec->decoder.packet.header.flags = (byte & 15u);
   codec->decoder.packet.header.type = byte >> 4u;
+  codec->decoder.packet.remaining_length = 2;
   codec->decoder.state = mqtt_header_decode_remaining_length;
   return MQTT_RESULT_DONE;
 }
 
 mqtt_result mqtt_header_decode_remaining_length(mqtt_codec *codec, const mqtt_byte byte) {
-  int result = mqtt_intv_decode(byte, &codec->decoder.intv_value, &codec->decoder.intv_length);
+  mqtt_result result =
+      mqtt_intv_decode(byte, &codec->decoder.intv_value, &codec->decoder.intv_length);
   if (result == MQTT_RESULT_DONE) {
+    uint8_t intv_length = 4;
+    if (codec->decoder.intv_value <= 127) {
+      intv_length = 1;
+    } else if (codec->decoder.intv_value <= 16383) {
+      intv_length = 2;
+    } else if (codec->decoder.intv_value <= 2097151) {
+      intv_length = 3;
+    }
     result = valid_header_flags(codec);
     if (result == MQTT_RESULT_DONE) {
-      codec->decoder.packet.remaining_length = codec->decoder.intv_value;
+      codec->decoder.packet.remaining_length = codec->decoder.intv_value + 1;
+      if ((codec->decoder.intv_value + intv_length + 1) > codec->settings->max_packet_size) {
+        codec->decoder.reason_code = MQTT_REASON_CODE_PACKET_TOO_LARGE;
+        return MQTT_RESULT_ERROR;
+      }
       switch (codec->decoder.packet.header.type) {
         case MQTT_PACKET_TYPE_CONNECT:
-          codec->decoder.state = mqtt_connect_decode_protocol_name;
+          if (codec->state >= MQTT_CODEC_STATE_SERVER_RECEIVED_CONNECT) {
+            codec->decoder.reason_code = MQTT_REASON_CODE_PROTOCOL_ERROR;
+            result = MQTT_RESULT_ERROR;
+          } else {
+            codec->state = MQTT_CODEC_STATE_SERVER_RECEIVED_CONNECT;
+            codec->decoder.state = mqtt_connect_decode_protocol_name;
+          }
           break;
         default:
           codec->decoder.reason_code = MQTT_REASON_CODE_MALFORMED_PACKET;
