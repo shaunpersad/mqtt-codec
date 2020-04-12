@@ -1,21 +1,113 @@
 #include "../_catch/catch.hpp"
+#include "../../src/mqtt_codec.h"
+#include "../../src/_shared/mqtt_header_decode.h"
 
 TEST_CASE("mqtt_header_decode_first_byte", "[unit][shared][header][decode]") {
 
-  SECTION("parses the packet type correctly and moves on to the remaining length") {
+  mqtt_codec_settings settings;
+  mqtt_codec_settings_init(&settings);
+  mqtt_codec codec;
+  mqtt_codec_init(&codec, &settings, nullptr);
+  codec.protocol_version = 5;
 
+  SECTION("parses the packet type correctly and moves on to the remaining length") {
+    auto [byte, packet_type] = GENERATE(table<mqtt_byte, mqtt_packet_type> ({
+        { 0x10, MQTT_PACKET_TYPE_CONNECT },     // 00010000
+        { 0x20, MQTT_PACKET_TYPE_CONNACK },     // 00100000
+        { 0x30, MQTT_PACKET_TYPE_PUBLISH },     // 00110000
+        { 0x40, MQTT_PACKET_TYPE_PUBACK },      // 01000000
+        { 0x50, MQTT_PACKET_TYPE_PUBREC },      // 01010000
+        { 0x62, MQTT_PACKET_TYPE_PUBREL },      // 01100010
+        { 0x70, MQTT_PACKET_TYPE_PUBCOMP },     // 01110000
+        { 0x82, MQTT_PACKET_TYPE_SUBSCRIBE },   // 10000010
+        { 0x90, MQTT_PACKET_TYPE_SUBACK },      // 10010000
+        { 0xA2, MQTT_PACKET_TYPE_UNSUBSCRIBE }, // 10100010
+        { 0xB0, MQTT_PACKET_TYPE_UNSUBACK },    // 10110000
+        { 0xC0, MQTT_PACKET_TYPE_PINGREQ },     // 11000000
+        { 0xD0, MQTT_PACKET_TYPE_PINGRESP },    // 11010000
+        { 0xE0, MQTT_PACKET_TYPE_DISCONNECT },  // 11100000
+        { 0xF0, MQTT_PACKET_TYPE_AUTH }         // 11110000
+    }));
+
+    REQUIRE(mqtt_header_decode_first_byte(&codec, byte) == MQTT_RESULT_DONE);
+    REQUIRE(codec.decoder.packet.header.type == packet_type);
+    REQUIRE(codec.decoder.state == mqtt_header_decode_remaining_length);
   }
 
-  SECTION("aborts with an error if the packet type is not recognized") {
+  SECTION("aborts with an error if the packet type is reserved") {
+    codec.protocol_version = GENERATE(5, 3);
+    REQUIRE(mqtt_header_decode_first_byte(&codec, 0x00) == MQTT_RESULT_ERROR);
+    REQUIRE(codec.decoder.reason_code == MQTT_REASON_CODE_MALFORMED_PACKET);
+  }
 
+  SECTION("aborts with an error if the packet type is forbidden") {
+    codec.protocol_version = 3;
+    REQUIRE(mqtt_header_decode_first_byte(&codec, 0xF0) == MQTT_RESULT_ERROR);
+    REQUIRE(codec.decoder.reason_code == MQTT_REASON_CODE_MALFORMED_PACKET);
   }
 
   SECTION("recognizes publish flags correctly") {
 
+    auto [byte, dup, qos, retain] = GENERATE(table<mqtt_byte, int, int, int> ({
+      { 0x30, 0, 0, 0 }, // 00110000
+      { 0x31, 0, 0, 1 }, // 00110001
+      { 0x32, 0, 1, 0 }, // 00110010
+      { 0x33, 0, 1, 1 }, // 00110011
+      { 0x34, 0, 2, 0 }, // 00110100
+      { 0x35, 0, 2, 1 }, // 00110101
+      { 0x38, 1, 0, 0 }, // 00111000
+      { 0x39, 1, 0, 1 }, // 00111001
+      { 0x3A, 1, 1, 0 }, // 00111010
+      { 0x3B, 1, 1, 1 }, // 00111011
+      { 0x3C, 1, 2, 0 }, // 00111100
+      { 0x3D, 1, 2, 1 }  // 00111101
+      }));
+
+    REQUIRE(mqtt_header_decode_first_byte(&codec, byte) == MQTT_RESULT_DONE);
+    REQUIRE(codec.decoder.packet.header.type == MQTT_PACKET_TYPE_PUBLISH);
+    REQUIRE(codec.decoder.packet.body.publish.flags.dup == dup);
+    REQUIRE(codec.decoder.packet.body.publish.flags.qos == qos);
+    REQUIRE(codec.decoder.packet.body.publish.flags.retain == retain);
   }
 
-  SECTION("Spec: Where a flag bit is marked as \"Reserved\", it is reserved for future use and MUST be set to the value listed") {
+  SECTION("Spec: A PUBLISH Packet MUST NOT have both QoS bits set to 1 [MQTT-3.3.1-4].") {
 
+    // 00110110, 00110111, 00111110, 00111111
+    mqtt_byte byte = GENERATE(0x36, 0x37, 0x3E, 0x3F);
+    REQUIRE(mqtt_header_decode_first_byte(&codec, byte) == MQTT_RESULT_ERROR);
+    REQUIRE(codec.decoder.reason_code == MQTT_REASON_CODE_MALFORMED_PACKET);
+  }
+
+  SECTION("Spec: Where a flag bit is marked as \"Reserved\", it is reserved for future use and MUST be set to the value listed [MQTT-2.1.3-1]") {
+
+    mqtt_byte flags = GENERATE(range(0u, 15u));
+    mqtt_byte packet;
+    mqtt_byte byte;
+    mqtt_result result;
+
+    SECTION("packets with reserved flags  0000") {
+      packet = GENERATE(0x1u, 0x2u, 0x4u, 0x5u, 0x7u, 0x9u, 0xBu, 0xCu, 0xDu, 0xEu, 0xFu);
+      byte = (packet << 4u) | flags;
+      result = mqtt_header_decode_first_byte(&codec, byte);
+      if (flags != 0) {
+        REQUIRE(result == MQTT_RESULT_ERROR);
+        REQUIRE(codec.decoder.reason_code == MQTT_REASON_CODE_MALFORMED_PACKET);
+      } else {
+        REQUIRE(result == MQTT_RESULT_DONE);
+      }
+    }
+
+    SECTION("packets with reserved flags 0010") {
+      packet = GENERATE(0x6u, 0x8u, 0xAu);
+      byte = (packet << 4u) | flags;
+      result = mqtt_header_decode_first_byte(&codec, byte);
+      if (flags != 2) {
+        REQUIRE(result == MQTT_RESULT_ERROR);
+        REQUIRE(codec.decoder.reason_code == MQTT_REASON_CODE_MALFORMED_PACKET);
+      } else {
+        REQUIRE(result == MQTT_RESULT_DONE);
+      }
+    }
   }
 }
 

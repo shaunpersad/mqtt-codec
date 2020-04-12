@@ -4,7 +4,7 @@ SCENARIO("3.1 CONNECT – Connection Request", "[spec][connect]") {
 
   GIVEN("a Network Connection established by a Client to a Server") {
 
-    WHEN("the first packet sent from the Client to the Server ") {
+    WHEN("the first packet is sent from the Client to the Server ") {
       THEN("it MUST be a CONNECT packet [MQTT-3.1.0-1]") {
 
       }
