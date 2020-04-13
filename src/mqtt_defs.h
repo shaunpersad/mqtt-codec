@@ -228,7 +228,7 @@ typedef mqtt_result (*mqtt_binary_cb)(mqtt_codec *codec, const mqtt_byte *at, mq
 typedef mqtt_result (*mqtt_utf8_string_cb)(mqtt_codec *codec, const mqtt_byte *at, mqtt_int2 length,
                                            mqtt_int2 total_length);
 typedef mqtt_result (*mqtt_cb)(mqtt_codec *codec);
-typedef mqtt_result (*mqtt_decoder_state)(mqtt_codec *codec, const mqtt_byte byte);
+typedef mqtt_result (*mqtt_decoder_state)(mqtt_codec *codec, mqtt_byte byte);
 
 struct mqtt_codec_settings {
 

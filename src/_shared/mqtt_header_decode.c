@@ -1,7 +1,6 @@
 #include "mqtt_header_decode.h"
 #include "string.h"
 
-#include "../mqtt_defs.h"
 #include "../packets/connect/mqtt_connect_decode.h"
 #include "../types/intv/mqtt_intv_decode.h"
 
@@ -10,7 +9,7 @@ static const mqtt_decoder_state packet_type_to_state[16] = {
     mqtt_connect_decode_protocol_name
 };
 
-static inline int valid_header_flags(mqtt_codec *codec) {
+static inline mqtt_result valid_header_flags(mqtt_codec *codec) {
   switch (codec->decoder.packet.header.type) {
     case MQTT_PACKET_TYPE_RESERVED:
       codec->decoder.reason_code = MQTT_REASON_CODE_MALFORMED_PACKET;
@@ -69,16 +68,16 @@ static inline int valid_header_flags(mqtt_codec *codec) {
   return MQTT_RESULT_DONE;
 }
 
-mqtt_result mqtt_header_decode_first_byte(mqtt_codec *codec, const mqtt_byte byte) {
+mqtt_result mqtt_header_decode_first_byte(mqtt_codec *codec, mqtt_byte byte) {
   memset(&(codec->decoder.packet), 0, sizeof(codec->decoder.packet));
   codec->decoder.packet.header.flags = (byte & 0xFu);
-  codec->decoder.packet.header.type = byte >> 4u;
+  codec->decoder.packet.header.type = (mqtt_packet_type)(byte >> 4u);
   codec->decoder.packet.remaining_length = 2; // this byte + one for starting remaining length
   codec->decoder.state = mqtt_header_decode_remaining_length;
   return valid_header_flags(codec);
 }
 
-mqtt_result mqtt_header_decode_remaining_length(mqtt_codec *codec, const mqtt_byte byte) {
+mqtt_result mqtt_header_decode_remaining_length(mqtt_codec *codec, mqtt_byte byte) {
   mqtt_result result =
       mqtt_intv_decode(byte, &codec->decoder.intv_value, &codec->decoder.intv_length);
   uint8_t intv_length = 4;
