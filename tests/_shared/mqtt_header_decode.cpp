@@ -1,9 +1,10 @@
-#include "../_catch/catch.hpp"
-#include "../../src/mqtt_codec.h"
 #include "../../src/_shared/mqtt_header_decode.h"
+#include "../../src/mqtt_codec.h"
+#include "../../src/mqtt_defs.h"
+#include "../../src/packets/connect/mqtt_connect_decode.h"
+#include "../_catch/catch.hpp"
 
 TEST_CASE("mqtt_header_decode_first_byte", "[unit][shared][header][decode]") {
-
   mqtt_codec_settings settings;
   mqtt_codec_settings_init(&settings);
   mqtt_codec codec;
@@ -11,22 +12,22 @@ TEST_CASE("mqtt_header_decode_first_byte", "[unit][shared][header][decode]") {
   codec.protocol_version = 5;
 
   SECTION("parses the packet type correctly and moves on to the remaining length") {
-    auto [byte, packet_type] = GENERATE(table<mqtt_byte, mqtt_packet_type> ({
-        { 0x10, MQTT_PACKET_TYPE_CONNECT },     // 00010000
-        { 0x20, MQTT_PACKET_TYPE_CONNACK },     // 00100000
-        { 0x30, MQTT_PACKET_TYPE_PUBLISH },     // 00110000
-        { 0x40, MQTT_PACKET_TYPE_PUBACK },      // 01000000
-        { 0x50, MQTT_PACKET_TYPE_PUBREC },      // 01010000
-        { 0x62, MQTT_PACKET_TYPE_PUBREL },      // 01100010
-        { 0x70, MQTT_PACKET_TYPE_PUBCOMP },     // 01110000
-        { 0x82, MQTT_PACKET_TYPE_SUBSCRIBE },   // 10000010
-        { 0x90, MQTT_PACKET_TYPE_SUBACK },      // 10010000
-        { 0xA2, MQTT_PACKET_TYPE_UNSUBSCRIBE }, // 10100010
-        { 0xB0, MQTT_PACKET_TYPE_UNSUBACK },    // 10110000
-        { 0xC0, MQTT_PACKET_TYPE_PINGREQ },     // 11000000
-        { 0xD0, MQTT_PACKET_TYPE_PINGRESP },    // 11010000
-        { 0xE0, MQTT_PACKET_TYPE_DISCONNECT },  // 11100000
-        { 0xF0, MQTT_PACKET_TYPE_AUTH }         // 11110000
+    auto [byte, packet_type] = GENERATE(table<mqtt_byte, mqtt_packet_type>({
+        {0x10, MQTT_PACKET_TYPE_CONNECT},     // 00010000
+        {0x20, MQTT_PACKET_TYPE_CONNACK},     // 00100000
+        {0x30, MQTT_PACKET_TYPE_PUBLISH},     // 00110000
+        {0x40, MQTT_PACKET_TYPE_PUBACK},      // 01000000
+        {0x50, MQTT_PACKET_TYPE_PUBREC},      // 01010000
+        {0x62, MQTT_PACKET_TYPE_PUBREL},      // 01100010
+        {0x70, MQTT_PACKET_TYPE_PUBCOMP},     // 01110000
+        {0x82, MQTT_PACKET_TYPE_SUBSCRIBE},   // 10000010
+        {0x90, MQTT_PACKET_TYPE_SUBACK},      // 10010000
+        {0xA2, MQTT_PACKET_TYPE_UNSUBSCRIBE}, // 10100010
+        {0xB0, MQTT_PACKET_TYPE_UNSUBACK},    // 10110000
+        {0xC0, MQTT_PACKET_TYPE_PINGREQ},     // 11000000
+        {0xD0, MQTT_PACKET_TYPE_PINGRESP},    // 11010000
+        {0xE0, MQTT_PACKET_TYPE_DISCONNECT},  // 11100000
+        {0xF0, MQTT_PACKET_TYPE_AUTH}         // 11110000
     }));
 
     REQUIRE(mqtt_header_decode_first_byte(&codec, byte) == MQTT_RESULT_DONE);
@@ -47,21 +48,20 @@ TEST_CASE("mqtt_header_decode_first_byte", "[unit][shared][header][decode]") {
   }
 
   SECTION("recognizes publish flags correctly") {
-
-    auto [byte, dup, qos, retain] = GENERATE(table<mqtt_byte, int, int, int> ({
-      { 0x30, 0, 0, 0 }, // 00110000
-      { 0x31, 0, 0, 1 }, // 00110001
-      { 0x32, 0, 1, 0 }, // 00110010
-      { 0x33, 0, 1, 1 }, // 00110011
-      { 0x34, 0, 2, 0 }, // 00110100
-      { 0x35, 0, 2, 1 }, // 00110101
-      { 0x38, 1, 0, 0 }, // 00111000
-      { 0x39, 1, 0, 1 }, // 00111001
-      { 0x3A, 1, 1, 0 }, // 00111010
-      { 0x3B, 1, 1, 1 }, // 00111011
-      { 0x3C, 1, 2, 0 }, // 00111100
-      { 0x3D, 1, 2, 1 }  // 00111101
-      }));
+    auto [byte, dup, qos, retain] = GENERATE(table<mqtt_byte, int, int, int>({
+        {0x30, 0, 0, 0}, // 00110000
+        {0x31, 0, 0, 1}, // 00110001
+        {0x32, 0, 1, 0}, // 00110010
+        {0x33, 0, 1, 1}, // 00110011
+        {0x34, 0, 2, 0}, // 00110100
+        {0x35, 0, 2, 1}, // 00110101
+        {0x38, 1, 0, 0}, // 00111000
+        {0x39, 1, 0, 1}, // 00111001
+        {0x3A, 1, 1, 0}, // 00111010
+        {0x3B, 1, 1, 1}, // 00111011
+        {0x3C, 1, 2, 0}, // 00111100
+        {0x3D, 1, 2, 1}  // 00111101
+    }));
 
     REQUIRE(mqtt_header_decode_first_byte(&codec, byte) == MQTT_RESULT_DONE);
     REQUIRE(codec.decoder.packet.header.type == MQTT_PACKET_TYPE_PUBLISH);
@@ -71,15 +71,13 @@ TEST_CASE("mqtt_header_decode_first_byte", "[unit][shared][header][decode]") {
   }
 
   SECTION("Spec: A PUBLISH Packet MUST NOT have both QoS bits set to 1 [MQTT-3.3.1-4].") {
-
-    // 00110110, 00110111, 00111110, 00111111
-    mqtt_byte byte = GENERATE(0x36, 0x37, 0x3E, 0x3F);
+    mqtt_byte byte = GENERATE(0x36, 0x37, 0x3E, 0x3F); // 00110110, 00110111, 00111110, 00111111
     REQUIRE(mqtt_header_decode_first_byte(&codec, byte) == MQTT_RESULT_ERROR);
     REQUIRE(codec.decoder.reason_code == MQTT_REASON_CODE_MALFORMED_PACKET);
   }
 
-  SECTION("Spec: Where a flag bit is marked as \"Reserved\", it is reserved for future use and MUST be set to the value listed [MQTT-2.1.3-1]") {
-
+  SECTION("Spec: Where a flag bit is marked as \"Reserved\", it is reserved for future use and MUST be set to the "
+          "value listed [MQTT-2.1.3-1]") {
     mqtt_byte flags = GENERATE(range(0u, 15u));
     mqtt_byte packet;
     mqtt_byte byte;
@@ -109,16 +107,96 @@ TEST_CASE("mqtt_header_decode_first_byte", "[unit][shared][header][decode]") {
       }
     }
   }
+
+  SECTION("Spec: The Server MUST process a second CONNECT packet sent from a Client as a Protocol Error and close the "
+          "Network Connection [MQTT-3.1.0-2]") {
+    REQUIRE(mqtt_header_decode_first_byte(&codec, 0x10) == MQTT_RESULT_DONE);
+    REQUIRE(mqtt_header_decode_first_byte(&codec, 0x10) == MQTT_RESULT_ERROR);
+    REQUIRE(codec.decoder.reason_code == MQTT_REASON_CODE_PROTOCOL_ERROR);
+  }
 }
 
 TEST_CASE("mqtt_header_decode_remaining_length", "[unit][shared][header][decode]") {
 
+  mqtt_codec_settings settings;
+  mqtt_codec_settings_init(&settings);
+  mqtt_codec codec;
+  mqtt_codec_init(&codec, &settings, nullptr);
+  codec.protocol_version = 5;
+
   SECTION("parses the remaining length correctly and moves on to the proper state") {
 
+    auto [packet_type, decoder_state] = GENERATE(
+        table<mqtt_packet_type, mqtt_decoder_state>({{MQTT_PACKET_TYPE_CONNECT, mqtt_connect_decode_protocol_name}}));
+
+    codec.decoder.packet.header.type = packet_type;
+
+    SECTION("with values up to 127") {
+      auto [byte1, remaining_length] = GENERATE(table<mqtt_byte, mqtt_intv>({
+          {0x0, 0},   // min
+          {0x7F, 127} // max
+      }));
+      REQUIRE(mqtt_header_decode_remaining_length(&codec, byte1) == MQTT_RESULT_DONE);
+      REQUIRE(codec.decoder.packet.remaining_length == remaining_length + 1);
+      REQUIRE(codec.decoder.state == decoder_state);
+    }
+
+    SECTION("with values up to 16,383") {
+      auto [byte1, byte2, remaining_length] = GENERATE(table<mqtt_byte, mqtt_byte, mqtt_intv>({
+          {0x80, 0x01, 128},  // min
+          {0xFF, 0x7F, 16383} // max
+      }));
+      REQUIRE(mqtt_header_decode_remaining_length(&codec, byte1) == MQTT_RESULT_IGNORE);
+      REQUIRE(mqtt_header_decode_remaining_length(&codec, byte2) == MQTT_RESULT_DONE);
+      REQUIRE(codec.decoder.packet.remaining_length == remaining_length + 1);
+      REQUIRE(codec.decoder.state == decoder_state);
+    }
+
+    SECTION("with values up to 2,097,151") {
+      auto [byte1, byte2, byte3, remaining_length] = GENERATE(table<mqtt_byte, mqtt_byte, mqtt_byte, mqtt_intv>({
+          {0x80, 0x80, 0x01, 16384},  // min
+          {0xFF, 0xFF, 0x7F, 2097151} // max
+      }));
+      REQUIRE(mqtt_header_decode_remaining_length(&codec, byte1) == MQTT_RESULT_IGNORE);
+      REQUIRE(mqtt_header_decode_remaining_length(&codec, byte2) == MQTT_RESULT_IGNORE);
+      REQUIRE(mqtt_header_decode_remaining_length(&codec, byte3) == MQTT_RESULT_DONE);
+      REQUIRE(codec.decoder.packet.remaining_length == remaining_length + 1);
+      REQUIRE(codec.decoder.state == decoder_state);
+    }
+
+    SECTION("with values up to 268,435,455") {
+      auto [byte1, byte2, byte3, byte4, remaining_length] =
+          GENERATE(table<mqtt_byte, mqtt_byte, mqtt_byte, mqtt_byte, mqtt_intv>({
+              {0x80, 0x80, 0x80, 0x01, 2097152},  // min
+              {0xFF, 0xFF, 0xFF, 0x7F, 268435455} // max
+          }));
+      REQUIRE(mqtt_header_decode_remaining_length(&codec, byte1) == MQTT_RESULT_IGNORE);
+      REQUIRE(mqtt_header_decode_remaining_length(&codec, byte2) == MQTT_RESULT_IGNORE);
+      REQUIRE(mqtt_header_decode_remaining_length(&codec, byte3) == MQTT_RESULT_IGNORE);
+      REQUIRE(mqtt_header_decode_remaining_length(&codec, byte4) == MQTT_RESULT_DONE);
+      REQUIRE(codec.decoder.packet.remaining_length == remaining_length + 1);
+      REQUIRE(codec.decoder.state == decoder_state);
+    }
   }
 
   SECTION("aborts with an error if there was an error parsing the number") {
 
-  }
+    SECTION("Spec: The maximum number of bytes in the Variable Byte Integer field is four") {
+      mqtt_byte byte = 0xFF;
+      REQUIRE(mqtt_header_decode_remaining_length(&codec, byte) == MQTT_RESULT_IGNORE);
+      REQUIRE(mqtt_header_decode_remaining_length(&codec, byte) == MQTT_RESULT_IGNORE);
+      REQUIRE(mqtt_header_decode_remaining_length(&codec, byte) == MQTT_RESULT_IGNORE);
+      REQUIRE(mqtt_header_decode_remaining_length(&codec, byte) == MQTT_RESULT_ERROR);
+      REQUIRE(codec.decoder.reason_code == MQTT_REASON_CODE_MALFORMED_PACKET);
+    }
 
+    SECTION("Spec: The encoded value MUST use the minimum number of bytes necessary to represent the value "
+            "[MQTT-1.5.5-1]") {
+      mqtt_byte byte = 0x81;
+      REQUIRE(mqtt_header_decode_remaining_length(&codec, byte) == MQTT_RESULT_IGNORE);
+      byte = 0;
+      REQUIRE(mqtt_header_decode_remaining_length(&codec, byte) == MQTT_RESULT_ERROR);
+      REQUIRE(codec.decoder.reason_code == MQTT_REASON_CODE_MALFORMED_PACKET);
+    }
+  }
 }

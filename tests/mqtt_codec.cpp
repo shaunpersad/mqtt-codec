@@ -42,45 +42,45 @@ TEST_CASE("mqtt_codec_init", "[unit][api][codec][init]") {
     REQUIRE(codec.settings == &settings);
     REQUIRE(codec.settings->max_packet_size == 10);
     REQUIRE(codec.settings->receive_maximum == 15);
-    REQUIRE((*(int*)codec.context) == 20);
+    REQUIRE((*(int *)codec.context) == 20);
     REQUIRE(codec.state == MQTT_CODEC_STATE_NONE);
     REQUIRE(codec.decoder.state == mqtt_header_decode_first_byte);
   }
 }
 
 mqtt_result second_state(mqtt_codec *codec, const mqtt_byte byte) {
-  *(mqtt_byte*)codec->context = byte;
+  *(mqtt_byte *)codec->context = byte;
   codec->decoder.state = mqtt_header_decode_first_byte;
   return MQTT_RESULT_DONE;
 }
 
 mqtt_result first_state(mqtt_codec *codec, const mqtt_byte byte) {
-  *(mqtt_byte*)codec->context = byte;
+  *(mqtt_byte *)codec->context = byte;
   codec->decoder.state = second_state;
   return MQTT_RESULT_DONE;
 }
 
 mqtt_result skip_3(mqtt_codec *codec, const mqtt_byte byte) {
-  *(mqtt_byte*)codec->context = byte;
-  codec->decoder.data_parsed+= 2;
+  *(mqtt_byte *)codec->context = byte;
+  codec->decoder.data_parsed += 2;
   codec->decoder.state = second_state;
   return MQTT_RESULT_DONE;
 }
 
 mqtt_result error_third_state(mqtt_codec *codec, const mqtt_byte byte) {
-  *(mqtt_byte*)codec->context = byte;
+  *(mqtt_byte *)codec->context = byte;
   codec->decoder.state = mqtt_header_decode_first_byte;
   return MQTT_RESULT_DONE;
 }
 
 mqtt_result error_second_state(mqtt_codec *codec, const mqtt_byte byte) {
-  *(mqtt_byte*)codec->context = byte;
+  *(mqtt_byte *)codec->context = byte;
   codec->decoder.state = error_third_state;
   return MQTT_RESULT_ERROR;
 }
 
 mqtt_result error_first_state(mqtt_codec *codec, const mqtt_byte byte) {
-  *(mqtt_byte*)codec->context = byte;
+  *(mqtt_byte *)codec->context = byte;
   codec->decoder.state = error_second_state;
   return MQTT_RESULT_DONE;
 }
