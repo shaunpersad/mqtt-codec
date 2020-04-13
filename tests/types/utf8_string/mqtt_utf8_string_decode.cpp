@@ -216,8 +216,8 @@ TEST_CASE("mqtt_utf8_string_decode", "[unit][types][utf8_string][decode]") {
       byte = 1;
       REQUIRE(mqtt_utf8_string_decode(byte, &total_size, &total_size_length, &length, &utf8_state, &utf8_code_point) ==
               MQTT_RESULT_IGNORE);
-      REQUIRE(mqtt_utf8_string_decode(bad_byte, &total_size, &total_size_length, &length, &utf8_state,
-                                      &utf8_code_point) == MQTT_RESULT_ERROR);
+      REQUIRE(mqtt_utf8_string_decode(bad_byte, &total_size, &total_size_length, &length, &utf8_state, &utf8_code_point) ==
+              MQTT_RESULT_ERROR);
     }
   }
 
@@ -237,8 +237,8 @@ TEST_CASE("mqtt_utf8_string_decode", "[unit][types][utf8_string][decode]") {
       byte = 'a';
       REQUIRE(mqtt_utf8_string_decode(byte, &total_size, &total_size_length, &length, &utf8_state, &utf8_code_point) ==
               MQTT_RESULT_CONTINUE);
-      REQUIRE(mqtt_utf8_string_decode(bad_byte, &total_size, &total_size_length, &length, &utf8_state,
-                                      &utf8_code_point) == MQTT_RESULT_ERROR);
+      REQUIRE(mqtt_utf8_string_decode(bad_byte, &total_size, &total_size_length, &length, &utf8_state, &utf8_code_point) ==
+              MQTT_RESULT_ERROR);
     }
   }
 
@@ -321,8 +321,8 @@ TEST_CASE("mqtt_utf8_string_decode", "[unit][types][utf8_string][decode]") {
       byte = 1;
       REQUIRE(mqtt_utf8_string_decode(byte, &total_size, &total_size_length, &length, &utf8_state, &utf8_code_point) ==
               MQTT_RESULT_IGNORE);
-      REQUIRE(mqtt_utf8_string_decode(bad_byte, &total_size, &total_size_length, &length, &utf8_state,
-                                      &utf8_code_point) == MQTT_RESULT_ERROR);
+      REQUIRE(mqtt_utf8_string_decode(bad_byte, &total_size, &total_size_length, &length, &utf8_state, &utf8_code_point) ==
+              MQTT_RESULT_ERROR);
     }
   }
 
@@ -339,8 +339,8 @@ TEST_CASE("mqtt_utf8_string_decode", "[unit][types][utf8_string][decode]") {
       byte = 2;
       REQUIRE(mqtt_utf8_string_decode(byte, &total_size, &total_size_length, &length, &utf8_state, &utf8_code_point) ==
               MQTT_RESULT_IGNORE);
-      REQUIRE(mqtt_utf8_string_decode(bad_byte, &total_size, &total_size_length, &length, &utf8_state,
-                                      &utf8_code_point) == MQTT_RESULT_ERROR);
+      REQUIRE(mqtt_utf8_string_decode(bad_byte, &total_size, &total_size_length, &length, &utf8_state, &utf8_code_point) ==
+              MQTT_RESULT_ERROR);
     }
   }
 
@@ -360,8 +360,8 @@ TEST_CASE("mqtt_utf8_string_decode", "[unit][types][utf8_string][decode]") {
       byte = 224;
       REQUIRE(mqtt_utf8_string_decode(byte, &total_size, &total_size_length, &length, &utf8_state, &utf8_code_point) ==
               MQTT_RESULT_IGNORE);
-      REQUIRE(mqtt_utf8_string_decode(bad_byte, &total_size, &total_size_length, &length, &utf8_state,
-                                      &utf8_code_point) == MQTT_RESULT_ERROR);
+      REQUIRE(mqtt_utf8_string_decode(bad_byte, &total_size, &total_size_length, &length, &utf8_state, &utf8_code_point) ==
+              MQTT_RESULT_ERROR);
     }
   }
 
@@ -381,8 +381,8 @@ TEST_CASE("mqtt_utf8_string_decode", "[unit][types][utf8_string][decode]") {
       byte = 240;
       REQUIRE(mqtt_utf8_string_decode(byte, &total_size, &total_size_length, &length, &utf8_state, &utf8_code_point) ==
               MQTT_RESULT_IGNORE);
-      REQUIRE(mqtt_utf8_string_decode(bad_byte, &total_size, &total_size_length, &length, &utf8_state,
-                                      &utf8_code_point) == MQTT_RESULT_ERROR);
+      REQUIRE(mqtt_utf8_string_decode(bad_byte, &total_size, &total_size_length, &length, &utf8_state, &utf8_code_point) ==
+              MQTT_RESULT_ERROR);
     }
   }
 
@@ -403,8 +403,8 @@ TEST_CASE("mqtt_utf8_string_decode", "[unit][types][utf8_string][decode]") {
       byte = 237;
       REQUIRE(mqtt_utf8_string_decode(byte, &total_size, &total_size_length, &length, &utf8_state, &utf8_code_point) ==
               MQTT_RESULT_IGNORE);
-      REQUIRE(mqtt_utf8_string_decode(second_byte, &total_size, &total_size_length, &length, &utf8_state,
-                                      &utf8_code_point) == MQTT_RESULT_ERROR);
+      REQUIRE(mqtt_utf8_string_decode(second_byte, &total_size, &total_size_length, &length, &utf8_state, &utf8_code_point) ==
+              MQTT_RESULT_ERROR);
     }
   }
 

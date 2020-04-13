@@ -22,14 +22,10 @@ SCENARIO("3.1 CONNECT – Connection Request", "[spec][connect]") {
     AND_GIVEN("3.1.2 CONNECT Variable Header") {
 
       AND_GIVEN("3.1.2.1 Protocol Name") {
-        WHEN(
-            "a Server which supports multiple protocols uses the Protocol Name to determine whether the data is MQTT") {
+        WHEN("a Server which supports multiple protocols uses the Protocol Name to determine whether the data is MQTT") {
           THEN("The protocol name MUST be the UTF-8 String \"MQTT\" (only supported by this codec)") {}
           AND_WHEN("the Server does not want to accept the CONNECT, and wishes to reveal that it is an MQTT Server") {
-            THEN(
-                "it MAY send a CONNACK packet with Reason Code of 0x84 (Unsupported Protocol Version) [MQTT-3.1.2-1]") {
-
-            }
+            THEN("it MAY send a CONNACK packet with Reason Code of 0x84 (Unsupported Protocol Version) [MQTT-3.1.2-1]") {}
           }
         }
       }

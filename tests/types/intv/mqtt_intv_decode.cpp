@@ -105,8 +105,7 @@ TEST_CASE("mqtt_intv_decode", "[unit][types][intv][decode]") {
     REQUIRE(mqtt_intv_decode(byte, &value, &length) == MQTT_RESULT_ERROR);
   }
 
-  SECTION(
-      "Spec: The encoded value MUST use the minimum number of bytes necessary to represent the value [MQTT-1.5.5-1]") {
+  SECTION("Spec: The encoded value MUST use the minimum number of bytes necessary to represent the value [MQTT-1.5.5-1]") {
     byte = 0x81;
     REQUIRE(mqtt_intv_decode(byte, &value, &length) == MQTT_RESULT_IGNORE);
     byte = 0;

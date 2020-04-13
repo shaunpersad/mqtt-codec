@@ -36,7 +36,7 @@ TEST_CASE("mqtt_header_decode_first_byte", "[unit][shared][header][decode]") {
   }
 
   SECTION("aborts with an error if the packet type is reserved") {
-    codec.protocol_version = GENERATE(5, 3);
+    codec.protocol_version = (uint8_t)GENERATE(5, 3);
     REQUIRE(mqtt_header_decode_first_byte(&codec, 0x00) == MQTT_RESULT_ERROR);
     REQUIRE(codec.decoder.reason_code == MQTT_REASON_CODE_MALFORMED_PACKET);
   }
@@ -78,13 +78,13 @@ TEST_CASE("mqtt_header_decode_first_byte", "[unit][shared][header][decode]") {
 
   SECTION("Spec: Where a flag bit is marked as \"Reserved\", it is reserved for future use and MUST be set to the "
           "value listed [MQTT-2.1.3-1]") {
-    mqtt_byte flags = GENERATE(range(0u, 15u));
+    mqtt_byte flags = (mqtt_byte)GENERATE(range(0u, 0xFu));
     mqtt_byte packet;
     mqtt_byte byte;
     mqtt_result result;
 
     SECTION("packets with reserved flags  0000") {
-      packet = GENERATE(0x1u, 0x2u, 0x4u, 0x5u, 0x7u, 0x9u, 0xBu, 0xCu, 0xDu, 0xEu, 0xFu);
+      packet = (mqtt_byte)GENERATE(0x1u, 0x2u, 0x4u, 0x5u, 0x7u, 0x9u, 0xBu, 0xCu, 0xDu, 0xEu, 0xFu);
       byte = (packet << 4u) | flags;
       result = mqtt_header_decode_first_byte(&codec, byte);
       if (flags != 0) {
@@ -96,7 +96,7 @@ TEST_CASE("mqtt_header_decode_first_byte", "[unit][shared][header][decode]") {
     }
 
     SECTION("packets with reserved flags 0010") {
-      packet = GENERATE(0x6u, 0x8u, 0xAu);
+      packet = (mqtt_byte)GENERATE(0x6u, 0x8u, 0xAu);
       byte = (packet << 4u) | flags;
       result = mqtt_header_decode_first_byte(&codec, byte);
       if (flags != 2) {
@@ -126,8 +126,8 @@ TEST_CASE("mqtt_header_decode_remaining_length", "[unit][shared][header][decode]
 
   SECTION("parses the remaining length correctly and moves on to the proper state") {
 
-    auto [packet_type, decoder_state] = GENERATE(
-        table<mqtt_packet_type, mqtt_decoder_state>({{MQTT_PACKET_TYPE_CONNECT, mqtt_connect_decode_protocol_name}}));
+    auto [packet_type, decoder_state] =
+        GENERATE(table<mqtt_packet_type, mqtt_decoder_state>({{MQTT_PACKET_TYPE_CONNECT, mqtt_connect_decode_protocol_name}}));
 
     codec.decoder.packet.header.type = packet_type;
 
@@ -190,8 +190,7 @@ TEST_CASE("mqtt_header_decode_remaining_length", "[unit][shared][header][decode]
       REQUIRE(codec.decoder.reason_code == MQTT_REASON_CODE_MALFORMED_PACKET);
     }
 
-    SECTION("Spec: The encoded value MUST use the minimum number of bytes necessary to represent the value "
-            "[MQTT-1.5.5-1]") {
+    SECTION("Spec: The encoded value MUST use the minimum number of bytes necessary to represent the value [MQTT-1.5.5-1]") {
       mqtt_byte byte = 0x81;
       REQUIRE(mqtt_header_decode_remaining_length(&codec, byte) == MQTT_RESULT_IGNORE);
       byte = 0;
