@@ -1,4 +1,4 @@
-#include "mqtt_properties_decode.h"
+#include "mqtt_properties_emit.h"
 #include "../types/binary/mqtt_binary_decode.h"
 #include "../types/int2/mqtt_int2_decode.h"
 #include "../types/int4/mqtt_int4_decode.h"
@@ -19,22 +19,34 @@ mqtt_result mqtt_properties_emit(mqtt_codec *codec, mqtt_byte byte) {
     return MQTT_RESULT_DONE;
   }
   mqtt_result result = MQTT_RESULT_IGNORE;
-  size_t starting_index = codec->decoder.data_parsed;
   size_t parsed = 0;
+  size_t starting_index = codec->decoder.data_parsed;
   switch (codec->decoder.current_property) {
     case 0:
-      if (!((codec->decoder.allowed_properties >> (uint64_t)byte) & FLAG)) {
+      if (mqtt_intv_decode(byte, &codec->decoder.intv_value, &codec->decoder.intv_length) == MQTT_RESULT_DONE) {
+        codec->decoder.current_property = codec->decoder.intv_value;
+        if (!((codec->decoder.allowed_properties >> (uint64_t)codec->decoder.current_property) & FLAG)) {
+          codec->decoder.reason_code = MQTT_REASON_CODE_MALFORMED_PACKET;
+          return MQTT_RESULT_ERROR;
+        }
+        if (((codec->decoder.seen_properties >> (uint64_t)codec->decoder.current_property) & FLAG) &&
+            byte != MQTT_PROPERTY_IDENTIFIER_USER_PROPERTY) {
+          codec->decoder.reason_code = MQTT_REASON_CODE_PROTOCOL_ERROR;
+          return MQTT_RESULT_ERROR;
+        }
+        codec->decoder.seen_properties |= (FLAG << (uint64_t)codec->decoder.current_property);
+      }
+      parsed = (codec->decoder.data_parsed - starting_index) + 1;
+      if (parsed > codec->decoder.properties_length) {
         codec->decoder.reason_code = MQTT_REASON_CODE_MALFORMED_PACKET;
         return MQTT_RESULT_ERROR;
       }
-      if (((codec->decoder.seen_properties >> (uint64_t)byte) & FLAG) &&
-          byte != MQTT_PROPERTY_IDENTIFIER_USER_PROPERTY) {
-        codec->decoder.reason_code = MQTT_REASON_CODE_PROTOCOL_ERROR;
+      codec->decoder.properties_length -= parsed;
+      if (!codec->decoder.properties_length) {
+        codec->decoder.reason_code = MQTT_REASON_CODE_MALFORMED_PACKET;
         return MQTT_RESULT_ERROR;
       }
-      codec->decoder.seen_properties |= (FLAG << (uint64_t)byte);
-      codec->decoder.current_property = byte;
-      break;
+      return MQTT_RESULT_CONTINUE;
     case MQTT_PROPERTY_IDENTIFIER_PAYLOAD_FORMAT_INDICATOR:
       result = mqtt_byte_emit(codec, byte, codec->settings->on_property_payload_format_indicator);
       break;
@@ -136,7 +148,6 @@ mqtt_result mqtt_properties_emit(mqtt_codec *codec, mqtt_byte byte) {
       return MQTT_RESULT_ERROR;
     case MQTT_RESULT_DONE:
       codec->decoder.current_property = 0;
-      codec->decoder.properties_length++;
       // intentional fallthrough
     default:
       parsed = (codec->decoder.data_parsed - starting_index) + 1;
@@ -149,7 +160,6 @@ mqtt_result mqtt_properties_emit(mqtt_codec *codec, mqtt_byte byte) {
   }
   if (!codec->decoder.properties_length) {
     codec->decoder.seen_properties = 0;
-    codec->decoder.current_property = 0;
     return MQTT_RESULT_DONE;
   }
   return MQTT_RESULT_IGNORE;

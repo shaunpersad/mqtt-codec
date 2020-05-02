@@ -10,7 +10,7 @@ TEST_CASE("mqtt_int2_decode", "[unit][types][int2][decode]") {
   SECTION("parses an int2 from its minimum to its limit") {
     auto [byte1, byte2, result] = GENERATE(table<mqtt_byte, mqtt_byte, mqtt_intv>({
         {0, 0, 0},          // min
-        {0xFF, 0xFF, 65535} // max
+        {0xFF, 0xFF, MQTT_MAX_INT2} // max
     }));
     REQUIRE(mqtt_int2_decode(byte1, &value, &length) == MQTT_RESULT_IGNORE);
     REQUIRE(mqtt_int2_decode(byte2, &value, &length) == MQTT_RESULT_DONE);
@@ -25,6 +25,6 @@ TEST_CASE("mqtt_int2_decode", "[unit][types][int2][decode]") {
     byte = 0xFF;
     REQUIRE(mqtt_int2_decode(byte, &value, &length) == MQTT_RESULT_IGNORE);
     REQUIRE(mqtt_int2_decode(byte, &value, &length) == MQTT_RESULT_DONE);
-    REQUIRE(value == 65535);
+    REQUIRE(value == MQTT_MAX_INT2);
   }
 }

@@ -1,9 +1,28 @@
 #include "../../../src/packets/connect/mqtt_connect_decode.h"
+#include "../../../src/mqtt_codec.h"
 #include "../../_catch/catch.hpp"
 
 TEST_CASE("mqtt_connect_decode_protocol_name", "[unit][packets][connect][decode][protocol_name]") {
 
-  SECTION("succeeds for the MQTT protocol") {}
+  mqtt_codec_settings settings;
+  mqtt_codec_settings_init(&settings);
+  mqtt_codec codec;
+  mqtt_codec_init(&codec, &settings, nullptr);
+
+  SECTION("succeeds for the MQTT protocol") {
+//    auto [byte, result] = GENERATE(table<mqtt_byte, mqtt_result>({
+//       {'M', MQTT_RESULT_IGNORE},
+//       {'Q', MQTT_RESULT_IGNORE},
+//       {'T', MQTT_RESULT_IGNORE},
+//       {'T', MQTT_RESULT_DONE}
+//    }));
+//    mqtt_connect_decode_protocol_name(&codec, byte);
+//    printf("length %d, char %c, error %d\n", codec.decoder.binary_length, byte, codec.decoder.reason_code);
+//    REQUIRE(mqtt_connect_decode_protocol_name(&codec, byte) == result);
+//    if (result == MQTT_RESULT_DONE) {
+//      REQUIRE(codec.decoder.state == mqtt_connect_decode_protocol_version);
+//    }
+  }
 
   SECTION("fails for all other protocols") {}
 }

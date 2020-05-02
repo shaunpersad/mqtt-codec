@@ -65,6 +65,10 @@ static inline mqtt_result valid_header_flags(mqtt_codec *codec) {
     default:
       break;
   }
+  if (!codec->state) {
+    codec->decoder.reason_code = MQTT_REASON_CODE_PROTOCOL_ERROR;
+    return MQTT_RESULT_ERROR;
+  }
   return MQTT_RESULT_DONE;
 }
 
