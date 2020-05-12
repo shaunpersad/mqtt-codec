@@ -6,7 +6,7 @@
 /**
  * The following utf8 decoder was sourced from Bjoern Hoehrmann's work (but very
  * slightly modified). I've included license and the original copyright. It is
- * then followed by my own mqtt_utf8_string_decode function.
+ * then followed by my own functions.
  */
 
 /**
