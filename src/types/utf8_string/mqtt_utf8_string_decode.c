@@ -2,7 +2,7 @@
 
 #include "../../_shared/mqtt_callbacks.h"
 #include "../binary/mqtt_binary_decode.h"
-
+#include <stdio.h>
 /**
  * The following utf8 decoder was sourced from Bjoern Hoehrmann's work (but very
  * slightly modified). I've included license and the original copyright. It is
@@ -428,7 +428,7 @@ uint32_t static inline utf8_decode(uint32_t *state, uint32_t *code_point, uint32
 
 mqtt_result mqtt_utf8_string_decode(mqtt_byte byte, mqtt_int2 *total_size,
                                     uint8_t *total_size_length, mqtt_int2 *length,
-                                    uint32_t *utf8_state, uint32_t *utf8_code_point) {
+                                    uint32_t *utf8_state, mqtt_utf8_code_point *utf8_code_point) {
 
   mqtt_result binary_result = mqtt_binary_decode(byte, total_size, total_size_length, length);
   switch (binary_result) {
@@ -463,10 +463,61 @@ mqtt_result mqtt_utf8_string_decode(mqtt_byte byte, mqtt_int2 *total_size,
   }
 }
 
-mqtt_result mqtt_utf8_string_emit(mqtt_codec *codec, mqtt_byte byte, mqtt_utf8_string_cb cb) {
-  mqtt_result result = mqtt_utf8_string_decode(
+mqtt_result mqtt_topic_name_decode(mqtt_byte byte, mqtt_int2 *total_size,
+                                    uint8_t *total_size_length, mqtt_int2 *length,
+                                    uint32_t *utf8_state, mqtt_utf8_code_point *utf8_code_point) {
+  mqtt_result result = mqtt_utf8_string_decode(byte, total_size, total_size_length, length, utf8_state, utf8_code_point);
+  if ((result == MQTT_RESULT_CONTINUE || result == MQTT_RESULT_DONE) && (*total_size == 0 || *utf8_code_point == MQTT_TOPIC_WILDCARD_SINGLE_LEVEL || *utf8_code_point == MQTT_TOPIC_WILDCARD_MULTI_LEVEL)) {
+    return MQTT_RESULT_ERROR;
+  }
+  return result;
+}
+
+mqtt_result mqtt_topic_filter_decode(mqtt_byte byte, mqtt_int2 *total_size,
+                                   uint8_t *total_size_length, mqtt_int2 *length,
+                                   uint32_t *utf8_state, mqtt_utf8_code_point *utf8_code_point,
+                                     mqtt_utf8_code_point *last_utf8_code_point) {
+  mqtt_result result = mqtt_utf8_string_decode(byte, total_size, total_size_length, length, utf8_state, utf8_code_point);
+  if (result != MQTT_RESULT_CONTINUE && result != MQTT_RESULT_DONE) {
+    *last_utf8_code_point = 0;
+    return result;
+  }
+  if (*total_size == 0) {
+    return MQTT_RESULT_ERROR;
+  }
+  switch (*utf8_code_point) {
+    case MQTT_TOPIC_WILDCARD_SINGLE_LEVEL:
+      if (*last_utf8_code_point && *last_utf8_code_point != MQTT_TOPIC_SEPARATOR) {
+        return MQTT_RESULT_ERROR;
+      }
+      break;
+    case MQTT_TOPIC_WILDCARD_MULTI_LEVEL:
+      if (result != MQTT_RESULT_DONE || (*last_utf8_code_point && *last_utf8_code_point != MQTT_TOPIC_SEPARATOR)) {
+        return MQTT_RESULT_ERROR;
+      }
+      break;
+    case MQTT_TOPIC_SEPARATOR:
+      break;
+    default:
+      if (*last_utf8_code_point == MQTT_TOPIC_WILDCARD_SINGLE_LEVEL) {
+        return MQTT_RESULT_ERROR;
+      }
+      break;
+  }
+  *last_utf8_code_point = *utf8_code_point;
+  return result;
+}
+
+mqtt_result mqtt_utf8_string_emit(mqtt_codec *codec, mqtt_byte byte, mqtt_utf8_string_cb cb, int is_topic_name) {
+  mqtt_result result = is_topic_name
+                           ? mqtt_topic_name_decode(
+      byte, &codec->decoder.binary_total_size, &codec->decoder.binary_total_size_length,
+      &codec->decoder.binary_length, &codec->decoder.utf8_state, &codec->decoder.utf8_code_point)
+                           : mqtt_utf8_string_decode(
       byte, &codec->decoder.binary_total_size, &codec->decoder.binary_total_size_length,
       &codec->decoder.binary_length, &codec->decoder.utf8_state, &codec->decoder.utf8_code_point);
+
+  // printf("result: %d, total size %d, length %d \n", result, codec->decoder.binary_total_size, codec->decoder.binary_length);
   if (result == MQTT_RESULT_DONE && codec->decoder.binary_total_size == 0) {
     return MQTT_RESULT_DONE;
   }
@@ -474,7 +525,7 @@ mqtt_result mqtt_utf8_string_emit(mqtt_codec *codec, mqtt_byte byte, mqtt_utf8_s
     codec->decoder.reason_code = MQTT_REASON_CODE_MALFORMED_PACKET;
     return MQTT_RESULT_ERROR;
   }
-  if (codec->decoder.binary_length <= 2) {
+  if (result != MQTT_RESULT_DONE && codec->decoder.binary_length <= 2) {
     return MQTT_RESULT_IGNORE;
   }
   if (!codec->decoder.utf8_string_start_index_set) {
@@ -483,9 +534,10 @@ mqtt_result mqtt_utf8_string_emit(mqtt_codec *codec, mqtt_byte byte, mqtt_utf8_s
   }
   if (result == MQTT_RESULT_DONE ||
       codec->decoder.data_parsed == (codec->decoder.data_length - 1)) {
+
     if (mqtt_utf8_string_callback(
             cb, codec, &codec->decoder.data[codec->decoder.utf8_string_start_index],
-            codec->decoder.data_parsed - codec->decoder.utf8_string_start_index,
+            (codec->decoder.data_parsed + 1) - codec->decoder.utf8_string_start_index,
             codec->decoder.binary_total_size) == MQTT_RESULT_ERROR) {
       return MQTT_RESULT_ERROR;
     } else {

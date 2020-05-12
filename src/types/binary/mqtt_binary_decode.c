@@ -47,7 +47,7 @@ mqtt_result mqtt_binary_emit(mqtt_codec *codec, const mqtt_byte byte, const mqtt
       }
       // intentional fallthrough
     case MQTT_RESULT_CONTINUE:
-      codec->decoder.data_parsed += (skip - 1);
+      codec->decoder.data_parsed += skip;
       codec->decoder.binary_length += skip;
       if (mqtt_binary_callback(cb, codec, &codec->decoder.data[index],
                                codec->decoder.binary_length - 2,

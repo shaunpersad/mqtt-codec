@@ -57,6 +57,7 @@ typedef uint8_t mqtt_byte;
 typedef uint16_t mqtt_int2;
 typedef uint32_t mqtt_int4;
 typedef uint32_t mqtt_intv;
+typedef uint32_t mqtt_utf8_code_point;
 typedef struct {
   mqtt_int2 length;
   mqtt_byte *data;
@@ -227,6 +228,12 @@ typedef struct {
   } body;
 } mqtt_packet;
 
+enum mqtt_topic {
+  MQTT_TOPIC_SEPARATOR = 0x2F, // "/"
+  MQTT_TOPIC_WILDCARD_SINGLE_LEVEL = 0x2B, // "+"
+  MQTT_TOPIC_WILDCARD_MULTI_LEVEL = 0x23 // "#"
+};
+
 /**
  * CODEC
  */
@@ -306,7 +313,7 @@ struct mqtt_codec {
   mqtt_codec_state state;
   uint8_t protocol_version : 4;
   const mqtt_codec_settings *settings;
-  const void *context;
+  void *context;
   struct {
     mqtt_packet packet;
     enum mqtt_reason_code reason_code;
@@ -336,12 +343,13 @@ struct mqtt_codec {
 
     // utf8 string state
     uint32_t utf8_state;
-    uint32_t utf8_code_point;
+    mqtt_utf8_code_point utf8_code_point;
+    mqtt_utf8_code_point last_utf8_code_point;
     size_t utf8_string_start_index;
     int utf8_string_start_index_set : 1;
 
     // utf8 string pair state
-    int utf8_string_pair_length;
+    size_t utf8_string_pair_length;
 
     // properties state
     mqtt_intv current_property;
