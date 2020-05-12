@@ -209,7 +209,7 @@ mqtt_result mqtt_utf8_string_emit(mqtt_codec *codec, mqtt_byte byte, mqtt_utf8_s
             codec->decoder.binary_total_size) == MQTT_RESULT_ERROR) {
       return MQTT_RESULT_ERROR;
     }
-    codec->decoder.binary_start_index = 0;
+    codec->decoder.binary_start_index_set = 0;
   }
   return result;
 }

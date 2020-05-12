@@ -57,7 +57,7 @@ mqtt_result mqtt_binary_emit(mqtt_codec *codec, const mqtt_byte byte, const mqtt
             codec->decoder.binary_total_size) == MQTT_RESULT_ERROR) {
       return MQTT_RESULT_ERROR;
     }
-    codec->decoder.binary_start_index = 0;
+    codec->decoder.binary_start_index_set = 0;
   }
   return result;
 }
