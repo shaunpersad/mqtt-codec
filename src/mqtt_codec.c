@@ -1,4 +1,5 @@
 #include "mqtt_codec.h"
+
 #include "_shared/mqtt_header_decode.h"
 #include "string.h"
 
@@ -26,8 +27,7 @@ mqtt_result mqtt_codec_decode(mqtt_codec *codec, const mqtt_byte *data, size_t d
   mqtt_result result = MQTT_RESULT_ERROR;
   size_t parse_start;
   size_t parsed;
-  for (codec->decoder.data_parsed = 0; codec->decoder.data_parsed < codec->decoder.data_length;
-       codec->decoder.data_parsed++) {
+  for (codec->decoder.data_parsed = 0; codec->decoder.data_parsed < codec->decoder.data_length; codec->decoder.data_parsed++) {
     parse_start = codec->decoder.data_parsed;
     result = codec->decoder.state(codec, data[codec->decoder.data_parsed]);
     parsed = (codec->decoder.data_parsed - parse_start) + 1;
@@ -36,10 +36,8 @@ mqtt_result mqtt_codec_decode(mqtt_codec *codec, const mqtt_byte *data, size_t d
       result = MQTT_RESULT_ERROR;
     }
     codec->decoder.packet.remaining_length -= parsed;
-    if ((codec->decoder.packet.remaining_length == 0 &&
-         codec->decoder.state != mqtt_header_decode_first_byte) ||
-        (codec->decoder.state == mqtt_header_decode_first_byte &&
-         codec->decoder.packet.remaining_length > 0)) {
+    if ((codec->decoder.packet.remaining_length == 0 && codec->decoder.state != mqtt_header_decode_first_byte) ||
+        (codec->decoder.state == mqtt_header_decode_first_byte && codec->decoder.packet.remaining_length > 0)) {
       codec->decoder.reason_code = MQTT_REASON_CODE_MALFORMED_PACKET;
       result = MQTT_RESULT_ERROR;
     }

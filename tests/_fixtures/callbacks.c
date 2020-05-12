@@ -1,7 +1,10 @@
 #include "callbacks.h"
+
 #include "string.h"
 
-void context_init(context *context) { memset(context, 0, sizeof(*context)); }
+void context_init(context *context) {
+  memset(context, 0, sizeof(*context));
+}
 
 mqtt_result callback(mqtt_codec *codec) {
   context *context = codec->context;
@@ -10,7 +13,9 @@ mqtt_result callback(mqtt_codec *codec) {
   return MQTT_RESULT_DONE;
 }
 
-mqtt_result error_callback(mqtt_codec *codec) { return MQTT_RESULT_ERROR; }
+mqtt_result error_callback(mqtt_codec *codec) {
+  return MQTT_RESULT_ERROR;
+}
 
 mqtt_result byte_callback(mqtt_codec *codec, mqtt_byte value) {
   context *context = codec->context;
@@ -19,7 +24,9 @@ mqtt_result byte_callback(mqtt_codec *codec, mqtt_byte value) {
   return MQTT_RESULT_DONE;
 }
 
-mqtt_result error_byte_callback(mqtt_codec *codec, mqtt_byte value) { return MQTT_RESULT_ERROR; }
+mqtt_result error_byte_callback(mqtt_codec *codec, mqtt_byte value) {
+  return MQTT_RESULT_ERROR;
+}
 
 mqtt_result int2_callback(mqtt_codec *codec, mqtt_int2 value) {
   context *context = codec->context;
@@ -28,7 +35,9 @@ mqtt_result int2_callback(mqtt_codec *codec, mqtt_int2 value) {
   return MQTT_RESULT_DONE;
 }
 
-mqtt_result error_int2_callback(mqtt_codec *codec, mqtt_int2 value) { return MQTT_RESULT_ERROR; }
+mqtt_result error_int2_callback(mqtt_codec *codec, mqtt_int2 value) {
+  return MQTT_RESULT_ERROR;
+}
 
 mqtt_result int4_callback(mqtt_codec *codec, mqtt_int4 value) {
   context *context = codec->context;
@@ -37,7 +46,9 @@ mqtt_result int4_callback(mqtt_codec *codec, mqtt_int4 value) {
   return MQTT_RESULT_DONE;
 }
 
-mqtt_result error_int4_callback(mqtt_codec *codec, mqtt_int4 value) { return MQTT_RESULT_ERROR; }
+mqtt_result error_int4_callback(mqtt_codec *codec, mqtt_int4 value) {
+  return MQTT_RESULT_ERROR;
+}
 
 mqtt_result intv_callback(mqtt_codec *codec, mqtt_intv value) {
   context *context = codec->context;
@@ -46,7 +57,9 @@ mqtt_result intv_callback(mqtt_codec *codec, mqtt_intv value) {
   return MQTT_RESULT_DONE;
 }
 
-mqtt_result error_intv_callback(mqtt_codec *codec, mqtt_intv value) { return MQTT_RESULT_ERROR; }
+mqtt_result error_intv_callback(mqtt_codec *codec, mqtt_intv value) {
+  return MQTT_RESULT_ERROR;
+}
 
 mqtt_result binary_callback(mqtt_codec *codec, mqtt_byte *at, mqtt_int2 length, mqtt_int2 total_length) {
   context *context = codec->context;

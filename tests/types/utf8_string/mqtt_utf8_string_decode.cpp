@@ -1,4 +1,5 @@
 #include "../../../src/types/utf8_string/mqtt_utf8_string_decode.h"
+
 #include "../../_catch/catch.hpp"
 
 // some good examples here: https://www.cl.cam.ac.uk/~mgk25/ucs/examples/UTF-8-test.txt
@@ -11,13 +12,13 @@ TEST_CASE("mqtt_utf8_string_decode", "[unit][types][utf8_string][decode]") {
   uint32_t utf8_state = 0;
   uint32_t utf8_code_point = 0;
 
-  mqtt_byte dollar_sign_bytes[1] = {0x24}; // $
+  mqtt_byte dollar_sign_bytes[1] = { 0x24 }; // $
   uint32_t dollar_sign_code_point = 36;
-  mqtt_byte cent_sign_bytes[2] = {0xC2, 0xA2}; // ¢
+  mqtt_byte cent_sign_bytes[2] = { 0xC2, 0xA2 }; // ¢
   uint32_t cent_sign_code_point = 162;
-  mqtt_byte euro_sign_bytes[3] = {0xE2, 0x82, 0xAC}; // €
+  mqtt_byte euro_sign_bytes[3] = { 0xE2, 0x82, 0xAC }; // €
   uint32_t euro_sign_code_point = 8364;
-  mqtt_byte hwair_bytes[4] = {0xF0, 0x90, 0x8D, 0x88}; // 𐍈
+  mqtt_byte hwair_bytes[4] = { 0xF0, 0x90, 0x8D, 0x88 }; // 𐍈
   uint32_t hwair_code_point = 66376;
 
   SECTION("parses 1-byte utf8") {

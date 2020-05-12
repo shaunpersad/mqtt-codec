@@ -1,4 +1,5 @@
 #include "../../../src/types/binary/mqtt_binary_decode.h"
+
 #include "../../_catch/catch.hpp"
 
 TEST_CASE("mqtt_binary_decode", "[unit][types][binary][decode]") {

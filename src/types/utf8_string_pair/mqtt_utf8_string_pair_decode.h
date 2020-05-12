@@ -6,8 +6,8 @@ extern "C" {
 
 #include "../../mqtt_defs.h"
 
-mqtt_result mqtt_utf8_string_pair_emit(mqtt_codec *codec, mqtt_byte byte,
-                                       mqtt_utf8_string_cb name_cb, mqtt_utf8_string_cb value_cb);
+mqtt_result mqtt_utf8_string_pair_emit(
+    mqtt_codec *codec, mqtt_byte byte, mqtt_utf8_string_cb name_cb, mqtt_utf8_string_cb value_cb);
 
 #ifdef __cplusplus
 }

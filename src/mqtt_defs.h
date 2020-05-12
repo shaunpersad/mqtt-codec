@@ -6,8 +6,7 @@ extern "C" {
 
 #include <sys/types.h>
 
-#if defined(_WIN32) && !defined(__MINGW32__) && (!defined(_MSC_VER) || _MSC_VER < 1600) &&         \
-    !defined(__WINE__)
+#if defined(_WIN32) && !defined(__MINGW32__) && (!defined(_MSC_VER) || _MSC_VER < 1600) && !defined(__WINE__)
 #include <BaseTsd.h>
 #include <stddef.h>
 typedef __int8 int8_t;
@@ -245,10 +244,8 @@ typedef mqtt_result (*mqtt_byte_cb)(mqtt_codec *codec, mqtt_byte value);
 typedef mqtt_result (*mqtt_int2_cb)(mqtt_codec *codec, mqtt_int2 value);
 typedef mqtt_result (*mqtt_int4_cb)(mqtt_codec *codec, mqtt_int4 value);
 typedef mqtt_result (*mqtt_intv_cb)(mqtt_codec *codec, mqtt_intv value);
-typedef mqtt_result (*mqtt_binary_cb)(mqtt_codec *codec, mqtt_byte *at, mqtt_int2 length,
-                                      mqtt_int2 total_length);
-typedef mqtt_result (*mqtt_utf8_string_cb)(mqtt_codec *codec, mqtt_byte *at, mqtt_int2 length,
-                                           mqtt_int2 total_length);
+typedef mqtt_result (*mqtt_binary_cb)(mqtt_codec *codec, mqtt_byte *at, mqtt_int2 length, mqtt_int2 total_length);
+typedef mqtt_result (*mqtt_utf8_string_cb)(mqtt_codec *codec, mqtt_byte *at, mqtt_int2 length, mqtt_int2 total_length);
 typedef mqtt_result (*mqtt_cb)(mqtt_codec *codec);
 typedef mqtt_result (*mqtt_decoder_state)(mqtt_codec *codec, mqtt_byte byte);
 

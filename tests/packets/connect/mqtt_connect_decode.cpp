@@ -1,4 +1,5 @@
 #include "../../../src/packets/connect/mqtt_connect_decode.h"
+
 #include "../../../src/mqtt_codec.h"
 #include "../../_catch/catch.hpp"
 

@@ -1,8 +1,9 @@
 #include "mqtt_int2_decode.h"
+
 #include "../../_shared/mqtt_callbacks.h"
 
-static const mqtt_int2 shifts[2] = {8u, 0};
-static const int returns[2] = {MQTT_RESULT_DONE, MQTT_RESULT_IGNORE};
+static const mqtt_int2 shifts[2] = { 8u, 0 };
+static const int returns[2] = { MQTT_RESULT_DONE, MQTT_RESULT_IGNORE };
 
 mqtt_result mqtt_int2_decode(mqtt_byte byte, mqtt_int2 *value, uint8_t *length) {
   if (!(*length)) {
@@ -14,8 +15,7 @@ mqtt_result mqtt_int2_decode(mqtt_byte byte, mqtt_int2 *value, uint8_t *length) 
 }
 
 mqtt_result mqtt_int2_emit(mqtt_codec *codec, const mqtt_byte byte, const mqtt_int2_cb cb) {
-  mqtt_result result =
-      mqtt_int2_decode(byte, &codec->decoder.int2_value, &codec->decoder.int2_length);
+  mqtt_result result = mqtt_int2_decode(byte, &codec->decoder.int2_value, &codec->decoder.int2_length);
   switch (result) {
     case MQTT_RESULT_DONE:
       return mqtt_int2_callback(cb, codec, codec->decoder.int2_value);

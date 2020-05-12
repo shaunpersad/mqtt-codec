@@ -1,11 +1,10 @@
 #include "mqtt_header_decode.h"
-#include "string.h"
 
 #include "../packets/connect/mqtt_connect_decode.h"
 #include "../types/intv/mqtt_intv_decode.h"
+#include "string.h"
 
-static const mqtt_decoder_state packet_type_to_state[16] = {NULL,
-                                                            mqtt_connect_decode_protocol_name};
+static const mqtt_decoder_state packet_type_to_state[16] = { NULL, mqtt_connect_decode_protocol_name };
 
 static inline mqtt_result valid_header_flags(mqtt_codec *codec) {
   switch (codec->decoder.packet.header.type) {
@@ -52,10 +51,8 @@ static inline mqtt_result valid_header_flags(mqtt_codec *codec) {
       }
       break;
     case MQTT_PACKET_TYPE_PUBLISH:
-      codec->decoder.packet.body.publish.flags.dup =
-          (codec->decoder.packet.header.flags & 0x8u) >> 3u;
-      codec->decoder.packet.body.publish.flags.qos =
-          (codec->decoder.packet.header.flags & 0x6u) >> 1u;
+      codec->decoder.packet.body.publish.flags.dup = (codec->decoder.packet.header.flags & 0x8u) >> 3u;
+      codec->decoder.packet.body.publish.flags.qos = (codec->decoder.packet.header.flags & 0x6u) >> 1u;
       codec->decoder.packet.body.publish.flags.retain = codec->decoder.packet.header.flags & 0x1u;
       if (codec->decoder.packet.body.publish.flags.qos == 3u) {
         codec->decoder.reason_code = MQTT_REASON_CODE_MALFORMED_PACKET;
@@ -82,8 +79,7 @@ mqtt_result mqtt_header_decode_first_byte(mqtt_codec *codec, mqtt_byte byte) {
 }
 
 mqtt_result mqtt_header_decode_remaining_length(mqtt_codec *codec, mqtt_byte byte) {
-  mqtt_result result =
-      mqtt_intv_decode(byte, &codec->decoder.intv_value, &codec->decoder.intv_length);
+  mqtt_result result = mqtt_intv_decode(byte, &codec->decoder.intv_value, &codec->decoder.intv_length);
   uint8_t intv_length = 4;
   switch (result) {
     case MQTT_RESULT_DONE:
@@ -94,8 +90,7 @@ mqtt_result mqtt_header_decode_remaining_length(mqtt_codec *codec, mqtt_byte byt
       } else if (codec->decoder.intv_value <= 2097151) {
         intv_length = 3;
       }
-      codec->decoder.packet.remaining_length =
-          codec->decoder.intv_value + 1; // this byte + remaining
+      codec->decoder.packet.remaining_length = codec->decoder.intv_value + 1; // this byte + remaining
       if ((codec->decoder.intv_value + intv_length + 1) > codec->settings->max_packet_size) {
         codec->decoder.reason_code = MQTT_REASON_CODE_PACKET_TOO_LARGE;
         return MQTT_RESULT_ERROR;

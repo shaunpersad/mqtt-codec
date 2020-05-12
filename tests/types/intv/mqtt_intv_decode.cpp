@@ -1,4 +1,5 @@
 #include "../../../src/types/intv/mqtt_intv_decode.h"
+
 #include "../../_catch/catch.hpp"
 
 TEST_CASE("mqtt_intv_decode", "[unit][types][intv][decode]") {
@@ -9,8 +10,8 @@ TEST_CASE("mqtt_intv_decode", "[unit][types][intv][decode]") {
 
   SECTION("parses a 1-byte intv from its minimum to its limit") {
     auto [byte1, result] = GENERATE(table<mqtt_byte, mqtt_intv>({
-        {0x0, 0},    // min
-        {0x7F, 0x7F} // max
+        { 0x0, 0 },    // min
+        { 0x7F, 0x7F } // max
     }));
     REQUIRE(mqtt_intv_decode(byte1, &value, &length) == MQTT_RESULT_DONE);
     REQUIRE(value == result);
@@ -18,8 +19,8 @@ TEST_CASE("mqtt_intv_decode", "[unit][types][intv][decode]") {
 
   SECTION("parses a 2-byte intv from its minimum to its limit") {
     auto [byte1, byte2, result] = GENERATE(table<mqtt_byte, mqtt_byte, mqtt_intv>({
-        {0x80, 0x01, 0x80}, // min
-        {0xFF, 0x7F, 16383} // max
+        { 0x80, 0x01, 0x80 }, // min
+        { 0xFF, 0x7F, 16383 } // max
     }));
     REQUIRE(mqtt_intv_decode(byte1, &value, &length) == MQTT_RESULT_IGNORE);
     REQUIRE(mqtt_intv_decode(byte2, &value, &length) == MQTT_RESULT_DONE);
@@ -28,8 +29,8 @@ TEST_CASE("mqtt_intv_decode", "[unit][types][intv][decode]") {
 
   SECTION("parses a 3-byte intv from its minimum to its limit") {
     auto [byte1, byte2, byte3, result] = GENERATE(table<mqtt_byte, mqtt_byte, mqtt_byte, mqtt_intv>({
-        {0x80, 0x80, 0x01, 16384},  // min
-        {0xFF, 0xFF, 0x7F, 2097151} // max
+        { 0x80, 0x80, 0x01, 16384 },  // min
+        { 0xFF, 0xFF, 0x7F, 2097151 } // max
     }));
     REQUIRE(mqtt_intv_decode(byte1, &value, &length) == MQTT_RESULT_IGNORE);
     REQUIRE(mqtt_intv_decode(byte2, &value, &length) == MQTT_RESULT_IGNORE);
@@ -39,8 +40,8 @@ TEST_CASE("mqtt_intv_decode", "[unit][types][intv][decode]") {
 
   SECTION("parses a 4-byte intv from its minimum to its limit") {
     auto [byte1, byte2, byte3, byte4, result] = GENERATE(table<mqtt_byte, mqtt_byte, mqtt_byte, mqtt_byte, mqtt_intv>({
-        {0x80, 0x80, 0x80, 0x01, 2097152},      // min
-        {0xFF, 0xFF, 0xFF, 0x7F, MQTT_MAX_INTV} // max
+        { 0x80, 0x80, 0x80, 0x01, 2097152 },      // min
+        { 0xFF, 0xFF, 0xFF, 0x7F, MQTT_MAX_INTV } // max
     }));
     REQUIRE(mqtt_intv_decode(byte1, &value, &length) == MQTT_RESULT_IGNORE);
     REQUIRE(mqtt_intv_decode(byte2, &value, &length) == MQTT_RESULT_IGNORE);

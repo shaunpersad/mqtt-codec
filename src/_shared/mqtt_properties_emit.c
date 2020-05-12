@@ -1,4 +1,5 @@
 #include "mqtt_properties_emit.h"
+
 #include "../types/binary/mqtt_binary_decode.h"
 #include "../types/int2/mqtt_int2_decode.h"
 #include "../types/int4/mqtt_int4_decode.h"
@@ -9,8 +10,7 @@
 
 static const uint64_t FLAG = 1u;
 
-static inline mqtt_result mqtt_byte_emit(mqtt_codec *codec, const mqtt_byte byte,
-                                         const mqtt_byte_cb cb) {
+static inline mqtt_result mqtt_byte_emit(mqtt_codec *codec, const mqtt_byte byte, const mqtt_byte_cb cb) {
   return mqtt_byte_callback(cb, codec, byte);
 }
 
@@ -23,19 +23,16 @@ mqtt_result mqtt_properties_emit(mqtt_codec *codec, mqtt_byte byte) {
   size_t starting_index = codec->decoder.data_parsed;
   switch (codec->decoder.current_property) {
     case 0:
-      if (mqtt_intv_decode(byte, &codec->decoder.intv_value, &codec->decoder.intv_length) ==
-          MQTT_RESULT_DONE) {
+      if (mqtt_intv_decode(byte, &codec->decoder.intv_value, &codec->decoder.intv_length) == MQTT_RESULT_DONE) {
         codec->decoder.current_property = codec->decoder.intv_value;
-        if (!((codec->decoder.allowed_properties >> (uint64_t)codec->decoder.current_property) &
-              FLAG)) {
+        if (!((codec->decoder.allowed_properties >> (uint64_t)codec->decoder.current_property) & FLAG)) {
           codec->decoder.reason_code = MQTT_REASON_CODE_MALFORMED_PACKET;
           return MQTT_RESULT_ERROR;
         }
-        if (((codec->decoder.seen_properties >> (uint64_t)codec->decoder.current_property) &
-             FLAG) &&
+        if (((codec->decoder.seen_properties >> (uint64_t)codec->decoder.current_property) & FLAG) &&
             byte != MQTT_PROPERTY_IDENTIFIER_USER_PROPERTY &&
             !(byte == MQTT_PROPERTY_IDENTIFIER_SUBSCRIPTION_IDENTIFIER &&
-              codec->decoder.packet.header.type == MQTT_PACKET_TYPE_PUBLISH)) {
+                codec->decoder.packet.header.type == MQTT_PACKET_TYPE_PUBLISH)) {
           codec->decoder.reason_code = MQTT_REASON_CODE_PROTOCOL_ERROR;
           return MQTT_RESULT_ERROR;
         }
@@ -74,33 +71,28 @@ mqtt_result mqtt_properties_emit(mqtt_codec *codec, mqtt_byte byte) {
       result = mqtt_int4_emit(codec, byte, codec->settings->on_property_session_expiry_interval);
       break;
     case MQTT_PROPERTY_IDENTIFIER_ASSIGNED_CLIENT_IDENTIFIER:
-      result = mqtt_utf8_string_emit(codec, byte,
-                                     codec->settings->on_property_assigned_client_identifier, 0);
+      result = mqtt_utf8_string_emit(codec, byte, codec->settings->on_property_assigned_client_identifier, 0);
       break;
     case MQTT_PROPERTY_IDENTIFIER_SERVER_KEEP_ALIVE:
       result = mqtt_int2_emit(codec, byte, codec->settings->on_property_server_keep_alive);
       break;
     case MQTT_PROPERTY_IDENTIFIER_AUTHENTICATION_METHOD:
-      result =
-          mqtt_utf8_string_emit(codec, byte, codec->settings->on_property_authentication_method, 0);
+      result = mqtt_utf8_string_emit(codec, byte, codec->settings->on_property_authentication_method, 0);
       break;
     case MQTT_PROPERTY_IDENTIFIER_AUTHENTICATION_DATA:
       result = mqtt_binary_emit(codec, byte, codec->settings->on_property_authentication_data);
       break;
     case MQTT_PROPERTY_IDENTIFIER_REQUEST_PROBLEM_INFORMATION:
-      result =
-          mqtt_byte_emit(codec, byte, codec->settings->on_property_request_problem_information);
+      result = mqtt_byte_emit(codec, byte, codec->settings->on_property_request_problem_information);
       break;
     case MQTT_PROPERTY_IDENTIFIER_WILL_DELAY_INTERVAL:
       result = mqtt_int4_emit(codec, byte, codec->settings->on_property_will_delay_interval);
       break;
     case MQTT_PROPERTY_IDENTIFIER_REQUEST_RESPONSE_INFORMATION:
-      result =
-          mqtt_byte_emit(codec, byte, codec->settings->on_property_request_response_information);
+      result = mqtt_byte_emit(codec, byte, codec->settings->on_property_request_response_information);
       break;
     case MQTT_PROPERTY_IDENTIFIER_RESPONSE_INFORMATION:
-      result =
-          mqtt_utf8_string_emit(codec, byte, codec->settings->on_property_response_information, 0);
+      result = mqtt_utf8_string_emit(codec, byte, codec->settings->on_property_response_information, 0);
       break;
     case MQTT_PROPERTY_IDENTIFIER_SERVER_REFERENCE:
       result = mqtt_utf8_string_emit(codec, byte, codec->settings->on_property_server_reference, 0);
@@ -124,24 +116,20 @@ mqtt_result mqtt_properties_emit(mqtt_codec *codec, mqtt_byte byte) {
       result = mqtt_byte_emit(codec, byte, codec->settings->on_property_retain_available);
       break;
     case MQTT_PROPERTY_IDENTIFIER_USER_PROPERTY:
-      result =
-          mqtt_utf8_string_pair_emit(codec, byte, codec->settings->on_property_user_property_name,
-                                     codec->settings->on_property_user_property_value);
+      result = mqtt_utf8_string_pair_emit(
+          codec, byte, codec->settings->on_property_user_property_name, codec->settings->on_property_user_property_value);
       break;
     case MQTT_PROPERTY_IDENTIFIER_MAXIMUM_PACKET_SIZE:
       result = mqtt_int4_emit(codec, byte, codec->settings->on_property_maximum_packet_size);
       break;
     case MQTT_PROPERTY_IDENTIFIER_WILDCARD_SUBSCRIPTION_AVAILABLE:
-      result =
-          mqtt_byte_emit(codec, byte, codec->settings->on_property_wildcard_subscription_available);
+      result = mqtt_byte_emit(codec, byte, codec->settings->on_property_wildcard_subscription_available);
       break;
     case MQTT_PROPERTY_IDENTIFIER_SUBSCRIPTION_IDENTIFIER_AVAILABLE:
-      result = mqtt_byte_emit(codec, byte,
-                              codec->settings->on_property_subscription_identifier_available);
+      result = mqtt_byte_emit(codec, byte, codec->settings->on_property_subscription_identifier_available);
       break;
     case MQTT_PROPERTY_IDENTIFIER_SHARED_SUBSCRIPTION_AVAILABLE:
-      result =
-          mqtt_byte_emit(codec, byte, codec->settings->on_property_shared_subscription_available);
+      result = mqtt_byte_emit(codec, byte, codec->settings->on_property_shared_subscription_available);
       break;
     default:
       codec->decoder.reason_code = MQTT_REASON_CODE_MALFORMED_PACKET;
@@ -166,9 +154,7 @@ mqtt_result mqtt_properties_emit(mqtt_codec *codec, mqtt_byte byte) {
   if (!codec->decoder.properties_length) {
     codec->decoder.seen_properties = 0;
     if (codec->decoder.packet.header.type == MQTT_PACKET_TYPE_AUTH &&
-        !((codec->decoder.seen_properties >>
-           (uint64_t)MQTT_PROPERTY_IDENTIFIER_AUTHENTICATION_METHOD) &
-          FLAG)) {
+        !((codec->decoder.seen_properties >> (uint64_t)MQTT_PROPERTY_IDENTIFIER_AUTHENTICATION_METHOD) & FLAG)) {
       codec->decoder.reason_code = MQTT_REASON_CODE_PROTOCOL_ERROR;
       return MQTT_RESULT_ERROR;
     }

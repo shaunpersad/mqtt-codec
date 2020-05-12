@@ -1,5 +1,6 @@
 #define CATCH_CONFIG_MAIN
 #include "../src/mqtt_codec.h"
+
 #include "../src/_shared/mqtt_header_decode.h"
 #include "_catch/catch.hpp"
 
@@ -93,7 +94,7 @@ TEST_CASE("mqtt_codec_decode", "[unit][api][codec][decode]") {
   mqtt_codec_init(&codec, &settings, &context);
 
   SECTION("decodes each byte in the data") {
-    mqtt_byte data[2] = {'a', 'b'};
+    mqtt_byte data[2] = { 'a', 'b' };
     codec.decoder.state = first_state;
     codec.decoder.packet.remaining_length = 2;
     mqtt_codec_decode(&codec, data, 2);
@@ -102,7 +103,7 @@ TEST_CASE("mqtt_codec_decode", "[unit][api][codec][decode]") {
   }
 
   SECTION("can be interrupted/resumed") {
-    mqtt_byte data[2] = {'a', 'b'};
+    mqtt_byte data[2] = { 'a', 'b' };
     codec.decoder.state = first_state;
     codec.decoder.packet.remaining_length = 2;
     mqtt_codec_decode(&codec, data, 1);
@@ -114,7 +115,7 @@ TEST_CASE("mqtt_codec_decode", "[unit][api][codec][decode]") {
   }
 
   SECTION("aborts decoding if an error is encountered") {
-    mqtt_byte data[3] = {'c', 'd', 'e'};
+    mqtt_byte data[3] = { 'c', 'd', 'e' };
     codec.decoder.state = error_first_state;
     codec.decoder.packet.remaining_length = 3;
     REQUIRE(mqtt_codec_decode(&codec, data, 3) == MQTT_RESULT_ERROR);
@@ -123,7 +124,7 @@ TEST_CASE("mqtt_codec_decode", "[unit][api][codec][decode]") {
   }
 
   SECTION("aborts decoding as a malformed packet if the reported length is shorter than the packet") {
-    mqtt_byte data[2] = {'a', 'b'};
+    mqtt_byte data[2] = { 'a', 'b' };
     codec.decoder.state = first_state;
     codec.decoder.packet.remaining_length = 1;
     REQUIRE(mqtt_codec_decode(&codec, data, 2) == MQTT_RESULT_ERROR);
@@ -133,7 +134,7 @@ TEST_CASE("mqtt_codec_decode", "[unit][api][codec][decode]") {
   }
 
   SECTION("aborts decoding as a malformed packet if the packet ends before the reported length") {
-    mqtt_byte data[2] = {'a', 'b'};
+    mqtt_byte data[2] = { 'a', 'b' };
     codec.decoder.state = second_state;
     codec.decoder.packet.remaining_length = 2;
     REQUIRE(mqtt_codec_decode(&codec, data, 2) == MQTT_RESULT_ERROR);
@@ -143,7 +144,7 @@ TEST_CASE("mqtt_codec_decode", "[unit][api][codec][decode]") {
   }
 
   SECTION("correctly handles cases where the state skips to the end") {
-    mqtt_byte data[4] = {'a', 'b', 'c', 'd'};
+    mqtt_byte data[4] = { 'a', 'b', 'c', 'd' };
     codec.decoder.state = skip_3;
     codec.decoder.packet.remaining_length = 3;
     mqtt_codec_decode(&codec, data, 3);
@@ -152,7 +153,7 @@ TEST_CASE("mqtt_codec_decode", "[unit][api][codec][decode]") {
   }
 
   SECTION("correctly handles cases where the state skips some bytes") {
-    mqtt_byte data[4] = {'a', 'b', 'c', 'd'};
+    mqtt_byte data[4] = { 'a', 'b', 'c', 'd' };
     codec.decoder.state = skip_3;
     codec.decoder.packet.remaining_length = 4;
     mqtt_codec_decode(&codec, data, 4);
@@ -161,7 +162,7 @@ TEST_CASE("mqtt_codec_decode", "[unit][api][codec][decode]") {
   }
 
   SECTION("aborts if the state skips more bytes than are in the packet") {
-    mqtt_byte data[4] = {'a', 'b', 'c', 'd'};
+    mqtt_byte data[4] = { 'a', 'b', 'c', 'd' };
     codec.decoder.state = skip_3;
     codec.decoder.packet.remaining_length = 2;
     REQUIRE(mqtt_codec_decode(&codec, data, 2) == MQTT_RESULT_ERROR);
