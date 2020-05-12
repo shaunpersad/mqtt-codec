@@ -32,34 +32,32 @@ mqtt_result mqtt_binary_decode(mqtt_byte byte, mqtt_int2 *total_size, uint8_t *t
 }
 
 mqtt_result mqtt_binary_emit(mqtt_codec *codec, const mqtt_byte byte, const mqtt_binary_cb cb) {
-  size_t index = codec->decoder.data_parsed;
   mqtt_result result = mqtt_binary_decode(
       byte, &codec->decoder.binary_total_size, &codec->decoder.binary_total_size_length, &codec->decoder.binary_length);
-  mqtt_int2 binary_remainder = codec->decoder.binary_total_size - (codec->decoder.binary_length - 2);
-  size_t buffer_remainder = codec->decoder.data_length - index;
-  size_t skip = (buffer_remainder > binary_remainder ? binary_remainder : buffer_remainder);
-  switch (result) {
-    case MQTT_RESULT_DONE:
-      if (codec->decoder.binary_total_size == 0) {
-        return MQTT_RESULT_DONE;
-      }
-      // intentional fallthrough
-    case MQTT_RESULT_CONTINUE:
-      codec->decoder.data_parsed += skip;
-      codec->decoder.binary_length += skip;
-      if (mqtt_binary_callback(cb,
-              codec,
-              &codec->decoder.data[index],
-              codec->decoder.binary_length - 2,
-              codec->decoder.binary_total_size) == MQTT_RESULT_ERROR) {
-        return MQTT_RESULT_ERROR;
-      }
-      break;
-    case MQTT_RESULT_ERROR:
-      codec->decoder.reason_code = MQTT_REASON_CODE_MALFORMED_PACKET;
-      break;
-    default:
-      break;
+
+  if (result == MQTT_RESULT_DONE && codec->decoder.binary_total_size == 0) {
+    return MQTT_RESULT_DONE;
+  }
+  if (result == MQTT_RESULT_ERROR) {
+    codec->decoder.reason_code = MQTT_REASON_CODE_MALFORMED_PACKET;
+    return MQTT_RESULT_ERROR;
+  }
+  if (result != MQTT_RESULT_DONE && codec->decoder.binary_length <= 2) {
+    return MQTT_RESULT_IGNORE;
+  }
+  if (!codec->decoder.binary_start_index_set) {
+    codec->decoder.binary_start_index = codec->decoder.data_parsed;
+    codec->decoder.binary_start_index_set = 1;
+  }
+  if (result == MQTT_RESULT_DONE || codec->decoder.data_parsed == (codec->decoder.data_length - 1)) {
+    if (mqtt_binary_callback(cb,
+            codec,
+            &codec->decoder.data[codec->decoder.binary_start_index],
+            (codec->decoder.data_parsed + 1) - codec->decoder.binary_start_index,
+            codec->decoder.binary_total_size) == MQTT_RESULT_ERROR) {
+      return MQTT_RESULT_ERROR;
+    }
+    codec->decoder.binary_start_index = 0;
   }
   return result;
 }

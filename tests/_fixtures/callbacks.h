@@ -18,6 +18,7 @@ typedef enum context_type {
 
 typedef struct {
   context_type type;
+  size_t called;
   union {
     mqtt_codec *codec;
     mqtt_byte byte;

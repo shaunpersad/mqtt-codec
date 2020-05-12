@@ -337,13 +337,12 @@ struct mqtt_codec {
     mqtt_int2 binary_length;
     mqtt_int2 binary_total_size;
     uint8_t binary_total_size_length;
-
+    size_t binary_start_index;
+    int binary_start_index_set : 1;
     // utf8 string state
     uint32_t utf8_state;
     mqtt_utf8_code_point utf8_code_point;
     mqtt_utf8_code_point last_utf8_code_point;
-    size_t utf8_string_start_index;
-    int utf8_string_start_index_set : 1;
 
     // utf8 string pair state
     size_t utf8_string_pair_length;

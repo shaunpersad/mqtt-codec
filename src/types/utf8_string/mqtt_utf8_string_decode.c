@@ -187,8 +187,6 @@ mqtt_result mqtt_utf8_string_emit(mqtt_codec *codec, mqtt_byte byte, mqtt_utf8_s
                                            &codec->decoder.utf8_state,
                                            &codec->decoder.utf8_code_point);
 
-  // printf("result: %d, total size %d, length %d \n", result, codec->decoder.binary_total_size,
-  // codec->decoder.binary_length);
   if (result == MQTT_RESULT_DONE && codec->decoder.binary_total_size == 0) {
     return MQTT_RESULT_DONE;
   }
@@ -199,21 +197,19 @@ mqtt_result mqtt_utf8_string_emit(mqtt_codec *codec, mqtt_byte byte, mqtt_utf8_s
   if (result != MQTT_RESULT_DONE && codec->decoder.binary_length <= 2) {
     return MQTT_RESULT_IGNORE;
   }
-  if (!codec->decoder.utf8_string_start_index_set) {
-    codec->decoder.utf8_string_start_index = codec->decoder.data_parsed;
-    codec->decoder.utf8_string_start_index_set = 1;
+  if (!codec->decoder.binary_start_index_set) {
+    codec->decoder.binary_start_index = codec->decoder.data_parsed;
+    codec->decoder.binary_start_index_set = 1;
   }
   if (result == MQTT_RESULT_DONE || codec->decoder.data_parsed == (codec->decoder.data_length - 1)) {
-
     if (mqtt_utf8_string_callback(cb,
             codec,
-            &codec->decoder.data[codec->decoder.utf8_string_start_index],
-            (codec->decoder.data_parsed + 1) - codec->decoder.utf8_string_start_index,
+            &codec->decoder.data[codec->decoder.binary_start_index],
+            (codec->decoder.data_parsed + 1) - codec->decoder.binary_start_index,
             codec->decoder.binary_total_size) == MQTT_RESULT_ERROR) {
       return MQTT_RESULT_ERROR;
-    } else {
-      codec->decoder.utf8_string_start_index = 0;
     }
+    codec->decoder.binary_start_index = 0;
   }
   return result;
 }
