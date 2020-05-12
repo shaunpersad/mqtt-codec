@@ -121,7 +121,7 @@ TEST_CASE("mqtt_binary_callback", "[unit][shared][binary][callback]") {
 
   SECTION("emits the value") {
     mqtt_int2 length = 6;
-    mqtt_byte data[6] = { 'h', 'e', 'l', 'l', 'o' };
+    mqtt_byte data[6] = {'h', 'e', 'l', 'l', 'o'};
     REQUIRE(mqtt_binary_callback(binary_callback, &codec, data, length, length) == MQTT_RESULT_DONE);
     REQUIRE(context.type == CONTEXT_TYPE_BINARY);
     REQUIRE(context.result.binary.length == length);
@@ -130,13 +130,13 @@ TEST_CASE("mqtt_binary_callback", "[unit][shared][binary][callback]") {
 
   SECTION("handles callbacks that do not exist") {
     mqtt_int2 length = 6;
-    mqtt_byte data[6] = { 'h', 'e', 'l', 'l', 'o' };
+    mqtt_byte data[6] = {'h', 'e', 'l', 'l', 'o'};
     REQUIRE(mqtt_binary_callback(nullptr, &codec, data, length, length) == MQTT_RESULT_DONE);
   }
 
   SECTION("aborts with an error if the callback returns an error") {
     mqtt_int2 length = 6;
-    mqtt_byte data[6] = { 'h', 'e', 'l', 'l', 'o' };
+    mqtt_byte data[6] = {'h', 'e', 'l', 'l', 'o'};
     REQUIRE(mqtt_binary_callback(error_binary_callback, &codec, data, length, length) == MQTT_RESULT_ERROR);
     REQUIRE(codec.decoder.reason_code == MQTT_REASON_CODE_IMPLEMENTATION_SPECIFIC_ERROR);
   }
@@ -152,7 +152,7 @@ TEST_CASE("mqtt_utf8_string_callback", "[unit][shared][utf8_string][callback]") 
 
   SECTION("emits the value") {
     mqtt_int2 length = 6;
-    mqtt_byte data[6] = { 'h', 'e', 'l', 'l', 'o' };
+    mqtt_byte data[6] = {'h', 'e', 'l', 'l', 'o'};
     REQUIRE(mqtt_utf8_string_callback(utf8_string_callback, &codec, data, length, length) == MQTT_RESULT_DONE);
     REQUIRE(context.type == CONTEXT_TYPE_UTF8_STRING);
     REQUIRE(context.result.utf8_string.length == length);
@@ -161,13 +161,13 @@ TEST_CASE("mqtt_utf8_string_callback", "[unit][shared][utf8_string][callback]") 
 
   SECTION("handles callbacks that do not exist") {
     mqtt_int2 length = 6;
-    mqtt_byte data[6] = { 'h', 'e', 'l', 'l', 'o' };
+    mqtt_byte data[6] = {'h', 'e', 'l', 'l', 'o'};
     REQUIRE(mqtt_utf8_string_callback(nullptr, &codec, data, length, length) == MQTT_RESULT_DONE);
   }
 
   SECTION("aborts with an error if the callback returns an error") {
     mqtt_int2 length = 6;
-    mqtt_byte data[6] = { 'h', 'e', 'l', 'l', 'o' };
+    mqtt_byte data[6] = {'h', 'e', 'l', 'l', 'o'};
     REQUIRE(mqtt_utf8_string_callback(error_utf8_string_callback, &codec, data, length, length) == MQTT_RESULT_ERROR);
     REQUIRE(codec.decoder.reason_code == MQTT_REASON_CODE_IMPLEMENTATION_SPECIFIC_ERROR);
   }
@@ -187,9 +187,7 @@ TEST_CASE("mqtt_callback", "[unit][shared][callback]") {
     REQUIRE(context.result.codec == &codec);
   }
 
-  SECTION("handles callbacks that do not exist") {
-    REQUIRE(mqtt_callback(nullptr, &codec) == MQTT_RESULT_DONE);
-  }
+  SECTION("handles callbacks that do not exist") { REQUIRE(mqtt_callback(nullptr, &codec) == MQTT_RESULT_DONE); }
 
   SECTION("aborts with an error if the callback returns an error") {
     REQUIRE(mqtt_callback(error_callback, &codec) == MQTT_RESULT_ERROR);

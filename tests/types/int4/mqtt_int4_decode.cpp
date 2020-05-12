@@ -9,7 +9,7 @@ TEST_CASE("mqtt_int4_decode", "[unit][types][int4][decode]") {
 
   SECTION("parses an int4 from its minimum to its limit") {
     auto [byte1, byte2, byte3, byte4, result] = GENERATE(table<mqtt_byte, mqtt_byte, mqtt_byte, mqtt_byte, mqtt_intv>({
-        {0, 0, 0, 0, 0},                     // min
+        {0, 0, 0, 0, 0},                        // min
         {0xFF, 0xFF, 0xFF, 0xFF, MQTT_MAX_INT4} // max
     }));
     REQUIRE(mqtt_int4_decode(byte1, &value, &length) == MQTT_RESULT_IGNORE);

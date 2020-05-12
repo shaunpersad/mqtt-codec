@@ -23,17 +23,19 @@ mqtt_result mqtt_properties_emit(mqtt_codec *codec, mqtt_byte byte) {
   size_t starting_index = codec->decoder.data_parsed;
   switch (codec->decoder.current_property) {
     case 0:
-      if (mqtt_intv_decode(byte, &codec->decoder.intv_value, &codec->decoder.intv_length) == MQTT_RESULT_DONE) {
+      if (mqtt_intv_decode(byte, &codec->decoder.intv_value, &codec->decoder.intv_length) ==
+          MQTT_RESULT_DONE) {
         codec->decoder.current_property = codec->decoder.intv_value;
-        if (!((codec->decoder.allowed_properties >> (uint64_t)codec->decoder.current_property) & FLAG)) {
+        if (!((codec->decoder.allowed_properties >> (uint64_t)codec->decoder.current_property) &
+              FLAG)) {
           codec->decoder.reason_code = MQTT_REASON_CODE_MALFORMED_PACKET;
           return MQTT_RESULT_ERROR;
         }
-        if (
-            ((codec->decoder.seen_properties >> (uint64_t)codec->decoder.current_property) & FLAG) &&
+        if (((codec->decoder.seen_properties >> (uint64_t)codec->decoder.current_property) &
+             FLAG) &&
             byte != MQTT_PROPERTY_IDENTIFIER_USER_PROPERTY &&
-            !(byte == MQTT_PROPERTY_IDENTIFIER_SUBSCRIPTION_IDENTIFIER && codec->decoder.packet.header.type == MQTT_PACKET_TYPE_PUBLISH)
-            ) {
+            !(byte == MQTT_PROPERTY_IDENTIFIER_SUBSCRIPTION_IDENTIFIER &&
+              codec->decoder.packet.header.type == MQTT_PACKET_TYPE_PUBLISH)) {
           codec->decoder.reason_code = MQTT_REASON_CODE_PROTOCOL_ERROR;
           return MQTT_RESULT_ERROR;
         }
@@ -163,7 +165,10 @@ mqtt_result mqtt_properties_emit(mqtt_codec *codec, mqtt_byte byte) {
   }
   if (!codec->decoder.properties_length) {
     codec->decoder.seen_properties = 0;
-    if (codec->decoder.packet.header.type == MQTT_PACKET_TYPE_AUTH && !((codec->decoder.seen_properties >> (uint64_t)MQTT_PROPERTY_IDENTIFIER_AUTHENTICATION_METHOD) & FLAG)) {
+    if (codec->decoder.packet.header.type == MQTT_PACKET_TYPE_AUTH &&
+        !((codec->decoder.seen_properties >>
+           (uint64_t)MQTT_PROPERTY_IDENTIFIER_AUTHENTICATION_METHOD) &
+          FLAG)) {
       codec->decoder.reason_code = MQTT_REASON_CODE_PROTOCOL_ERROR;
       return MQTT_RESULT_ERROR;
     }

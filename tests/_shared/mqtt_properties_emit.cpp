@@ -45,49 +45,55 @@ TEST_CASE("mqtt_properties_emit", "[unit][shared][properties][emit]") {
     settings.on_property_subscription_identifier_available = byte_callback;
     settings.on_property_shared_subscription_available = byte_callback;
 
-    mqtt_byte byte_bytes[1] = {0x01}; // 1
-    mqtt_byte int2_bytes[2] = {0xFF, 0xFF}; // max int2
-    mqtt_byte int4_bytes[4] = {0xFF, 0xFF, 0xFF, 0xFF}; // max int4
-    mqtt_byte intv_bytes[4] = {0xFF, 0xFF, 0xFF, 0x7F}; // max intv
+    mqtt_byte byte_bytes[1] = {0x01};                              // 1
+    mqtt_byte int2_bytes[2] = {0xFF, 0xFF};                        // max int2
+    mqtt_byte int4_bytes[4] = {0xFF, 0xFF, 0xFF, 0xFF};            // max int4
+    mqtt_byte intv_bytes[4] = {0xFF, 0xFF, 0xFF, 0x7F};            // max intv
     mqtt_byte binary_bytes[6] = {0, 0x04, 0x01, 0x02, 0x03, 0x04}; // 1234
-    mqtt_byte utf8_string_bytes[15] = {
-        0, 0xD,
-        0x24, MQTT_TOPIC_SEPARATOR, // $/
-        0xC2, 0xA2, MQTT_TOPIC_SEPARATOR, // ¢/
-        0xE2, 0x82, 0xAC, MQTT_TOPIC_SEPARATOR, // €/
-        0xF0, 0x90, 0x8D, 0x88}; // 𐍈 
+    mqtt_byte utf8_string_bytes[15] = {0,
+                                       0xD,
+                                       0x24,
+                                       MQTT_TOPIC_SEPARATOR, // $/
+                                       0xC2,
+                                       0xA2,
+                                       MQTT_TOPIC_SEPARATOR, // ¢/
+                                       0xE2,
+                                       0x82,
+                                       0xAC,
+                                       MQTT_TOPIC_SEPARATOR, // €/
+                                       0xF0,
+                                       0x90,
+                                       0x8D,
+                                       0x88}; // 𐍈
 
-    auto [property, result_type] = GENERATE(
-        table<mqtt_property_identifier, context_type>({
-            {MQTT_PROPERTY_IDENTIFIER_PAYLOAD_FORMAT_INDICATOR, CONTEXT_TYPE_BYTE},
-            {MQTT_PROPERTY_IDENTIFIER_MESSAGE_EXPIRY_INTERVAL, CONTEXT_TYPE_INT4},
-            {MQTT_PROPERTY_IDENTIFIER_CONTENT_TYPE, CONTEXT_TYPE_UTF8_STRING},
-            {MQTT_PROPERTY_IDENTIFIER_RESPONSE_TOPIC, CONTEXT_TYPE_UTF8_STRING},
-            {MQTT_PROPERTY_IDENTIFIER_CORRELATION_DATA, CONTEXT_TYPE_BINARY},
-            {MQTT_PROPERTY_IDENTIFIER_SUBSCRIPTION_IDENTIFIER, CONTEXT_TYPE_INTV},
-            {MQTT_PROPERTY_IDENTIFIER_SESSION_EXPIRY_INTERVAL, CONTEXT_TYPE_INT4},
-            {MQTT_PROPERTY_IDENTIFIER_ASSIGNED_CLIENT_IDENTIFIER, CONTEXT_TYPE_UTF8_STRING},
-            {MQTT_PROPERTY_IDENTIFIER_SERVER_KEEP_ALIVE, CONTEXT_TYPE_INT2},
-            {MQTT_PROPERTY_IDENTIFIER_AUTHENTICATION_METHOD, CONTEXT_TYPE_UTF8_STRING},
-            {MQTT_PROPERTY_IDENTIFIER_AUTHENTICATION_DATA, CONTEXT_TYPE_BINARY},
-            {MQTT_PROPERTY_IDENTIFIER_REQUEST_PROBLEM_INFORMATION, CONTEXT_TYPE_BYTE},
-            {MQTT_PROPERTY_IDENTIFIER_WILL_DELAY_INTERVAL, CONTEXT_TYPE_INT4},
-            {MQTT_PROPERTY_IDENTIFIER_REQUEST_RESPONSE_INFORMATION, CONTEXT_TYPE_BYTE},
-            {MQTT_PROPERTY_IDENTIFIER_RESPONSE_INFORMATION, CONTEXT_TYPE_UTF8_STRING},
-            {MQTT_PROPERTY_IDENTIFIER_SERVER_REFERENCE, CONTEXT_TYPE_UTF8_STRING},
-            {MQTT_PROPERTY_IDENTIFIER_REASON_STRING, CONTEXT_TYPE_UTF8_STRING},
-            {MQTT_PROPERTY_IDENTIFIER_RECEIVE_MAXIMUM, CONTEXT_TYPE_INT2},
-            {MQTT_PROPERTY_IDENTIFIER_TOPIC_ALIAS_MAXIMUM, CONTEXT_TYPE_INT2},
-            {MQTT_PROPERTY_IDENTIFIER_TOPIC_ALIAS, CONTEXT_TYPE_INT2},
-            {MQTT_PROPERTY_IDENTIFIER_MAXIMUM_QOS, CONTEXT_TYPE_BYTE},
-            {MQTT_PROPERTY_IDENTIFIER_RETAIN_AVAILABLE, CONTEXT_TYPE_BYTE},
-            {MQTT_PROPERTY_IDENTIFIER_USER_PROPERTY, CONTEXT_TYPE_UTF8_STRING},
-            {MQTT_PROPERTY_IDENTIFIER_MAXIMUM_PACKET_SIZE, CONTEXT_TYPE_INT4},
-            {MQTT_PROPERTY_IDENTIFIER_WILDCARD_SUBSCRIPTION_AVAILABLE, CONTEXT_TYPE_BYTE},
-            {MQTT_PROPERTY_IDENTIFIER_SUBSCRIPTION_IDENTIFIER_AVAILABLE, CONTEXT_TYPE_BYTE},
-            {MQTT_PROPERTY_IDENTIFIER_SHARED_SUBSCRIPTION_AVAILABLE, CONTEXT_TYPE_BYTE}
-        })
-    );
+    auto [property, result_type] = GENERATE(table<mqtt_property_identifier, context_type>(
+        {{MQTT_PROPERTY_IDENTIFIER_PAYLOAD_FORMAT_INDICATOR, CONTEXT_TYPE_BYTE},
+         {MQTT_PROPERTY_IDENTIFIER_MESSAGE_EXPIRY_INTERVAL, CONTEXT_TYPE_INT4},
+         {MQTT_PROPERTY_IDENTIFIER_CONTENT_TYPE, CONTEXT_TYPE_UTF8_STRING},
+         {MQTT_PROPERTY_IDENTIFIER_RESPONSE_TOPIC, CONTEXT_TYPE_UTF8_STRING},
+         {MQTT_PROPERTY_IDENTIFIER_CORRELATION_DATA, CONTEXT_TYPE_BINARY},
+         {MQTT_PROPERTY_IDENTIFIER_SUBSCRIPTION_IDENTIFIER, CONTEXT_TYPE_INTV},
+         {MQTT_PROPERTY_IDENTIFIER_SESSION_EXPIRY_INTERVAL, CONTEXT_TYPE_INT4},
+         {MQTT_PROPERTY_IDENTIFIER_ASSIGNED_CLIENT_IDENTIFIER, CONTEXT_TYPE_UTF8_STRING},
+         {MQTT_PROPERTY_IDENTIFIER_SERVER_KEEP_ALIVE, CONTEXT_TYPE_INT2},
+         {MQTT_PROPERTY_IDENTIFIER_AUTHENTICATION_METHOD, CONTEXT_TYPE_UTF8_STRING},
+         {MQTT_PROPERTY_IDENTIFIER_AUTHENTICATION_DATA, CONTEXT_TYPE_BINARY},
+         {MQTT_PROPERTY_IDENTIFIER_REQUEST_PROBLEM_INFORMATION, CONTEXT_TYPE_BYTE},
+         {MQTT_PROPERTY_IDENTIFIER_WILL_DELAY_INTERVAL, CONTEXT_TYPE_INT4},
+         {MQTT_PROPERTY_IDENTIFIER_REQUEST_RESPONSE_INFORMATION, CONTEXT_TYPE_BYTE},
+         {MQTT_PROPERTY_IDENTIFIER_RESPONSE_INFORMATION, CONTEXT_TYPE_UTF8_STRING},
+         {MQTT_PROPERTY_IDENTIFIER_SERVER_REFERENCE, CONTEXT_TYPE_UTF8_STRING},
+         {MQTT_PROPERTY_IDENTIFIER_REASON_STRING, CONTEXT_TYPE_UTF8_STRING},
+         {MQTT_PROPERTY_IDENTIFIER_RECEIVE_MAXIMUM, CONTEXT_TYPE_INT2},
+         {MQTT_PROPERTY_IDENTIFIER_TOPIC_ALIAS_MAXIMUM, CONTEXT_TYPE_INT2},
+         {MQTT_PROPERTY_IDENTIFIER_TOPIC_ALIAS, CONTEXT_TYPE_INT2},
+         {MQTT_PROPERTY_IDENTIFIER_MAXIMUM_QOS, CONTEXT_TYPE_BYTE},
+         {MQTT_PROPERTY_IDENTIFIER_RETAIN_AVAILABLE, CONTEXT_TYPE_BYTE},
+         {MQTT_PROPERTY_IDENTIFIER_USER_PROPERTY, CONTEXT_TYPE_UTF8_STRING},
+         {MQTT_PROPERTY_IDENTIFIER_MAXIMUM_PACKET_SIZE, CONTEXT_TYPE_INT4},
+         {MQTT_PROPERTY_IDENTIFIER_WILDCARD_SUBSCRIPTION_AVAILABLE, CONTEXT_TYPE_BYTE},
+         {MQTT_PROPERTY_IDENTIFIER_SUBSCRIPTION_IDENTIFIER_AVAILABLE, CONTEXT_TYPE_BYTE},
+         {MQTT_PROPERTY_IDENTIFIER_SHARED_SUBSCRIPTION_AVAILABLE, CONTEXT_TYPE_BYTE}}));
 
     codec.decoder.allowed_properties = (uint64_t)1u << (uint64_t)property;
     codec.decoder.properties_length = 2; // 1 for the property byte
@@ -166,104 +172,54 @@ TEST_CASE("mqtt_properties_emit", "[unit][shared][properties][emit]") {
         }
         REQUIRE(context.result.utf8_string.length == codec.decoder.data_length - 2);
         break;
-      default: break;
+      default:
+        break;
     }
     REQUIRE(context.type == result_type);
     REQUIRE(result == MQTT_RESULT_DONE);
   }
 
-  SECTION("emits every property consecutively") {
+  SECTION("emits every property consecutively") {}
 
-  }
+  SECTION("emits only allowed properties") {}
 
-  SECTION("emits only allowed properties") {
+  SECTION("handles callbacks that do not exist") {}
 
-  }
+  SECTION("properly completes if there are no properties") {}
 
-  SECTION("handles callbacks that do not exist") {
-
-  }
-
-  SECTION("properly completes if there are no properties") {
-
-  }
-
-  SECTION("resets its state between groups of properties") {
-
-  }
+  SECTION("resets its state between groups of properties") {}
 
   SECTION("aborts with an error if a property is not allowed at all") {
 
-    SECTION("Spec: It is a Protocol Error to include Authentication Data if there is no Authentication Method") {
-
-    }
+    SECTION("Spec: It is a Protocol Error to include Authentication Data if there is no Authentication Method") {}
   }
 
   SECTION("aborts with an error if a property is required") {
-    SECTION("Spec: [In an Auth packet] it is a Protocol Error to omit the Authentication Method") {
-
-    }
+    SECTION("Spec: [In an Auth packet] it is a Protocol Error to omit the Authentication Method") {}
   }
 
-  SECTION("aborts with an error if a property is not allowed more than once") {
-
-  }
+  SECTION("aborts with an error if a property is not allowed more than once") {}
 
   SECTION("aborts with an error if a property has an invalid value") {
-    SECTION("Response Topic must be a valid topic name") {
-
-    }
-    SECTION("Spec: Receive Maximum cannot be 0") {
-
-    }
-    SECTION("Spec: Maximum Packet Size cannot be 0") {
-
-    }
-    SECTION("Spec: Request Response Information can only be 0 or 1") {
-
-    }
-    SECTION("Spec: Request Problem Information can only be 0 or 1") {
-
-    }
-    SECTION("Spec: Payload Format Indicator can only be 0 or 1") {
-
-    }
-    SECTION("Spec: Maximum QoS can only be 0 or 1") {
-
-    }
-    SECTION("Spec: Retain Available can only be 0 or 1") {
-
-    }
-    SECTION("Spec: Wildcard Subscription Available can only be 0 or 1") {
-
-    }
-    SECTION("Spec: Subscription Identifiers Available can only be 0 or 1") {
-
-    }
-    SECTION("Spec: Shared Subscription Available can only be 0 or 1") {
-
-    }
-    SECTION("Spec: Topic Alias cannot be 0") {
-
-    }
-    SECTION("Spec: Response Topic MUST NOT contain wildcard characters [MQTT-3.3.2-14]") {
-
-    }
-    SECTION("Spec: Subscription Identifier cannot be 0") {
-
-    }
+    SECTION("Response Topic must be a valid topic name") {}
+    SECTION("Spec: Receive Maximum cannot be 0") {}
+    SECTION("Spec: Maximum Packet Size cannot be 0") {}
+    SECTION("Spec: Request Response Information can only be 0 or 1") {}
+    SECTION("Spec: Request Problem Information can only be 0 or 1") {}
+    SECTION("Spec: Payload Format Indicator can only be 0 or 1") {}
+    SECTION("Spec: Maximum QoS can only be 0 or 1") {}
+    SECTION("Spec: Retain Available can only be 0 or 1") {}
+    SECTION("Spec: Wildcard Subscription Available can only be 0 or 1") {}
+    SECTION("Spec: Subscription Identifiers Available can only be 0 or 1") {}
+    SECTION("Spec: Shared Subscription Available can only be 0 or 1") {}
+    SECTION("Spec: Topic Alias cannot be 0") {}
+    SECTION("Spec: Response Topic MUST NOT contain wildcard characters [MQTT-3.3.2-14]") {}
+    SECTION("Spec: Subscription Identifier cannot be 0") {}
   }
 
-  SECTION("aborts with an error if the reported property length is smaller than the actual properties") {
+  SECTION("aborts with an error if the reported property length is smaller than the actual properties") {}
 
-  }
+  SECTION("aborts with an error if the reported property length is larger than the actual properties") {}
 
-  SECTION("aborts with an error if the reported property length is larger than the actual properties") {
-
-  }
-
-  SECTION("aborts with an error if any emitters return an error") {
-
-  }
-
+  SECTION("aborts with an error if any emitters return an error") {}
 }

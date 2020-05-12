@@ -10,18 +10,18 @@ TEST_CASE("mqtt_connect_decode_protocol_name", "[unit][packets][connect][decode]
   mqtt_codec_init(&codec, &settings, nullptr);
 
   SECTION("succeeds for the MQTT protocol") {
-//    auto [byte, result] = GENERATE(table<mqtt_byte, mqtt_result>({
-//       {'M', MQTT_RESULT_IGNORE},
-//       {'Q', MQTT_RESULT_IGNORE},
-//       {'T', MQTT_RESULT_IGNORE},
-//       {'T', MQTT_RESULT_DONE}
-//    }));
-//    mqtt_connect_decode_protocol_name(&codec, byte);
-//    printf("length %d, char %c, error %d\n", codec.decoder.binary_length, byte, codec.decoder.reason_code);
-//    REQUIRE(mqtt_connect_decode_protocol_name(&codec, byte) == result);
-//    if (result == MQTT_RESULT_DONE) {
-//      REQUIRE(codec.decoder.state == mqtt_connect_decode_protocol_version);
-//    }
+    //    auto [byte, result] = GENERATE(table<mqtt_byte, mqtt_result>({
+    //       {'M', MQTT_RESULT_IGNORE},
+    //       {'Q', MQTT_RESULT_IGNORE},
+    //       {'T', MQTT_RESULT_IGNORE},
+    //       {'T', MQTT_RESULT_DONE}
+    //    }));
+    //    mqtt_connect_decode_protocol_name(&codec, byte);
+    //    printf("length %d, char %c, error %d\n", codec.decoder.binary_length, byte, codec.decoder.reason_code);
+    //    REQUIRE(mqtt_connect_decode_protocol_name(&codec, byte) == result);
+    //    if (result == MQTT_RESULT_DONE) {
+    //      REQUIRE(codec.decoder.state == mqtt_connect_decode_protocol_version);
+    //    }
   }
 
   SECTION("fails for all other protocols") {}

@@ -229,9 +229,9 @@ typedef struct {
 } mqtt_packet;
 
 enum mqtt_topic {
-  MQTT_TOPIC_SEPARATOR = 0x2F, // "/"
+  MQTT_TOPIC_SEPARATOR = 0x2F,             // "/"
   MQTT_TOPIC_WILDCARD_SINGLE_LEVEL = 0x2B, // "+"
-  MQTT_TOPIC_WILDCARD_MULTI_LEVEL = 0x23 // "#"
+  MQTT_TOPIC_WILDCARD_MULTI_LEVEL = 0x23   // "#"
 };
 
 /**

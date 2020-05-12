@@ -68,7 +68,8 @@ mqtt_result mqtt_connect_decode_flags(mqtt_codec *codec, mqtt_byte byte) {
 }
 
 mqtt_result mqtt_connect_decode_keep_alive(mqtt_codec *codec, mqtt_byte byte) {
-  mqtt_result result = mqtt_int2_decode(byte, &codec->decoder.int2_value, &codec->decoder.int2_length);
+  mqtt_result result =
+      mqtt_int2_decode(byte, &codec->decoder.int2_value, &codec->decoder.int2_length);
   switch (result) {
     case MQTT_RESULT_DONE:
       codec->decoder.packet.body.connect.keep_alive = codec->decoder.int2_value;
@@ -155,7 +156,8 @@ mqtt_result mqtt_connect_decode_will_properties(mqtt_codec *codec, mqtt_byte byt
 }
 
 mqtt_result mqtt_connect_decode_will_topic(mqtt_codec *codec, mqtt_byte byte) {
-  mqtt_result result = mqtt_utf8_string_emit(codec, byte, codec->settings->on_connect_payload_will_topic, 1);
+  mqtt_result result =
+      mqtt_utf8_string_emit(codec, byte, codec->settings->on_connect_payload_will_topic, 1);
   if (result == MQTT_RESULT_DONE) {
     codec->decoder.state = mqtt_connect_decode_will_payload;
   }
@@ -163,7 +165,8 @@ mqtt_result mqtt_connect_decode_will_topic(mqtt_codec *codec, mqtt_byte byte) {
 }
 
 mqtt_result mqtt_connect_decode_will_payload(mqtt_codec *codec, mqtt_byte byte) {
-  mqtt_result result = mqtt_binary_emit(codec, byte, codec->settings->on_connect_payload_will_payload);
+  mqtt_result result =
+      mqtt_binary_emit(codec, byte, codec->settings->on_connect_payload_will_payload);
   if (result == MQTT_RESULT_DONE) {
     if (codec->decoder.packet.body.connect.flags.username) {
       codec->decoder.state = mqtt_connect_decode_username;
@@ -177,7 +180,8 @@ mqtt_result mqtt_connect_decode_will_payload(mqtt_codec *codec, mqtt_byte byte) 
 }
 
 mqtt_result mqtt_connect_decode_username(mqtt_codec *codec, mqtt_byte byte) {
-  mqtt_result result = mqtt_utf8_string_emit(codec, byte, codec->settings->on_connect_payload_username, 0);
+  mqtt_result result =
+      mqtt_utf8_string_emit(codec, byte, codec->settings->on_connect_payload_username, 0);
   if (result == MQTT_RESULT_DONE) {
     if (codec->decoder.packet.body.connect.flags.password) {
       codec->decoder.state = mqtt_connect_decode_password;

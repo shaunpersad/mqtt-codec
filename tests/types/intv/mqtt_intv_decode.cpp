@@ -39,7 +39,7 @@ TEST_CASE("mqtt_intv_decode", "[unit][types][intv][decode]") {
 
   SECTION("parses a 4-byte intv from its minimum to its limit") {
     auto [byte1, byte2, byte3, byte4, result] = GENERATE(table<mqtt_byte, mqtt_byte, mqtt_byte, mqtt_byte, mqtt_intv>({
-        {0x80, 0x80, 0x80, 0x01, 2097152},  // min
+        {0x80, 0x80, 0x80, 0x01, 2097152},      // min
         {0xFF, 0xFF, 0xFF, 0x7F, MQTT_MAX_INTV} // max
     }));
     REQUIRE(mqtt_intv_decode(byte1, &value, &length) == MQTT_RESULT_IGNORE);
