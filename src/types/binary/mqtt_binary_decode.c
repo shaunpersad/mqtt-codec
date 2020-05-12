@@ -47,9 +47,11 @@ mqtt_result mqtt_binary_emit(mqtt_codec *codec, const mqtt_byte byte, const mqtt
     case MQTT_RESULT_CONTINUE:
       codec->decoder.data_parsed += skip;
       codec->decoder.binary_length += skip;
-      if (mqtt_binary_callback(
-              cb, codec, &codec->decoder.data[index], codec->decoder.binary_length - 2, codec->decoder.binary_total_size) ==
-          MQTT_RESULT_ERROR) {
+      if (mqtt_binary_callback(cb,
+              codec,
+              &codec->decoder.data[index],
+              codec->decoder.binary_length - 2,
+              codec->decoder.binary_total_size) == MQTT_RESULT_ERROR) {
         return MQTT_RESULT_ERROR;
       }
       break;

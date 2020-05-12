@@ -123,7 +123,8 @@ mqtt_result mqtt_topic_name_decode(mqtt_byte byte,
     uint32_t *utf8_state,
     mqtt_utf8_code_point *utf8_code_point) {
 
-  mqtt_result result = mqtt_utf8_string_decode(byte, total_size, total_size_length, length, utf8_state, utf8_code_point);
+  mqtt_result result =
+      mqtt_utf8_string_decode(byte, total_size, total_size_length, length, utf8_state, utf8_code_point);
   if ((result == MQTT_RESULT_CONTINUE || result == MQTT_RESULT_DONE) &&
       (*total_size == 0 || *utf8_code_point == MQTT_TOPIC_WILDCARD_SINGLE_LEVEL ||
           *utf8_code_point == MQTT_TOPIC_WILDCARD_MULTI_LEVEL)) {
@@ -140,7 +141,8 @@ mqtt_result mqtt_topic_filter_decode(mqtt_byte byte,
     mqtt_utf8_code_point *utf8_code_point,
     mqtt_utf8_code_point *last_utf8_code_point) {
 
-  mqtt_result result = mqtt_utf8_string_decode(byte, total_size, total_size_length, length, utf8_state, utf8_code_point);
+  mqtt_result result =
+      mqtt_utf8_string_decode(byte, total_size, total_size_length, length, utf8_state, utf8_code_point);
   if (result != MQTT_RESULT_CONTINUE && result != MQTT_RESULT_DONE) {
     *last_utf8_code_point = 0;
     return result;

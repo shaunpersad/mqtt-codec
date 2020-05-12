@@ -27,7 +27,8 @@ mqtt_result mqtt_codec_decode(mqtt_codec *codec, const mqtt_byte *data, size_t d
   mqtt_result result = MQTT_RESULT_ERROR;
   size_t parse_start;
   size_t parsed;
-  for (codec->decoder.data_parsed = 0; codec->decoder.data_parsed < codec->decoder.data_length; codec->decoder.data_parsed++) {
+  for (codec->decoder.data_parsed = 0; codec->decoder.data_parsed < codec->decoder.data_length;
+       codec->decoder.data_parsed++) {
     parse_start = codec->decoder.data_parsed;
     result = codec->decoder.state(codec, data[codec->decoder.data_parsed]);
     parsed = (codec->decoder.data_parsed - parse_start) + 1;

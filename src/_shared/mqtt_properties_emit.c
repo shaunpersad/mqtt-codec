@@ -116,8 +116,10 @@ mqtt_result mqtt_properties_emit(mqtt_codec *codec, mqtt_byte byte) {
       result = mqtt_byte_emit(codec, byte, codec->settings->on_property_retain_available);
       break;
     case MQTT_PROPERTY_IDENTIFIER_USER_PROPERTY:
-      result = mqtt_utf8_string_pair_emit(
-          codec, byte, codec->settings->on_property_user_property_name, codec->settings->on_property_user_property_value);
+      result = mqtt_utf8_string_pair_emit(codec,
+          byte,
+          codec->settings->on_property_user_property_name,
+          codec->settings->on_property_user_property_value);
       break;
     case MQTT_PROPERTY_IDENTIFIER_MAXIMUM_PACKET_SIZE:
       result = mqtt_int4_emit(codec, byte, codec->settings->on_property_maximum_packet_size);
