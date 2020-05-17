@@ -10,33 +10,33 @@ typedef struct {
 } property;
 
 property properties[27] = {
-    { MQTT_PROPERTY_IDENTIFIER_PAYLOAD_FORMAT_INDICATOR, CONTEXT_TYPE_BYTE },
-    { MQTT_PROPERTY_IDENTIFIER_CORRELATION_DATA, CONTEXT_TYPE_BINARY },
-    { MQTT_PROPERTY_IDENTIFIER_AUTHENTICATION_DATA, CONTEXT_TYPE_BINARY },
-    { MQTT_PROPERTY_IDENTIFIER_CONTENT_TYPE, CONTEXT_TYPE_UTF8_STRING },
-    { MQTT_PROPERTY_IDENTIFIER_RESPONSE_TOPIC, CONTEXT_TYPE_UTF8_STRING },
-    { MQTT_PROPERTY_IDENTIFIER_SUBSCRIPTION_IDENTIFIER, CONTEXT_TYPE_INTV },
-    { MQTT_PROPERTY_IDENTIFIER_SESSION_EXPIRY_INTERVAL, CONTEXT_TYPE_INT4 },
-    { MQTT_PROPERTY_IDENTIFIER_MESSAGE_EXPIRY_INTERVAL, CONTEXT_TYPE_INT4 },
-    { MQTT_PROPERTY_IDENTIFIER_ASSIGNED_CLIENT_IDENTIFIER, CONTEXT_TYPE_UTF8_STRING },
-    { MQTT_PROPERTY_IDENTIFIER_SERVER_KEEP_ALIVE, CONTEXT_TYPE_INT2 },
-    { MQTT_PROPERTY_IDENTIFIER_AUTHENTICATION_METHOD, CONTEXT_TYPE_UTF8_STRING },
-    { MQTT_PROPERTY_IDENTIFIER_REQUEST_PROBLEM_INFORMATION, CONTEXT_TYPE_BYTE },
-    { MQTT_PROPERTY_IDENTIFIER_WILL_DELAY_INTERVAL, CONTEXT_TYPE_INT4 },
-    { MQTT_PROPERTY_IDENTIFIER_REQUEST_RESPONSE_INFORMATION, CONTEXT_TYPE_BYTE },
-    { MQTT_PROPERTY_IDENTIFIER_RESPONSE_INFORMATION, CONTEXT_TYPE_UTF8_STRING },
-    { MQTT_PROPERTY_IDENTIFIER_SERVER_REFERENCE, CONTEXT_TYPE_UTF8_STRING },
-    { MQTT_PROPERTY_IDENTIFIER_REASON_STRING, CONTEXT_TYPE_UTF8_STRING },
-    { MQTT_PROPERTY_IDENTIFIER_RECEIVE_MAXIMUM, CONTEXT_TYPE_INT2 },
-    { MQTT_PROPERTY_IDENTIFIER_TOPIC_ALIAS_MAXIMUM, CONTEXT_TYPE_INT2 },
-    { MQTT_PROPERTY_IDENTIFIER_TOPIC_ALIAS, CONTEXT_TYPE_INT2 },
-    { MQTT_PROPERTY_IDENTIFIER_MAXIMUM_QOS, CONTEXT_TYPE_BYTE },
-    { MQTT_PROPERTY_IDENTIFIER_RETAIN_AVAILABLE, CONTEXT_TYPE_BYTE },
-    { MQTT_PROPERTY_IDENTIFIER_USER_PROPERTY, CONTEXT_TYPE_UTF8_STRING_PAIR },
-    { MQTT_PROPERTY_IDENTIFIER_MAXIMUM_PACKET_SIZE, CONTEXT_TYPE_INT4 },
-    { MQTT_PROPERTY_IDENTIFIER_WILDCARD_SUBSCRIPTION_AVAILABLE, CONTEXT_TYPE_BYTE },
-    { MQTT_PROPERTY_IDENTIFIER_SUBSCRIPTION_IDENTIFIER_AVAILABLE, CONTEXT_TYPE_BYTE },
-    { MQTT_PROPERTY_IDENTIFIER_SHARED_SUBSCRIPTION_AVAILABLE, CONTEXT_TYPE_BYTE } //
+  { MQTT_PROPERTY_IDENTIFIER_PAYLOAD_FORMAT_INDICATOR, CONTEXT_TYPE_BYTE },
+  { MQTT_PROPERTY_IDENTIFIER_CORRELATION_DATA, CONTEXT_TYPE_BINARY },
+  { MQTT_PROPERTY_IDENTIFIER_AUTHENTICATION_DATA, CONTEXT_TYPE_BINARY },
+  { MQTT_PROPERTY_IDENTIFIER_CONTENT_TYPE, CONTEXT_TYPE_UTF8_STRING },
+  { MQTT_PROPERTY_IDENTIFIER_RESPONSE_TOPIC, CONTEXT_TYPE_UTF8_STRING },
+  { MQTT_PROPERTY_IDENTIFIER_SUBSCRIPTION_IDENTIFIER, CONTEXT_TYPE_INTV },
+  { MQTT_PROPERTY_IDENTIFIER_SESSION_EXPIRY_INTERVAL, CONTEXT_TYPE_INT4 },
+  { MQTT_PROPERTY_IDENTIFIER_MESSAGE_EXPIRY_INTERVAL, CONTEXT_TYPE_INT4 },
+  { MQTT_PROPERTY_IDENTIFIER_ASSIGNED_CLIENT_IDENTIFIER, CONTEXT_TYPE_UTF8_STRING },
+  { MQTT_PROPERTY_IDENTIFIER_SERVER_KEEP_ALIVE, CONTEXT_TYPE_INT2 },
+  { MQTT_PROPERTY_IDENTIFIER_AUTHENTICATION_METHOD, CONTEXT_TYPE_UTF8_STRING },
+  { MQTT_PROPERTY_IDENTIFIER_REQUEST_PROBLEM_INFORMATION, CONTEXT_TYPE_BYTE },
+  { MQTT_PROPERTY_IDENTIFIER_WILL_DELAY_INTERVAL, CONTEXT_TYPE_INT4 },
+  { MQTT_PROPERTY_IDENTIFIER_REQUEST_RESPONSE_INFORMATION, CONTEXT_TYPE_BYTE },
+  { MQTT_PROPERTY_IDENTIFIER_RESPONSE_INFORMATION, CONTEXT_TYPE_UTF8_STRING },
+  { MQTT_PROPERTY_IDENTIFIER_SERVER_REFERENCE, CONTEXT_TYPE_UTF8_STRING },
+  { MQTT_PROPERTY_IDENTIFIER_REASON_STRING, CONTEXT_TYPE_UTF8_STRING },
+  { MQTT_PROPERTY_IDENTIFIER_RECEIVE_MAXIMUM, CONTEXT_TYPE_INT2 },
+  { MQTT_PROPERTY_IDENTIFIER_TOPIC_ALIAS_MAXIMUM, CONTEXT_TYPE_INT2 },
+  { MQTT_PROPERTY_IDENTIFIER_TOPIC_ALIAS, CONTEXT_TYPE_INT2 },
+  { MQTT_PROPERTY_IDENTIFIER_MAXIMUM_QOS, CONTEXT_TYPE_BYTE },
+  { MQTT_PROPERTY_IDENTIFIER_RETAIN_AVAILABLE, CONTEXT_TYPE_BYTE },
+  { MQTT_PROPERTY_IDENTIFIER_USER_PROPERTY, CONTEXT_TYPE_UTF8_STRING_PAIR },
+  { MQTT_PROPERTY_IDENTIFIER_MAXIMUM_PACKET_SIZE, CONTEXT_TYPE_INT4 },
+  { MQTT_PROPERTY_IDENTIFIER_WILDCARD_SUBSCRIPTION_AVAILABLE, CONTEXT_TYPE_BYTE },
+  { MQTT_PROPERTY_IDENTIFIER_SUBSCRIPTION_IDENTIFIER_AVAILABLE, CONTEXT_TYPE_BYTE },
+  { MQTT_PROPERTY_IDENTIFIER_SHARED_SUBSCRIPTION_AVAILABLE, CONTEXT_TYPE_BYTE } //
 };
 
 TEST_CASE("mqtt_properties_emit", "[unit][shared][properties][emit]") {
@@ -170,7 +170,7 @@ TEST_CASE("mqtt_properties_emit", "[unit][shared][properties][emit]") {
     REQUIRE(mqtt_properties_emit(&codec, (mqtt_byte)property) == MQTT_RESULT_CONTINUE);
 
     if (property == MQTT_PROPERTY_IDENTIFIER_AUTHENTICATION_DATA) {
-      codec.decoder.seen_properties |= (uint64_t)1u<< (uint64_t)MQTT_PROPERTY_IDENTIFIER_AUTHENTICATION_METHOD;
+      codec.decoder.seen_properties |= (uint64_t)1u << (uint64_t)MQTT_PROPERTY_IDENTIFIER_AUTHENTICATION_METHOD;
     }
 
     switch (result_type) {
@@ -315,7 +315,8 @@ TEST_CASE("mqtt_properties_emit", "[unit][shared][properties][emit]") {
         case CONTEXT_TYPE_BYTE:
           codec.decoder.data = byte_bytes;
           codec.decoder.data_length = 1;
-          for (codec.decoder.data_parsed = 0; codec.decoder.data_parsed < codec.decoder.data_length; codec.decoder.data_parsed++) {
+          for (codec.decoder.data_parsed = 0; codec.decoder.data_parsed < codec.decoder.data_length;
+               codec.decoder.data_parsed++) {
             byte = codec.decoder.data[codec.decoder.data_parsed];
             result = mqtt_properties_emit(&codec, byte);
             REQUIRE_FALSE(result == MQTT_RESULT_ERROR);
@@ -325,7 +326,8 @@ TEST_CASE("mqtt_properties_emit", "[unit][shared][properties][emit]") {
         case CONTEXT_TYPE_INT2:
           codec.decoder.data = int2_bytes;
           codec.decoder.data_length = 2;
-          for (codec.decoder.data_parsed = 0; codec.decoder.data_parsed < codec.decoder.data_length; codec.decoder.data_parsed++) {
+          for (codec.decoder.data_parsed = 0; codec.decoder.data_parsed < codec.decoder.data_length;
+               codec.decoder.data_parsed++) {
             byte = codec.decoder.data[codec.decoder.data_parsed];
             result = mqtt_properties_emit(&codec, byte);
             REQUIRE_FALSE(result == MQTT_RESULT_ERROR);
@@ -335,7 +337,8 @@ TEST_CASE("mqtt_properties_emit", "[unit][shared][properties][emit]") {
         case CONTEXT_TYPE_INT4:
           codec.decoder.data = int4_bytes;
           codec.decoder.data_length = 4;
-          for (codec.decoder.data_parsed = 0; codec.decoder.data_parsed < codec.decoder.data_length; codec.decoder.data_parsed++) {
+          for (codec.decoder.data_parsed = 0; codec.decoder.data_parsed < codec.decoder.data_length;
+               codec.decoder.data_parsed++) {
             byte = codec.decoder.data[codec.decoder.data_parsed];
             result = mqtt_properties_emit(&codec, byte);
             REQUIRE_FALSE(result == MQTT_RESULT_ERROR);
@@ -345,7 +348,8 @@ TEST_CASE("mqtt_properties_emit", "[unit][shared][properties][emit]") {
         case CONTEXT_TYPE_INTV:
           codec.decoder.data = intv_bytes;
           codec.decoder.data_length = 4;
-          for (codec.decoder.data_parsed = 0; codec.decoder.data_parsed < codec.decoder.data_length; codec.decoder.data_parsed++) {
+          for (codec.decoder.data_parsed = 0; codec.decoder.data_parsed < codec.decoder.data_length;
+               codec.decoder.data_parsed++) {
             byte = codec.decoder.data[codec.decoder.data_parsed];
             result = mqtt_properties_emit(&codec, byte);
             REQUIRE_FALSE(result == MQTT_RESULT_ERROR);
@@ -355,7 +359,8 @@ TEST_CASE("mqtt_properties_emit", "[unit][shared][properties][emit]") {
         case CONTEXT_TYPE_BINARY:
           codec.decoder.data = binary_bytes;
           codec.decoder.data_length = 6;
-          for (codec.decoder.data_parsed = 0; codec.decoder.data_parsed < codec.decoder.data_length; codec.decoder.data_parsed++) {
+          for (codec.decoder.data_parsed = 0; codec.decoder.data_parsed < codec.decoder.data_length;
+               codec.decoder.data_parsed++) {
             byte = codec.decoder.data[codec.decoder.data_parsed];
             result = mqtt_properties_emit(&codec, byte);
             REQUIRE_FALSE(result == MQTT_RESULT_ERROR);
@@ -368,7 +373,8 @@ TEST_CASE("mqtt_properties_emit", "[unit][shared][properties][emit]") {
         case CONTEXT_TYPE_UTF8_STRING:
           codec.decoder.data = utf8_string_bytes;
           codec.decoder.data_length = 15;
-          for (codec.decoder.data_parsed = 0; codec.decoder.data_parsed < codec.decoder.data_length; codec.decoder.data_parsed++) {
+          for (codec.decoder.data_parsed = 0; codec.decoder.data_parsed < codec.decoder.data_length;
+               codec.decoder.data_parsed++) {
             byte = codec.decoder.data[codec.decoder.data_parsed];
             result = mqtt_properties_emit(&codec, byte);
             REQUIRE_FALSE(result == MQTT_RESULT_ERROR);
@@ -381,7 +387,8 @@ TEST_CASE("mqtt_properties_emit", "[unit][shared][properties][emit]") {
         case CONTEXT_TYPE_UTF8_STRING_PAIR:
           codec.decoder.data = utf8_string_pair_bytes;
           codec.decoder.data_length = 30;
-          for (codec.decoder.data_parsed = 0; codec.decoder.data_parsed < codec.decoder.data_length; codec.decoder.data_parsed++) {
+          for (codec.decoder.data_parsed = 0; codec.decoder.data_parsed < codec.decoder.data_length;
+               codec.decoder.data_parsed++) {
             byte = codec.decoder.data[codec.decoder.data_parsed];
             result = mqtt_properties_emit(&codec, byte);
             REQUIRE_FALSE(result == MQTT_RESULT_ERROR);
@@ -456,33 +463,33 @@ TEST_CASE("mqtt_properties_emit", "[unit][shared][properties][emit]") {
 
     mqtt_codec_settings_init(&settings);
     auto [property, result_type] = GENERATE(table<mqtt_property_identifier, context_type>({
-      { MQTT_PROPERTY_IDENTIFIER_PAYLOAD_FORMAT_INDICATOR, CONTEXT_TYPE_BYTE },
-      { MQTT_PROPERTY_IDENTIFIER_MESSAGE_EXPIRY_INTERVAL, CONTEXT_TYPE_INT4 },
-      { MQTT_PROPERTY_IDENTIFIER_CONTENT_TYPE, CONTEXT_TYPE_UTF8_STRING },
-      { MQTT_PROPERTY_IDENTIFIER_RESPONSE_TOPIC, CONTEXT_TYPE_UTF8_STRING },
-      { MQTT_PROPERTY_IDENTIFIER_CORRELATION_DATA, CONTEXT_TYPE_BINARY },
-      { MQTT_PROPERTY_IDENTIFIER_SUBSCRIPTION_IDENTIFIER, CONTEXT_TYPE_INTV },
-      { MQTT_PROPERTY_IDENTIFIER_SESSION_EXPIRY_INTERVAL, CONTEXT_TYPE_INT4 },
-      { MQTT_PROPERTY_IDENTIFIER_ASSIGNED_CLIENT_IDENTIFIER, CONTEXT_TYPE_UTF8_STRING },
-      { MQTT_PROPERTY_IDENTIFIER_SERVER_KEEP_ALIVE, CONTEXT_TYPE_INT2 },
-      { MQTT_PROPERTY_IDENTIFIER_AUTHENTICATION_METHOD, CONTEXT_TYPE_UTF8_STRING },
-      { MQTT_PROPERTY_IDENTIFIER_AUTHENTICATION_DATA, CONTEXT_TYPE_BINARY },
-      { MQTT_PROPERTY_IDENTIFIER_REQUEST_PROBLEM_INFORMATION, CONTEXT_TYPE_BYTE },
-      { MQTT_PROPERTY_IDENTIFIER_WILL_DELAY_INTERVAL, CONTEXT_TYPE_INT4 },
-      { MQTT_PROPERTY_IDENTIFIER_REQUEST_RESPONSE_INFORMATION, CONTEXT_TYPE_BYTE },
-      { MQTT_PROPERTY_IDENTIFIER_RESPONSE_INFORMATION, CONTEXT_TYPE_UTF8_STRING },
-      { MQTT_PROPERTY_IDENTIFIER_SERVER_REFERENCE, CONTEXT_TYPE_UTF8_STRING },
-      { MQTT_PROPERTY_IDENTIFIER_REASON_STRING, CONTEXT_TYPE_UTF8_STRING },
-      { MQTT_PROPERTY_IDENTIFIER_RECEIVE_MAXIMUM, CONTEXT_TYPE_INT2 },
-      { MQTT_PROPERTY_IDENTIFIER_TOPIC_ALIAS_MAXIMUM, CONTEXT_TYPE_INT2 },
-      { MQTT_PROPERTY_IDENTIFIER_TOPIC_ALIAS, CONTEXT_TYPE_INT2 },
-      { MQTT_PROPERTY_IDENTIFIER_MAXIMUM_QOS, CONTEXT_TYPE_BYTE },
-      { MQTT_PROPERTY_IDENTIFIER_RETAIN_AVAILABLE, CONTEXT_TYPE_BYTE },
-      { MQTT_PROPERTY_IDENTIFIER_USER_PROPERTY, CONTEXT_TYPE_UTF8_STRING_PAIR },
-      { MQTT_PROPERTY_IDENTIFIER_MAXIMUM_PACKET_SIZE, CONTEXT_TYPE_INT4 },
-      { MQTT_PROPERTY_IDENTIFIER_WILDCARD_SUBSCRIPTION_AVAILABLE, CONTEXT_TYPE_BYTE },
-      { MQTT_PROPERTY_IDENTIFIER_SUBSCRIPTION_IDENTIFIER_AVAILABLE, CONTEXT_TYPE_BYTE },
-      { MQTT_PROPERTY_IDENTIFIER_SHARED_SUBSCRIPTION_AVAILABLE, CONTEXT_TYPE_BYTE } //
+        { MQTT_PROPERTY_IDENTIFIER_PAYLOAD_FORMAT_INDICATOR, CONTEXT_TYPE_BYTE },
+        { MQTT_PROPERTY_IDENTIFIER_MESSAGE_EXPIRY_INTERVAL, CONTEXT_TYPE_INT4 },
+        { MQTT_PROPERTY_IDENTIFIER_CONTENT_TYPE, CONTEXT_TYPE_UTF8_STRING },
+        { MQTT_PROPERTY_IDENTIFIER_RESPONSE_TOPIC, CONTEXT_TYPE_UTF8_STRING },
+        { MQTT_PROPERTY_IDENTIFIER_CORRELATION_DATA, CONTEXT_TYPE_BINARY },
+        { MQTT_PROPERTY_IDENTIFIER_SUBSCRIPTION_IDENTIFIER, CONTEXT_TYPE_INTV },
+        { MQTT_PROPERTY_IDENTIFIER_SESSION_EXPIRY_INTERVAL, CONTEXT_TYPE_INT4 },
+        { MQTT_PROPERTY_IDENTIFIER_ASSIGNED_CLIENT_IDENTIFIER, CONTEXT_TYPE_UTF8_STRING },
+        { MQTT_PROPERTY_IDENTIFIER_SERVER_KEEP_ALIVE, CONTEXT_TYPE_INT2 },
+        { MQTT_PROPERTY_IDENTIFIER_AUTHENTICATION_METHOD, CONTEXT_TYPE_UTF8_STRING },
+        { MQTT_PROPERTY_IDENTIFIER_AUTHENTICATION_DATA, CONTEXT_TYPE_BINARY },
+        { MQTT_PROPERTY_IDENTIFIER_REQUEST_PROBLEM_INFORMATION, CONTEXT_TYPE_BYTE },
+        { MQTT_PROPERTY_IDENTIFIER_WILL_DELAY_INTERVAL, CONTEXT_TYPE_INT4 },
+        { MQTT_PROPERTY_IDENTIFIER_REQUEST_RESPONSE_INFORMATION, CONTEXT_TYPE_BYTE },
+        { MQTT_PROPERTY_IDENTIFIER_RESPONSE_INFORMATION, CONTEXT_TYPE_UTF8_STRING },
+        { MQTT_PROPERTY_IDENTIFIER_SERVER_REFERENCE, CONTEXT_TYPE_UTF8_STRING },
+        { MQTT_PROPERTY_IDENTIFIER_REASON_STRING, CONTEXT_TYPE_UTF8_STRING },
+        { MQTT_PROPERTY_IDENTIFIER_RECEIVE_MAXIMUM, CONTEXT_TYPE_INT2 },
+        { MQTT_PROPERTY_IDENTIFIER_TOPIC_ALIAS_MAXIMUM, CONTEXT_TYPE_INT2 },
+        { MQTT_PROPERTY_IDENTIFIER_TOPIC_ALIAS, CONTEXT_TYPE_INT2 },
+        { MQTT_PROPERTY_IDENTIFIER_MAXIMUM_QOS, CONTEXT_TYPE_BYTE },
+        { MQTT_PROPERTY_IDENTIFIER_RETAIN_AVAILABLE, CONTEXT_TYPE_BYTE },
+        { MQTT_PROPERTY_IDENTIFIER_USER_PROPERTY, CONTEXT_TYPE_UTF8_STRING_PAIR },
+        { MQTT_PROPERTY_IDENTIFIER_MAXIMUM_PACKET_SIZE, CONTEXT_TYPE_INT4 },
+        { MQTT_PROPERTY_IDENTIFIER_WILDCARD_SUBSCRIPTION_AVAILABLE, CONTEXT_TYPE_BYTE },
+        { MQTT_PROPERTY_IDENTIFIER_SUBSCRIPTION_IDENTIFIER_AVAILABLE, CONTEXT_TYPE_BYTE },
+        { MQTT_PROPERTY_IDENTIFIER_SHARED_SUBSCRIPTION_AVAILABLE, CONTEXT_TYPE_BYTE } //
     }));
 
     codec.decoder.allowed_properties = (uint64_t)1u << (uint64_t)property;
@@ -513,7 +520,7 @@ TEST_CASE("mqtt_properties_emit", "[unit][shared][properties][emit]") {
     REQUIRE(mqtt_properties_emit(&codec, (mqtt_byte)property) == MQTT_RESULT_CONTINUE);
 
     if (property == MQTT_PROPERTY_IDENTIFIER_AUTHENTICATION_DATA) {
-      codec.decoder.seen_properties |= (uint64_t)1u<< (uint64_t)MQTT_PROPERTY_IDENTIFIER_AUTHENTICATION_METHOD;
+      codec.decoder.seen_properties |= (uint64_t)1u << (uint64_t)MQTT_PROPERTY_IDENTIFIER_AUTHENTICATION_METHOD;
     }
 
     switch (result_type) {
@@ -627,8 +634,8 @@ TEST_CASE("mqtt_properties_emit", "[unit][shared][properties][emit]") {
       SECTION("in order") {
 
         property properties[2] = {
-            { MQTT_PROPERTY_IDENTIFIER_AUTHENTICATION_METHOD, CONTEXT_TYPE_UTF8_STRING },
-            { MQTT_PROPERTY_IDENTIFIER_AUTHENTICATION_DATA, CONTEXT_TYPE_BINARY } //
+          { MQTT_PROPERTY_IDENTIFIER_AUTHENTICATION_METHOD, CONTEXT_TYPE_UTF8_STRING },
+          { MQTT_PROPERTY_IDENTIFIER_AUTHENTICATION_DATA, CONTEXT_TYPE_BINARY } //
         };
         codec.decoder.allowed_properties = ~(uint64_t)0;
         codec.decoder.properties_length = 0;
@@ -659,7 +666,8 @@ TEST_CASE("mqtt_properties_emit", "[unit][shared][properties][emit]") {
             case CONTEXT_TYPE_BINARY:
               codec.decoder.data = binary_bytes;
               codec.decoder.data_length = 6;
-              for (codec.decoder.data_parsed = 0; codec.decoder.data_parsed < codec.decoder.data_length; codec.decoder.data_parsed++) {
+              for (codec.decoder.data_parsed = 0; codec.decoder.data_parsed < codec.decoder.data_length;
+                   codec.decoder.data_parsed++) {
                 byte = codec.decoder.data[codec.decoder.data_parsed];
                 result = mqtt_properties_emit(&codec, byte);
                 REQUIRE_FALSE(result == MQTT_RESULT_ERROR);
@@ -672,7 +680,8 @@ TEST_CASE("mqtt_properties_emit", "[unit][shared][properties][emit]") {
             case CONTEXT_TYPE_UTF8_STRING:
               codec.decoder.data = utf8_string_bytes;
               codec.decoder.data_length = 15;
-              for (codec.decoder.data_parsed = 0; codec.decoder.data_parsed < codec.decoder.data_length; codec.decoder.data_parsed++) {
+              for (codec.decoder.data_parsed = 0; codec.decoder.data_parsed < codec.decoder.data_length;
+                   codec.decoder.data_parsed++) {
                 byte = codec.decoder.data[codec.decoder.data_parsed];
                 result = mqtt_properties_emit(&codec, byte);
                 REQUIRE_FALSE(result == MQTT_RESULT_ERROR);
@@ -696,8 +705,8 @@ TEST_CASE("mqtt_properties_emit", "[unit][shared][properties][emit]") {
       }
       SECTION("out of order") {
         property properties[2] = {
-            { MQTT_PROPERTY_IDENTIFIER_AUTHENTICATION_DATA, CONTEXT_TYPE_BINARY },
-            { MQTT_PROPERTY_IDENTIFIER_AUTHENTICATION_METHOD, CONTEXT_TYPE_UTF8_STRING } //
+          { MQTT_PROPERTY_IDENTIFIER_AUTHENTICATION_DATA, CONTEXT_TYPE_BINARY },
+          { MQTT_PROPERTY_IDENTIFIER_AUTHENTICATION_METHOD, CONTEXT_TYPE_UTF8_STRING } //
         };
         codec.decoder.allowed_properties = ~(uint64_t)0;
         codec.decoder.properties_length = 0;
@@ -728,7 +737,8 @@ TEST_CASE("mqtt_properties_emit", "[unit][shared][properties][emit]") {
             case CONTEXT_TYPE_BINARY:
               codec.decoder.data = binary_bytes;
               codec.decoder.data_length = 6;
-              for (codec.decoder.data_parsed = 0; codec.decoder.data_parsed < codec.decoder.data_length; codec.decoder.data_parsed++) {
+              for (codec.decoder.data_parsed = 0; codec.decoder.data_parsed < codec.decoder.data_length;
+                   codec.decoder.data_parsed++) {
                 byte = codec.decoder.data[codec.decoder.data_parsed];
                 result = mqtt_properties_emit(&codec, byte);
                 REQUIRE_FALSE(result == MQTT_RESULT_ERROR);
@@ -741,7 +751,8 @@ TEST_CASE("mqtt_properties_emit", "[unit][shared][properties][emit]") {
             case CONTEXT_TYPE_UTF8_STRING:
               codec.decoder.data = utf8_string_bytes;
               codec.decoder.data_length = 15;
-              for (codec.decoder.data_parsed = 0; codec.decoder.data_parsed < codec.decoder.data_length; codec.decoder.data_parsed++) {
+              for (codec.decoder.data_parsed = 0; codec.decoder.data_parsed < codec.decoder.data_length;
+                   codec.decoder.data_parsed++) {
                 byte = codec.decoder.data[codec.decoder.data_parsed];
                 result = mqtt_properties_emit(&codec, byte);
                 REQUIRE_FALSE(result == MQTT_RESULT_ERROR);
@@ -840,7 +851,8 @@ TEST_CASE("mqtt_properties_emit", "[unit][shared][properties][emit]") {
       codec.decoder.allowed_properties = (uint64_t)1u << (uint64_t)MQTT_PROPERTY_IDENTIFIER_SUBSCRIPTION_IDENTIFIER;
       codec.decoder.properties_length = (1 + 4) * 2;
       for (size_t x = 0; x < 2; x++) {
-        REQUIRE(mqtt_properties_emit(&codec, (mqtt_byte)MQTT_PROPERTY_IDENTIFIER_SUBSCRIPTION_IDENTIFIER) == MQTT_RESULT_CONTINUE);
+        REQUIRE(
+            mqtt_properties_emit(&codec, (mqtt_byte)MQTT_PROPERTY_IDENTIFIER_SUBSCRIPTION_IDENTIFIER) == MQTT_RESULT_CONTINUE);
         codec.decoder.data = intv_bytes;
         codec.decoder.data_length = 4;
         for (codec.decoder.data_parsed = 0; codec.decoder.data_parsed < codec.decoder.data_length; codec.decoder.data_parsed++) {
@@ -906,10 +918,10 @@ TEST_CASE("mqtt_properties_emit", "[unit][shared][properties][emit]") {
         default:
           break;
       }
-      codec.decoder.properties_length*= 2;
+      codec.decoder.properties_length *= 2;
 
       if (property == MQTT_PROPERTY_IDENTIFIER_AUTHENTICATION_DATA) {
-        codec.decoder.seen_properties |= (uint64_t)1u<< (uint64_t)MQTT_PROPERTY_IDENTIFIER_AUTHENTICATION_METHOD;
+        codec.decoder.seen_properties |= (uint64_t)1u << (uint64_t)MQTT_PROPERTY_IDENTIFIER_AUTHENTICATION_METHOD;
       }
       for (size_t x = 0; x < 2; x++) {
         result = mqtt_properties_emit(&codec, (mqtt_byte)property);
@@ -925,7 +937,8 @@ TEST_CASE("mqtt_properties_emit", "[unit][shared][properties][emit]") {
           case CONTEXT_TYPE_BYTE:
             codec.decoder.data = byte_bytes;
             codec.decoder.data_length = 1;
-            for (codec.decoder.data_parsed = 0; codec.decoder.data_parsed < codec.decoder.data_length; codec.decoder.data_parsed++) {
+            for (codec.decoder.data_parsed = 0; codec.decoder.data_parsed < codec.decoder.data_length;
+                 codec.decoder.data_parsed++) {
               byte = codec.decoder.data[codec.decoder.data_parsed];
               result = mqtt_properties_emit(&codec, byte);
               REQUIRE_FALSE(result == MQTT_RESULT_ERROR);
@@ -935,7 +948,8 @@ TEST_CASE("mqtt_properties_emit", "[unit][shared][properties][emit]") {
           case CONTEXT_TYPE_INT2:
             codec.decoder.data = int2_bytes;
             codec.decoder.data_length = 2;
-            for (codec.decoder.data_parsed = 0; codec.decoder.data_parsed < codec.decoder.data_length; codec.decoder.data_parsed++) {
+            for (codec.decoder.data_parsed = 0; codec.decoder.data_parsed < codec.decoder.data_length;
+                 codec.decoder.data_parsed++) {
               byte = codec.decoder.data[codec.decoder.data_parsed];
               result = mqtt_properties_emit(&codec, byte);
               REQUIRE_FALSE(result == MQTT_RESULT_ERROR);
@@ -945,7 +959,8 @@ TEST_CASE("mqtt_properties_emit", "[unit][shared][properties][emit]") {
           case CONTEXT_TYPE_INT4:
             codec.decoder.data = int4_bytes;
             codec.decoder.data_length = 4;
-            for (codec.decoder.data_parsed = 0; codec.decoder.data_parsed < codec.decoder.data_length; codec.decoder.data_parsed++) {
+            for (codec.decoder.data_parsed = 0; codec.decoder.data_parsed < codec.decoder.data_length;
+                 codec.decoder.data_parsed++) {
               byte = codec.decoder.data[codec.decoder.data_parsed];
               result = mqtt_properties_emit(&codec, byte);
               REQUIRE_FALSE(result == MQTT_RESULT_ERROR);
@@ -955,7 +970,8 @@ TEST_CASE("mqtt_properties_emit", "[unit][shared][properties][emit]") {
           case CONTEXT_TYPE_INTV:
             codec.decoder.data = intv_bytes;
             codec.decoder.data_length = 4;
-            for (codec.decoder.data_parsed = 0; codec.decoder.data_parsed < codec.decoder.data_length; codec.decoder.data_parsed++) {
+            for (codec.decoder.data_parsed = 0; codec.decoder.data_parsed < codec.decoder.data_length;
+                 codec.decoder.data_parsed++) {
               byte = codec.decoder.data[codec.decoder.data_parsed];
               result = mqtt_properties_emit(&codec, byte);
               REQUIRE_FALSE(result == MQTT_RESULT_ERROR);
@@ -965,7 +981,8 @@ TEST_CASE("mqtt_properties_emit", "[unit][shared][properties][emit]") {
           case CONTEXT_TYPE_BINARY:
             codec.decoder.data = binary_bytes;
             codec.decoder.data_length = 6;
-            for (codec.decoder.data_parsed = 0; codec.decoder.data_parsed < codec.decoder.data_length; codec.decoder.data_parsed++) {
+            for (codec.decoder.data_parsed = 0; codec.decoder.data_parsed < codec.decoder.data_length;
+                 codec.decoder.data_parsed++) {
               byte = codec.decoder.data[codec.decoder.data_parsed];
               result = mqtt_properties_emit(&codec, byte);
               REQUIRE_FALSE(result == MQTT_RESULT_ERROR);
@@ -978,7 +995,8 @@ TEST_CASE("mqtt_properties_emit", "[unit][shared][properties][emit]") {
           case CONTEXT_TYPE_UTF8_STRING:
             codec.decoder.data = utf8_string_bytes;
             codec.decoder.data_length = 15;
-            for (codec.decoder.data_parsed = 0; codec.decoder.data_parsed < codec.decoder.data_length; codec.decoder.data_parsed++) {
+            for (codec.decoder.data_parsed = 0; codec.decoder.data_parsed < codec.decoder.data_length;
+                 codec.decoder.data_parsed++) {
               byte = codec.decoder.data[codec.decoder.data_parsed];
               result = mqtt_properties_emit(&codec, byte);
               REQUIRE_FALSE(result == MQTT_RESULT_ERROR);
@@ -1003,17 +1021,15 @@ TEST_CASE("mqtt_properties_emit", "[unit][shared][properties][emit]") {
   SECTION("aborts with an error if a property has an invalid value") {
 
     SECTION("Spec: some byte properties are booleans (only 0 or 1)") {
-      auto property = GENERATE(
-          MQTT_PROPERTY_IDENTIFIER_REQUEST_RESPONSE_INFORMATION,
+      auto property = GENERATE(MQTT_PROPERTY_IDENTIFIER_REQUEST_RESPONSE_INFORMATION,
           MQTT_PROPERTY_IDENTIFIER_REQUEST_PROBLEM_INFORMATION,
           MQTT_PROPERTY_IDENTIFIER_PAYLOAD_FORMAT_INDICATOR,
           MQTT_PROPERTY_IDENTIFIER_MAXIMUM_QOS,
           MQTT_PROPERTY_IDENTIFIER_RETAIN_AVAILABLE,
           MQTT_PROPERTY_IDENTIFIER_WILDCARD_SUBSCRIPTION_AVAILABLE,
           MQTT_PROPERTY_IDENTIFIER_SUBSCRIPTION_IDENTIFIER_AVAILABLE,
-          MQTT_PROPERTY_IDENTIFIER_SHARED_SUBSCRIPTION_AVAILABLE
-          );
-      mqtt_byte byte_bytes[1] = {0x2};
+          MQTT_PROPERTY_IDENTIFIER_SHARED_SUBSCRIPTION_AVAILABLE);
+      mqtt_byte byte_bytes[1] = { 0x2 };
       codec.decoder.allowed_properties = (uint64_t)1u << (uint64_t)property;
       codec.decoder.properties_length = 1 + 1;
       REQUIRE(mqtt_properties_emit(&codec, (mqtt_byte)property) == MQTT_RESULT_CONTINUE);
@@ -1028,11 +1044,8 @@ TEST_CASE("mqtt_properties_emit", "[unit][shared][properties][emit]") {
     }
 
     SECTION("Spec: Some int2s cannot be 0") {
-      auto property = GENERATE(
-          MQTT_PROPERTY_IDENTIFIER_RECEIVE_MAXIMUM,
-          MQTT_PROPERTY_IDENTIFIER_TOPIC_ALIAS
-      );
-      mqtt_byte int2_bytes[2] = {0, 0};
+      auto property = GENERATE(MQTT_PROPERTY_IDENTIFIER_RECEIVE_MAXIMUM, MQTT_PROPERTY_IDENTIFIER_TOPIC_ALIAS);
+      mqtt_byte int2_bytes[2] = { 0, 0 };
       codec.decoder.allowed_properties = (uint64_t)1u << (uint64_t)property;
       codec.decoder.properties_length = 1 + 2;
       REQUIRE(mqtt_properties_emit(&codec, (mqtt_byte)property) == MQTT_RESULT_CONTINUE);
@@ -1047,7 +1060,7 @@ TEST_CASE("mqtt_properties_emit", "[unit][shared][properties][emit]") {
     }
 
     SECTION("Spec: Maximum Packet Size cannot be 0") {
-      mqtt_byte int4_bytes[4] = {0, 0, 0, 0};
+      mqtt_byte int4_bytes[4] = { 0, 0, 0, 0 };
       codec.decoder.allowed_properties = (uint64_t)1u << (uint64_t)MQTT_PROPERTY_IDENTIFIER_MAXIMUM_PACKET_SIZE;
       codec.decoder.properties_length = 1 + 4;
       REQUIRE(mqtt_properties_emit(&codec, (mqtt_byte)MQTT_PROPERTY_IDENTIFIER_MAXIMUM_PACKET_SIZE) == MQTT_RESULT_CONTINUE);
@@ -1062,7 +1075,7 @@ TEST_CASE("mqtt_properties_emit", "[unit][shared][properties][emit]") {
     }
 
     SECTION("Spec: Subscription Identifier cannot be 0") {
-      mqtt_byte intv_bytes[1] = {0};
+      mqtt_byte intv_bytes[1] = { 0 };
       codec.decoder.allowed_properties = (uint64_t)1u << (uint64_t)MQTT_PROPERTY_IDENTIFIER_SUBSCRIPTION_IDENTIFIER;
       codec.decoder.properties_length = 1 + 1;
       REQUIRE(mqtt_properties_emit(&codec, (mqtt_byte)MQTT_PROPERTY_IDENTIFIER_SUBSCRIPTION_IDENTIFIER) == MQTT_RESULT_CONTINUE);
@@ -1077,11 +1090,7 @@ TEST_CASE("mqtt_properties_emit", "[unit][shared][properties][emit]") {
     }
 
     SECTION("Spec: Response Topic MUST NOT contain wildcard characters [MQTT-3.3.2-14]") {
-      mqtt_byte utf8_string_bytes[5] = {
-          0, 0x3,                                // length
-          'f', MQTT_TOPIC_SEPARATOR,             // f/
-          MQTT_TOPIC_WILDCARD_SINGLE_LEVEL       // +
-      };
+      mqtt_byte utf8_string_bytes[5] = { 0, 0x3, 'f', MQTT_TOPIC_SEPARATOR, MQTT_TOPIC_WILDCARD_SINGLE_LEVEL };
       codec.decoder.allowed_properties = (uint64_t)1u << (uint64_t)MQTT_PROPERTY_IDENTIFIER_RESPONSE_TOPIC;
       codec.decoder.properties_length = 1 + 5;
       REQUIRE(mqtt_properties_emit(&codec, (mqtt_byte)MQTT_PROPERTY_IDENTIFIER_RESPONSE_TOPIC) == MQTT_RESULT_CONTINUE);
@@ -1140,34 +1149,34 @@ TEST_CASE("mqtt_properties_emit", "[unit][shared][properties][emit]") {
     settings.on_property_shared_subscription_available = error_byte_callback;
 
     auto [property, result_type] = GENERATE(table<mqtt_property_identifier, context_type>({
-                                                                                              { MQTT_PROPERTY_IDENTIFIER_PAYLOAD_FORMAT_INDICATOR, CONTEXT_TYPE_BYTE },
-                                                                                              { MQTT_PROPERTY_IDENTIFIER_MESSAGE_EXPIRY_INTERVAL, CONTEXT_TYPE_INT4 },
-                                                                                              { MQTT_PROPERTY_IDENTIFIER_CONTENT_TYPE, CONTEXT_TYPE_UTF8_STRING },
-                                                                                              { MQTT_PROPERTY_IDENTIFIER_RESPONSE_TOPIC, CONTEXT_TYPE_UTF8_STRING },
-                                                                                              { MQTT_PROPERTY_IDENTIFIER_CORRELATION_DATA, CONTEXT_TYPE_BINARY },
-                                                                                              { MQTT_PROPERTY_IDENTIFIER_SUBSCRIPTION_IDENTIFIER, CONTEXT_TYPE_INTV },
-                                                                                              { MQTT_PROPERTY_IDENTIFIER_SESSION_EXPIRY_INTERVAL, CONTEXT_TYPE_INT4 },
-                                                                                              { MQTT_PROPERTY_IDENTIFIER_ASSIGNED_CLIENT_IDENTIFIER, CONTEXT_TYPE_UTF8_STRING },
-                                                                                              { MQTT_PROPERTY_IDENTIFIER_SERVER_KEEP_ALIVE, CONTEXT_TYPE_INT2 },
-                                                                                              { MQTT_PROPERTY_IDENTIFIER_AUTHENTICATION_METHOD, CONTEXT_TYPE_UTF8_STRING },
-                                                                                              { MQTT_PROPERTY_IDENTIFIER_AUTHENTICATION_DATA, CONTEXT_TYPE_BINARY },
-                                                                                              { MQTT_PROPERTY_IDENTIFIER_REQUEST_PROBLEM_INFORMATION, CONTEXT_TYPE_BYTE },
-                                                                                              { MQTT_PROPERTY_IDENTIFIER_WILL_DELAY_INTERVAL, CONTEXT_TYPE_INT4 },
-                                                                                              { MQTT_PROPERTY_IDENTIFIER_REQUEST_RESPONSE_INFORMATION, CONTEXT_TYPE_BYTE },
-                                                                                              { MQTT_PROPERTY_IDENTIFIER_RESPONSE_INFORMATION, CONTEXT_TYPE_UTF8_STRING },
-                                                                                              { MQTT_PROPERTY_IDENTIFIER_SERVER_REFERENCE, CONTEXT_TYPE_UTF8_STRING },
-                                                                                              { MQTT_PROPERTY_IDENTIFIER_REASON_STRING, CONTEXT_TYPE_UTF8_STRING },
-                                                                                              { MQTT_PROPERTY_IDENTIFIER_RECEIVE_MAXIMUM, CONTEXT_TYPE_INT2 },
-                                                                                              { MQTT_PROPERTY_IDENTIFIER_TOPIC_ALIAS_MAXIMUM, CONTEXT_TYPE_INT2 },
-                                                                                              { MQTT_PROPERTY_IDENTIFIER_TOPIC_ALIAS, CONTEXT_TYPE_INT2 },
-                                                                                              { MQTT_PROPERTY_IDENTIFIER_MAXIMUM_QOS, CONTEXT_TYPE_BYTE },
-                                                                                              { MQTT_PROPERTY_IDENTIFIER_RETAIN_AVAILABLE, CONTEXT_TYPE_BYTE },
-                                                                                              { MQTT_PROPERTY_IDENTIFIER_USER_PROPERTY, CONTEXT_TYPE_UTF8_STRING_PAIR },
-                                                                                              { MQTT_PROPERTY_IDENTIFIER_MAXIMUM_PACKET_SIZE, CONTEXT_TYPE_INT4 },
-                                                                                              { MQTT_PROPERTY_IDENTIFIER_WILDCARD_SUBSCRIPTION_AVAILABLE, CONTEXT_TYPE_BYTE },
-                                                                                              { MQTT_PROPERTY_IDENTIFIER_SUBSCRIPTION_IDENTIFIER_AVAILABLE, CONTEXT_TYPE_BYTE },
-                                                                                              { MQTT_PROPERTY_IDENTIFIER_SHARED_SUBSCRIPTION_AVAILABLE, CONTEXT_TYPE_BYTE } //
-                                                                                          }));
+        { MQTT_PROPERTY_IDENTIFIER_PAYLOAD_FORMAT_INDICATOR, CONTEXT_TYPE_BYTE },
+        { MQTT_PROPERTY_IDENTIFIER_MESSAGE_EXPIRY_INTERVAL, CONTEXT_TYPE_INT4 },
+        { MQTT_PROPERTY_IDENTIFIER_CONTENT_TYPE, CONTEXT_TYPE_UTF8_STRING },
+        { MQTT_PROPERTY_IDENTIFIER_RESPONSE_TOPIC, CONTEXT_TYPE_UTF8_STRING },
+        { MQTT_PROPERTY_IDENTIFIER_CORRELATION_DATA, CONTEXT_TYPE_BINARY },
+        { MQTT_PROPERTY_IDENTIFIER_SUBSCRIPTION_IDENTIFIER, CONTEXT_TYPE_INTV },
+        { MQTT_PROPERTY_IDENTIFIER_SESSION_EXPIRY_INTERVAL, CONTEXT_TYPE_INT4 },
+        { MQTT_PROPERTY_IDENTIFIER_ASSIGNED_CLIENT_IDENTIFIER, CONTEXT_TYPE_UTF8_STRING },
+        { MQTT_PROPERTY_IDENTIFIER_SERVER_KEEP_ALIVE, CONTEXT_TYPE_INT2 },
+        { MQTT_PROPERTY_IDENTIFIER_AUTHENTICATION_METHOD, CONTEXT_TYPE_UTF8_STRING },
+        { MQTT_PROPERTY_IDENTIFIER_AUTHENTICATION_DATA, CONTEXT_TYPE_BINARY },
+        { MQTT_PROPERTY_IDENTIFIER_REQUEST_PROBLEM_INFORMATION, CONTEXT_TYPE_BYTE },
+        { MQTT_PROPERTY_IDENTIFIER_WILL_DELAY_INTERVAL, CONTEXT_TYPE_INT4 },
+        { MQTT_PROPERTY_IDENTIFIER_REQUEST_RESPONSE_INFORMATION, CONTEXT_TYPE_BYTE },
+        { MQTT_PROPERTY_IDENTIFIER_RESPONSE_INFORMATION, CONTEXT_TYPE_UTF8_STRING },
+        { MQTT_PROPERTY_IDENTIFIER_SERVER_REFERENCE, CONTEXT_TYPE_UTF8_STRING },
+        { MQTT_PROPERTY_IDENTIFIER_REASON_STRING, CONTEXT_TYPE_UTF8_STRING },
+        { MQTT_PROPERTY_IDENTIFIER_RECEIVE_MAXIMUM, CONTEXT_TYPE_INT2 },
+        { MQTT_PROPERTY_IDENTIFIER_TOPIC_ALIAS_MAXIMUM, CONTEXT_TYPE_INT2 },
+        { MQTT_PROPERTY_IDENTIFIER_TOPIC_ALIAS, CONTEXT_TYPE_INT2 },
+        { MQTT_PROPERTY_IDENTIFIER_MAXIMUM_QOS, CONTEXT_TYPE_BYTE },
+        { MQTT_PROPERTY_IDENTIFIER_RETAIN_AVAILABLE, CONTEXT_TYPE_BYTE },
+        { MQTT_PROPERTY_IDENTIFIER_USER_PROPERTY, CONTEXT_TYPE_UTF8_STRING_PAIR },
+        { MQTT_PROPERTY_IDENTIFIER_MAXIMUM_PACKET_SIZE, CONTEXT_TYPE_INT4 },
+        { MQTT_PROPERTY_IDENTIFIER_WILDCARD_SUBSCRIPTION_AVAILABLE, CONTEXT_TYPE_BYTE },
+        { MQTT_PROPERTY_IDENTIFIER_SUBSCRIPTION_IDENTIFIER_AVAILABLE, CONTEXT_TYPE_BYTE },
+        { MQTT_PROPERTY_IDENTIFIER_SHARED_SUBSCRIPTION_AVAILABLE, CONTEXT_TYPE_BYTE } //
+    }));
 
     codec.decoder.allowed_properties = (uint64_t)1u << (uint64_t)property;
     codec.decoder.properties_length = 1;
@@ -1197,7 +1206,7 @@ TEST_CASE("mqtt_properties_emit", "[unit][shared][properties][emit]") {
     REQUIRE(mqtt_properties_emit(&codec, (mqtt_byte)property) == MQTT_RESULT_CONTINUE);
 
     if (property == MQTT_PROPERTY_IDENTIFIER_AUTHENTICATION_DATA) {
-      codec.decoder.seen_properties |= (uint64_t)1u<< (uint64_t)MQTT_PROPERTY_IDENTIFIER_AUTHENTICATION_METHOD;
+      codec.decoder.seen_properties |= (uint64_t)1u << (uint64_t)MQTT_PROPERTY_IDENTIFIER_AUTHENTICATION_METHOD;
     }
     switch (result_type) {
       case CONTEXT_TYPE_BYTE:

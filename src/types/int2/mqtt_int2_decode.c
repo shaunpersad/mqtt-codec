@@ -18,7 +18,8 @@ mqtt_result mqtt_int2_decode(mqtt_byte byte, mqtt_int2 *value, uint8_t *length) 
   return returns[*length];
 }
 
-mqtt_result mqtt_int2_emit_valid(mqtt_codec *codec, const mqtt_byte byte, const mqtt_int2_cb cb, const mqtt_int2_cb validator) {
+mqtt_result mqtt_int2_emit_valid(
+    mqtt_codec *codec, const mqtt_byte byte, const mqtt_int2_cb cb, const mqtt_int2_cb validator) {
   mqtt_result result = mqtt_int2_decode(byte, &codec->decoder.int2_value, &codec->decoder.int2_length);
   switch (result) {
     case MQTT_RESULT_DONE:

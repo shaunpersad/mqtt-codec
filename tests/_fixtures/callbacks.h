@@ -62,7 +62,6 @@ mqtt_result utf8_string_callback(mqtt_codec *codec, mqtt_byte *at, mqtt_int2 len
 
 mqtt_result error_utf8_string_callback(mqtt_codec *codec, mqtt_byte *at, mqtt_int2 length, mqtt_int2 total_length);
 
-
 #ifdef __cplusplus
 }
 #endif

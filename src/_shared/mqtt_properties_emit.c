@@ -34,7 +34,8 @@ static inline int allowed_property(mqtt_codec *codec, mqtt_property_identifier p
 }
 
 static inline int repeatable_property(mqtt_codec *codec, mqtt_property_identifier property) {
-  return property == MQTT_PROPERTY_IDENTIFIER_USER_PROPERTY || (packet_is(codec, MQTT_PACKET_TYPE_PUBLISH)  && property == MQTT_PROPERTY_IDENTIFIER_SUBSCRIPTION_IDENTIFIER);
+  return property == MQTT_PROPERTY_IDENTIFIER_USER_PROPERTY ||
+         (packet_is(codec, MQTT_PACKET_TYPE_PUBLISH) && property == MQTT_PROPERTY_IDENTIFIER_SUBSCRIPTION_IDENTIFIER);
 }
 
 mqtt_result int2_non_zero(mqtt_codec *codec, mqtt_int2 value) {
@@ -77,7 +78,8 @@ mqtt_result mqtt_properties_emit(mqtt_codec *codec, mqtt_byte byte) {
           codec->decoder.reason_code = MQTT_REASON_CODE_MALFORMED_PACKET;
           return MQTT_RESULT_ERROR;
         }
-        if (seen_property(codec, codec->decoder.current_property) && !repeatable_property(codec, codec->decoder.current_property)) {
+        if (seen_property(codec, codec->decoder.current_property) &&
+            !repeatable_property(codec, codec->decoder.current_property)) {
           codec->decoder.reason_code = MQTT_REASON_CODE_PROTOCOL_ERROR;
           return MQTT_RESULT_ERROR;
         }

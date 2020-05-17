@@ -10,7 +10,7 @@ TEST_CASE("mqtt_intv_decode", "[unit][types][intv][decode]") {
 
   SECTION("parses a 1-byte intv from its minimum to its limit") {
     auto [byte1, result] = GENERATE(table<mqtt_byte, mqtt_intv>({
-        { 0x0, 0x0 },    // min
+        { 0x0, 0x0 },  // min
         { 0x7F, 0x7F } // max
     }));
     REQUIRE(mqtt_intv_decode(byte1, &value, &length) == MQTT_RESULT_DONE);

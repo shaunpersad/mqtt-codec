@@ -25,7 +25,8 @@ mqtt_result mqtt_intv_decode(mqtt_byte byte, mqtt_intv *value, uint8_t *length) 
   return MQTT_RESULT_IGNORE;
 }
 
-mqtt_result mqtt_intv_emit_valid(mqtt_codec *codec, mqtt_byte byte, const mqtt_intv_cb cb, const mqtt_intv_cb validator) {
+mqtt_result mqtt_intv_emit_valid(
+    mqtt_codec *codec, mqtt_byte byte, const mqtt_intv_cb cb, const mqtt_intv_cb validator) {
   mqtt_result result = mqtt_intv_decode(byte, &codec->decoder.intv_value, &codec->decoder.intv_length);
   switch (result) {
     case MQTT_RESULT_DONE:

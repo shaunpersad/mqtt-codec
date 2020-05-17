@@ -273,5 +273,4 @@ TEST_CASE("mqtt_binary_emit", "[unit][types][binary][emit]") {
     REQUIRE(context.result.binary.length == codec.decoder.data_length);
     REQUIRE(context.called == 2);
   }
-
 }
