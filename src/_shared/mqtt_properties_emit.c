@@ -203,6 +203,10 @@ mqtt_result mqtt_properties_emit(mqtt_codec *codec, mqtt_byte byte) {
       break;
   }
   if (!codec->decoder.properties_length) {
+    if (result != MQTT_RESULT_DONE) {
+      codec->decoder.reason_code = MQTT_REASON_CODE_MALFORMED_PACKET;
+      return MQTT_RESULT_ERROR;
+    }
     if (packet_is(codec, MQTT_PACKET_TYPE_AUTH) &&
         !seen_property(codec, MQTT_PROPERTY_IDENTIFIER_AUTHENTICATION_METHOD)) {
       codec->decoder.reason_code = MQTT_REASON_CODE_PROTOCOL_ERROR;
