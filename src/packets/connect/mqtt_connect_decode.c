@@ -96,8 +96,12 @@ mqtt_result mqtt_connect_decode_properties_length(mqtt_codec *codec, mqtt_byte b
   mqtt_result result = mqtt_intv_emit(codec, byte, codec->settings->on_connect_properties_begin);
   if (result == MQTT_RESULT_DONE) {
     codec->decoder.properties_length = codec->decoder.intv_value;
-    codec->decoder.allowed_properties = connect_allowed_properties;
-    codec->decoder.state = mqtt_connect_decode_properties;
+    if (codec->decoder.properties_length > 0) {
+      codec->decoder.allowed_properties = connect_allowed_properties;
+      codec->decoder.state = mqtt_connect_decode_properties;
+    } else {
+      codec->decoder.state = mqtt_connect_decode_client_identifier;
+    }
   }
   return result;
 }
@@ -140,8 +144,12 @@ mqtt_result mqtt_connect_decode_will_properties_length(mqtt_codec *codec, mqtt_b
   mqtt_result result = mqtt_intv_emit(codec, byte, codec->settings->on_connect_payload_will_properties_begin);
   if (result == MQTT_RESULT_DONE) {
     codec->decoder.properties_length = codec->decoder.intv_value;
-    codec->decoder.allowed_properties = connect_allowed_will_properties;
-    codec->decoder.state = mqtt_connect_decode_will_properties;
+    if (codec->decoder.properties_length > 0) {
+      codec->decoder.allowed_properties = connect_allowed_will_properties;
+      codec->decoder.state = mqtt_connect_decode_will_properties;
+    } else {
+      codec->decoder.state = mqtt_connect_decode_will_topic;
+    }
   }
   return result;
 }

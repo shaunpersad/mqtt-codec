@@ -13,7 +13,8 @@ typedef enum context_type {
   CONTEXT_TYPE_INT4,
   CONTEXT_TYPE_INTV,
   CONTEXT_TYPE_BINARY,
-  CONTEXT_TYPE_UTF8_STRING
+  CONTEXT_TYPE_UTF8_STRING,
+  CONTEXT_TYPE_UTF8_STRING_PAIR
 } context_type;
 
 typedef struct {
@@ -27,6 +28,7 @@ typedef struct {
     mqtt_intv intv;
     mqtt_binary binary;
     mqtt_utf8_string utf8_string;
+    mqtt_utf8_string_pair utf8_string_pair;
   } result;
 } context;
 
@@ -59,6 +61,7 @@ mqtt_result error_binary_callback(mqtt_codec *codec, mqtt_byte *at, mqtt_int2 le
 mqtt_result utf8_string_callback(mqtt_codec *codec, mqtt_byte *at, mqtt_int2 length, mqtt_int2 total_length);
 
 mqtt_result error_utf8_string_callback(mqtt_codec *codec, mqtt_byte *at, mqtt_int2 length, mqtt_int2 total_length);
+
 
 #ifdef __cplusplus
 }
