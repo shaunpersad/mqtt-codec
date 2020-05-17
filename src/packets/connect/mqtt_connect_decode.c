@@ -63,10 +63,11 @@ mqtt_result mqtt_connect_decode_flags(mqtt_codec *codec, mqtt_byte byte) {
   codec->decoder.packet.body.connect.flags.will = (byte & (mqtt_byte)0x4) >> 2;         // 100
   codec->decoder.packet.body.connect.flags.will_qos = (byte & (mqtt_byte)0x18) >> 3;    // 11000
   codec->decoder.packet.body.connect.flags.will_retain = (byte & (mqtt_byte)0x20) >> 5; // 100000
-  codec->decoder.packet.body.connect.flags.password = (byte & (mqtt_byte)0x40u) >> 6;    // 1000000
-  codec->decoder.packet.body.connect.flags.username = (byte & (mqtt_byte)0x80u) >> 7;    // 10000000
-  if (
-      (codec->decoder.packet.body.connect.flags.will == 0u && (codec->decoder.packet.body.connect.flags.will_qos != 0u || codec->decoder.packet.body.connect.flags.will_retain != 0u)) ||
+  codec->decoder.packet.body.connect.flags.password = (byte & (mqtt_byte)0x40u) >> 6;   // 1000000
+  codec->decoder.packet.body.connect.flags.username = (byte & (mqtt_byte)0x80u) >> 7;   // 10000000
+  if ((codec->decoder.packet.body.connect.flags.will == 0u &&
+          (codec->decoder.packet.body.connect.flags.will_qos != 0u ||
+              codec->decoder.packet.body.connect.flags.will_retain != 0u)) ||
       codec->decoder.packet.body.connect.flags.will_qos == 3u) {
     codec->decoder.reason_code = MQTT_REASON_CODE_PROTOCOL_ERROR;
     return MQTT_RESULT_ERROR;
