@@ -5,7 +5,12 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
-mqtt_result test_properties(mqtt_codec *codec, const mqtt_property_identifier *properties, size_t num_properties, mqtt_decoder_state fn, int test_context, int is_success);
+mqtt_result test_properties(mqtt_codec *codec,
+    const mqtt_property_identifier *properties,
+    size_t num_properties,
+    mqtt_decoder_state fn,
+    int test_context,
+    int is_success);
 void set_allowed_properties(mqtt_codec *codec, const mqtt_property_identifier *properties, size_t num_properties);
 #ifdef __cplusplus
 }

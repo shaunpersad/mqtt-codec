@@ -29,7 +29,12 @@ static mqtt_byte utf8_string_pair_bytes[30] = {
 };
 // clang-format on
 
-mqtt_result test_properties(mqtt_codec *codec, const mqtt_property_identifier *properties, size_t num_properties, mqtt_decoder_state fn, int test_context, int is_success) {
+mqtt_result test_properties(mqtt_codec *codec,
+    const mqtt_property_identifier *properties,
+    size_t num_properties,
+    mqtt_decoder_state fn,
+    int test_context,
+    int is_success) {
   context_type properties_to_types[MQTT_PROPERTY_IDENTIFIER_SHARED_SUBSCRIPTION_AVAILABLE + 1] = {};
   properties_to_types[MQTT_PROPERTY_IDENTIFIER_PAYLOAD_FORMAT_INDICATOR] = CONTEXT_TYPE_BYTE;
   properties_to_types[MQTT_PROPERTY_IDENTIFIER_CORRELATION_DATA] = CONTEXT_TYPE_BINARY;
@@ -90,7 +95,7 @@ mqtt_result test_properties(mqtt_codec *codec, const mqtt_property_identifier *p
     }
   }
 
-  auto *context = (codec_context *)codec->context ;
+  auto *context = (codec_context *)codec->context;
   mqtt_property_identifier property;
   context_type result_type;
   mqtt_result result;
@@ -247,7 +252,7 @@ mqtt_result test_properties(mqtt_codec *codec, const mqtt_property_identifier *p
         REQUIRE(result == MQTT_RESULT_IGNORE);
       }
     } else {
-        REQUIRE(result == MQTT_RESULT_ERROR);
+      REQUIRE(result == MQTT_RESULT_ERROR);
     };
   }
   return result;

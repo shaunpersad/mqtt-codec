@@ -1,14 +1,12 @@
 #include "mqtt_header_decode.h"
 
-#include "../packets/connect/mqtt_connect_decode.h"
 #include "../packets/connack/mqtt_connack_decode.h"
+#include "../packets/connect/mqtt_connect_decode.h"
 #include "../types/intv/mqtt_intv_decode.h"
 #include "string.h"
 
 static const mqtt_decoder_state packet_type_to_state[16] = {
-  NULL,
-  mqtt_connect_decode_protocol_name,
-  mqtt_connack_decode_acknowledge_flags
+  NULL, mqtt_connect_decode_protocol_name, mqtt_connack_decode_acknowledge_flags
 };
 
 static inline mqtt_result valid_header_flags(mqtt_codec *codec) {

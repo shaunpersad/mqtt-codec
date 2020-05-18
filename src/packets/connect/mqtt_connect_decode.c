@@ -155,7 +155,8 @@ mqtt_result mqtt_connect_decode_will_properties_length(mqtt_codec *codec, mqtt_b
   if (result == MQTT_RESULT_DONE) {
     codec->decoder.properties_length = codec->decoder.intv_value;
     if (codec->decoder.properties_length > 0) {
-      result = mqtt_intv_callback(codec->settings->on_connect_payload_will_properties_begin, codec, codec->decoder.intv_value);
+      result = mqtt_intv_callback(
+          codec->settings->on_connect_payload_will_properties_begin, codec, codec->decoder.intv_value);
       if (result == MQTT_RESULT_DONE) {
         codec->decoder.allowed_properties = connect_allowed_will_properties;
         codec->decoder.state = mqtt_connect_decode_will_properties;

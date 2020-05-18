@@ -117,7 +117,7 @@ TEST_CASE("mqtt_header_decode_first_byte", "[unit][shared][header][decode]") {
           MQTT_PACKET_TYPE_AUTH);
       byte = (mqtt_byte)(packet_type << 4u);
       result = mqtt_header_decode_first_byte(&codec, byte);
-      if (packet_type == MQTT_PACKET_TYPE_CONNECT) {
+      if (packet_type == MQTT_PACKET_TYPE_CONNECT || packet_type == MQTT_PACKET_TYPE_CONNACK) {
         REQUIRE(result == MQTT_RESULT_DONE);
       } else {
         REQUIRE(result == MQTT_RESULT_ERROR);

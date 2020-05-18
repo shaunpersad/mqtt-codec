@@ -5,7 +5,6 @@
 #include "../_fixtures/callbacks.h"
 #include "../_helpers/test_properties.h"
 
-
 TEST_CASE("mqtt_properties_emit", "[unit][shared][properties][emit]") {
 
   mqtt_byte byte;
@@ -79,8 +78,7 @@ TEST_CASE("mqtt_properties_emit", "[unit][shared][properties][emit]") {
 
   SECTION("emits all properties") {
 
-    mqtt_property_identifier property = GENERATE(
-        MQTT_PROPERTY_IDENTIFIER_PAYLOAD_FORMAT_INDICATOR,
+    mqtt_property_identifier property = GENERATE(MQTT_PROPERTY_IDENTIFIER_PAYLOAD_FORMAT_INDICATOR,
         MQTT_PROPERTY_IDENTIFIER_MESSAGE_EXPIRY_INTERVAL,
         MQTT_PROPERTY_IDENTIFIER_CONTENT_TYPE,
         MQTT_PROPERTY_IDENTIFIER_RESPONSE_TOPIC,
@@ -106,8 +104,7 @@ TEST_CASE("mqtt_properties_emit", "[unit][shared][properties][emit]") {
         MQTT_PROPERTY_IDENTIFIER_MAXIMUM_PACKET_SIZE,
         MQTT_PROPERTY_IDENTIFIER_WILDCARD_SUBSCRIPTION_AVAILABLE,
         MQTT_PROPERTY_IDENTIFIER_SUBSCRIPTION_IDENTIFIER_AVAILABLE,
-        MQTT_PROPERTY_IDENTIFIER_SHARED_SUBSCRIPTION_AVAILABLE
-        );
+        MQTT_PROPERTY_IDENTIFIER_SHARED_SUBSCRIPTION_AVAILABLE);
     mqtt_property_identifier properties[1] = { property };
     if (property == MQTT_PROPERTY_IDENTIFIER_AUTHENTICATION_DATA) {
       codec.decoder.seen_properties |= (uint64_t)1u << (uint64_t)MQTT_PROPERTY_IDENTIFIER_AUTHENTICATION_METHOD;
@@ -119,7 +116,8 @@ TEST_CASE("mqtt_properties_emit", "[unit][shared][properties][emit]") {
   }
 
   SECTION("emits every property consecutively") {
-    mqtt_property_identifier properties[27] = { MQTT_PROPERTY_IDENTIFIER_PAYLOAD_FORMAT_INDICATOR,
+    mqtt_property_identifier properties[27] = {
+      MQTT_PROPERTY_IDENTIFIER_PAYLOAD_FORMAT_INDICATOR,
       MQTT_PROPERTY_IDENTIFIER_MESSAGE_EXPIRY_INTERVAL,
       MQTT_PROPERTY_IDENTIFIER_CONTENT_TYPE,
       MQTT_PROPERTY_IDENTIFIER_RESPONSE_TOPIC,
@@ -155,8 +153,7 @@ TEST_CASE("mqtt_properties_emit", "[unit][shared][properties][emit]") {
   }
 
   SECTION("emits only allowed properties") {
-    mqtt_property_identifier property = GENERATE(
-        MQTT_PROPERTY_IDENTIFIER_PAYLOAD_FORMAT_INDICATOR,
+    mqtt_property_identifier property = GENERATE(MQTT_PROPERTY_IDENTIFIER_PAYLOAD_FORMAT_INDICATOR,
         MQTT_PROPERTY_IDENTIFIER_MESSAGE_EXPIRY_INTERVAL,
         MQTT_PROPERTY_IDENTIFIER_CONTENT_TYPE,
         MQTT_PROPERTY_IDENTIFIER_RESPONSE_TOPIC,
@@ -182,8 +179,7 @@ TEST_CASE("mqtt_properties_emit", "[unit][shared][properties][emit]") {
         MQTT_PROPERTY_IDENTIFIER_MAXIMUM_PACKET_SIZE,
         MQTT_PROPERTY_IDENTIFIER_WILDCARD_SUBSCRIPTION_AVAILABLE,
         MQTT_PROPERTY_IDENTIFIER_SUBSCRIPTION_IDENTIFIER_AVAILABLE,
-        MQTT_PROPERTY_IDENTIFIER_SHARED_SUBSCRIPTION_AVAILABLE
-    );
+        MQTT_PROPERTY_IDENTIFIER_SHARED_SUBSCRIPTION_AVAILABLE);
 
     codec.decoder.allowed_properties = ~((uint64_t)1u << (uint64_t)property);
     codec.decoder.properties_length = 1;
@@ -194,8 +190,7 @@ TEST_CASE("mqtt_properties_emit", "[unit][shared][properties][emit]") {
   SECTION("handles callbacks that do not exist") {
 
     mqtt_codec_settings_init(&settings);
-    mqtt_property_identifier property = GENERATE(
-        MQTT_PROPERTY_IDENTIFIER_PAYLOAD_FORMAT_INDICATOR,
+    mqtt_property_identifier property = GENERATE(MQTT_PROPERTY_IDENTIFIER_PAYLOAD_FORMAT_INDICATOR,
         MQTT_PROPERTY_IDENTIFIER_MESSAGE_EXPIRY_INTERVAL,
         MQTT_PROPERTY_IDENTIFIER_CONTENT_TYPE,
         MQTT_PROPERTY_IDENTIFIER_RESPONSE_TOPIC,
@@ -221,8 +216,7 @@ TEST_CASE("mqtt_properties_emit", "[unit][shared][properties][emit]") {
         MQTT_PROPERTY_IDENTIFIER_MAXIMUM_PACKET_SIZE,
         MQTT_PROPERTY_IDENTIFIER_WILDCARD_SUBSCRIPTION_AVAILABLE,
         MQTT_PROPERTY_IDENTIFIER_SUBSCRIPTION_IDENTIFIER_AVAILABLE,
-        MQTT_PROPERTY_IDENTIFIER_SHARED_SUBSCRIPTION_AVAILABLE
-    );
+        MQTT_PROPERTY_IDENTIFIER_SHARED_SUBSCRIPTION_AVAILABLE);
     mqtt_property_identifier properties[1] = { property };
     if (property == MQTT_PROPERTY_IDENTIFIER_AUTHENTICATION_DATA) {
       codec.decoder.seen_properties |= (uint64_t)1u << (uint64_t)MQTT_PROPERTY_IDENTIFIER_AUTHENTICATION_METHOD;
@@ -234,8 +228,7 @@ TEST_CASE("mqtt_properties_emit", "[unit][shared][properties][emit]") {
   }
 
   SECTION("should not be called if there are no properties") {
-    mqtt_property_identifier property = GENERATE(
-        MQTT_PROPERTY_IDENTIFIER_PAYLOAD_FORMAT_INDICATOR,
+    mqtt_property_identifier property = GENERATE(MQTT_PROPERTY_IDENTIFIER_PAYLOAD_FORMAT_INDICATOR,
         MQTT_PROPERTY_IDENTIFIER_MESSAGE_EXPIRY_INTERVAL,
         MQTT_PROPERTY_IDENTIFIER_CONTENT_TYPE,
         MQTT_PROPERTY_IDENTIFIER_RESPONSE_TOPIC,
@@ -261,8 +254,7 @@ TEST_CASE("mqtt_properties_emit", "[unit][shared][properties][emit]") {
         MQTT_PROPERTY_IDENTIFIER_MAXIMUM_PACKET_SIZE,
         MQTT_PROPERTY_IDENTIFIER_WILDCARD_SUBSCRIPTION_AVAILABLE,
         MQTT_PROPERTY_IDENTIFIER_SUBSCRIPTION_IDENTIFIER_AVAILABLE,
-        MQTT_PROPERTY_IDENTIFIER_SHARED_SUBSCRIPTION_AVAILABLE
-    );
+        MQTT_PROPERTY_IDENTIFIER_SHARED_SUBSCRIPTION_AVAILABLE);
     codec.decoder.allowed_properties = ~(uint64_t)0;
     codec.decoder.properties_length = 0;
     REQUIRE(mqtt_properties_emit(&codec, (mqtt_byte)property) == MQTT_RESULT_ERROR);
@@ -273,8 +265,8 @@ TEST_CASE("mqtt_properties_emit", "[unit][shared][properties][emit]") {
     SECTION("Spec: It is a Protocol Error to include Authentication Data if there is no Authentication Method") {
       SECTION("in order") {
         mqtt_property_identifier properties[2] = {
-            MQTT_PROPERTY_IDENTIFIER_AUTHENTICATION_METHOD,
-            MQTT_PROPERTY_IDENTIFIER_AUTHENTICATION_DATA //
+          MQTT_PROPERTY_IDENTIFIER_AUTHENTICATION_METHOD,
+          MQTT_PROPERTY_IDENTIFIER_AUTHENTICATION_DATA //
         };
 
         set_allowed_properties(&codec, properties, 2);
@@ -283,8 +275,8 @@ TEST_CASE("mqtt_properties_emit", "[unit][shared][properties][emit]") {
       }
       SECTION("out of order") {
         mqtt_property_identifier properties[2] = {
-            MQTT_PROPERTY_IDENTIFIER_AUTHENTICATION_DATA,
-            MQTT_PROPERTY_IDENTIFIER_AUTHENTICATION_METHOD //
+          MQTT_PROPERTY_IDENTIFIER_AUTHENTICATION_DATA,
+          MQTT_PROPERTY_IDENTIFIER_AUTHENTICATION_METHOD //
         };
 
         set_allowed_properties(&codec, properties, 2);
@@ -293,8 +285,8 @@ TEST_CASE("mqtt_properties_emit", "[unit][shared][properties][emit]") {
       }
       SECTION("missing") {
         mqtt_property_identifier properties[2] = {
-            MQTT_PROPERTY_IDENTIFIER_AUTHENTICATION_METHOD,
-            MQTT_PROPERTY_IDENTIFIER_AUTHENTICATION_DATA //
+          MQTT_PROPERTY_IDENTIFIER_AUTHENTICATION_METHOD,
+          MQTT_PROPERTY_IDENTIFIER_AUTHENTICATION_DATA //
         };
 
         set_allowed_properties(&codec, properties, 2);
@@ -309,19 +301,15 @@ TEST_CASE("mqtt_properties_emit", "[unit][shared][properties][emit]") {
     SECTION("Spec: [In an Auth packet] it is a Protocol Error to omit the Authentication Method") {
       codec.decoder.packet.header.type = MQTT_PACKET_TYPE_AUTH;
       SECTION("not missing") {
-        mqtt_property_identifier properties[1] = {
-            MQTT_PROPERTY_IDENTIFIER_AUTHENTICATION_METHOD
-        };
+        mqtt_property_identifier properties[1] = { MQTT_PROPERTY_IDENTIFIER_AUTHENTICATION_METHOD };
 
         set_allowed_properties(&codec, properties, 1);
         result = test_properties(&codec, properties, 1, mqtt_properties_emit, 1, 1);
         REQUIRE(result == MQTT_RESULT_DONE);
       }
       SECTION("missing") {
-        mqtt_property_identifier properties[2] = {
-            MQTT_PROPERTY_IDENTIFIER_AUTHENTICATION_METHOD,
-            MQTT_PROPERTY_IDENTIFIER_REASON_STRING
-        };
+        mqtt_property_identifier properties[2] = { MQTT_PROPERTY_IDENTIFIER_AUTHENTICATION_METHOD,
+          MQTT_PROPERTY_IDENTIFIER_REASON_STRING };
 
         set_allowed_properties(&codec, properties, 2);
         result = test_properties(&codec, &properties[1], 1, mqtt_properties_emit, 0, 0);

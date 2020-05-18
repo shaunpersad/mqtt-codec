@@ -1,6 +1,6 @@
 #include "../../../src/packets/connect/mqtt_connect_decode.h"
-#include "../../../src/_shared/mqtt_header_decode.h"
 
+#include "../../../src/_shared/mqtt_header_decode.h"
 #include "../../../src/mqtt_codec.h"
 #include "../../_catch/catch.hpp"
 #include "../../_fixtures/callbacks.h"
@@ -343,16 +343,15 @@ TEST_CASE("mqtt_connect_decode_properties_length", "[unit][packets][connect][dec
     mqtt_byte byte;
     mqtt_result result;
     uint64_t FLAG = 1u;
-    uint64_t allowed_properties =
-        (FLAG << (uint64_t)MQTT_PROPERTY_IDENTIFIER_SESSION_EXPIRY_INTERVAL) |
-        (FLAG << (uint64_t)MQTT_PROPERTY_IDENTIFIER_AUTHENTICATION_METHOD) |
-        (FLAG << (uint64_t)MQTT_PROPERTY_IDENTIFIER_AUTHENTICATION_DATA) |
-        (FLAG << (uint64_t)MQTT_PROPERTY_IDENTIFIER_REQUEST_PROBLEM_INFORMATION) |
-        (FLAG << (uint64_t)MQTT_PROPERTY_IDENTIFIER_REQUEST_RESPONSE_INFORMATION) |
-        (FLAG << (uint64_t)MQTT_PROPERTY_IDENTIFIER_RECEIVE_MAXIMUM) |
-        (FLAG << (uint64_t)MQTT_PROPERTY_IDENTIFIER_TOPIC_ALIAS_MAXIMUM) |
-        (FLAG << (uint64_t)MQTT_PROPERTY_IDENTIFIER_USER_PROPERTY) |
-        (FLAG << (uint64_t)MQTT_PROPERTY_IDENTIFIER_MAXIMUM_PACKET_SIZE);
+    uint64_t allowed_properties = (FLAG << (uint64_t)MQTT_PROPERTY_IDENTIFIER_SESSION_EXPIRY_INTERVAL) |
+                                  (FLAG << (uint64_t)MQTT_PROPERTY_IDENTIFIER_AUTHENTICATION_METHOD) |
+                                  (FLAG << (uint64_t)MQTT_PROPERTY_IDENTIFIER_AUTHENTICATION_DATA) |
+                                  (FLAG << (uint64_t)MQTT_PROPERTY_IDENTIFIER_REQUEST_PROBLEM_INFORMATION) |
+                                  (FLAG << (uint64_t)MQTT_PROPERTY_IDENTIFIER_REQUEST_RESPONSE_INFORMATION) |
+                                  (FLAG << (uint64_t)MQTT_PROPERTY_IDENTIFIER_RECEIVE_MAXIMUM) |
+                                  (FLAG << (uint64_t)MQTT_PROPERTY_IDENTIFIER_TOPIC_ALIAS_MAXIMUM) |
+                                  (FLAG << (uint64_t)MQTT_PROPERTY_IDENTIFIER_USER_PROPERTY) |
+                                  (FLAG << (uint64_t)MQTT_PROPERTY_IDENTIFIER_MAXIMUM_PACKET_SIZE);
 
     settings.on_connect_properties_begin = intv_callback;
     codec.decoder.data = bytes;
@@ -434,15 +433,15 @@ TEST_CASE("mqtt_connect_decode_properties", "[unit][packets][connect][decode][pr
     settings.on_property_maximum_packet_size = int4_callback;
 
     mqtt_property_identifier properties[9] = {
-        MQTT_PROPERTY_IDENTIFIER_SESSION_EXPIRY_INTERVAL,
-        MQTT_PROPERTY_IDENTIFIER_AUTHENTICATION_METHOD,
-        MQTT_PROPERTY_IDENTIFIER_AUTHENTICATION_DATA,
-        MQTT_PROPERTY_IDENTIFIER_REQUEST_PROBLEM_INFORMATION,
-        MQTT_PROPERTY_IDENTIFIER_REQUEST_RESPONSE_INFORMATION,
-        MQTT_PROPERTY_IDENTIFIER_RECEIVE_MAXIMUM,
-        MQTT_PROPERTY_IDENTIFIER_TOPIC_ALIAS_MAXIMUM,
-        MQTT_PROPERTY_IDENTIFIER_USER_PROPERTY,
-        MQTT_PROPERTY_IDENTIFIER_MAXIMUM_PACKET_SIZE //
+      MQTT_PROPERTY_IDENTIFIER_SESSION_EXPIRY_INTERVAL,
+      MQTT_PROPERTY_IDENTIFIER_AUTHENTICATION_METHOD,
+      MQTT_PROPERTY_IDENTIFIER_AUTHENTICATION_DATA,
+      MQTT_PROPERTY_IDENTIFIER_REQUEST_PROBLEM_INFORMATION,
+      MQTT_PROPERTY_IDENTIFIER_REQUEST_RESPONSE_INFORMATION,
+      MQTT_PROPERTY_IDENTIFIER_RECEIVE_MAXIMUM,
+      MQTT_PROPERTY_IDENTIFIER_TOPIC_ALIAS_MAXIMUM,
+      MQTT_PROPERTY_IDENTIFIER_USER_PROPERTY,
+      MQTT_PROPERTY_IDENTIFIER_MAXIMUM_PACKET_SIZE //
     };
     set_allowed_properties(&codec, properties, 9);
     mqtt_result result = test_properties(&codec, properties, 9, mqtt_connect_decode_properties, 1, 1);
@@ -453,15 +452,15 @@ TEST_CASE("mqtt_connect_decode_properties", "[unit][packets][connect][decode][pr
   SECTION("correctly parses the properties even without callbacks") {
 
     mqtt_property_identifier properties[9] = {
-        MQTT_PROPERTY_IDENTIFIER_SESSION_EXPIRY_INTERVAL,
-        MQTT_PROPERTY_IDENTIFIER_AUTHENTICATION_METHOD,
-        MQTT_PROPERTY_IDENTIFIER_AUTHENTICATION_DATA,
-        MQTT_PROPERTY_IDENTIFIER_REQUEST_PROBLEM_INFORMATION,
-        MQTT_PROPERTY_IDENTIFIER_REQUEST_RESPONSE_INFORMATION,
-        MQTT_PROPERTY_IDENTIFIER_RECEIVE_MAXIMUM,
-        MQTT_PROPERTY_IDENTIFIER_TOPIC_ALIAS_MAXIMUM,
-        MQTT_PROPERTY_IDENTIFIER_USER_PROPERTY,
-        MQTT_PROPERTY_IDENTIFIER_MAXIMUM_PACKET_SIZE //
+      MQTT_PROPERTY_IDENTIFIER_SESSION_EXPIRY_INTERVAL,
+      MQTT_PROPERTY_IDENTIFIER_AUTHENTICATION_METHOD,
+      MQTT_PROPERTY_IDENTIFIER_AUTHENTICATION_DATA,
+      MQTT_PROPERTY_IDENTIFIER_REQUEST_PROBLEM_INFORMATION,
+      MQTT_PROPERTY_IDENTIFIER_REQUEST_RESPONSE_INFORMATION,
+      MQTT_PROPERTY_IDENTIFIER_RECEIVE_MAXIMUM,
+      MQTT_PROPERTY_IDENTIFIER_TOPIC_ALIAS_MAXIMUM,
+      MQTT_PROPERTY_IDENTIFIER_USER_PROPERTY,
+      MQTT_PROPERTY_IDENTIFIER_MAXIMUM_PACKET_SIZE //
     };
     set_allowed_properties(&codec, properties, 9);
     mqtt_result result = test_properties(&codec, properties, 9, mqtt_connect_decode_properties, 0, 1);
@@ -481,8 +480,7 @@ TEST_CASE("mqtt_connect_decode_properties", "[unit][packets][connect][decode][pr
     settings.on_property_user_property_value = error_utf8_string_callback;
     settings.on_property_maximum_packet_size = error_int4_callback;
 
-    mqtt_property_identifier property = GENERATE(
-        MQTT_PROPERTY_IDENTIFIER_SESSION_EXPIRY_INTERVAL,
+    mqtt_property_identifier property = GENERATE(MQTT_PROPERTY_IDENTIFIER_SESSION_EXPIRY_INTERVAL,
         MQTT_PROPERTY_IDENTIFIER_AUTHENTICATION_METHOD,
         MQTT_PROPERTY_IDENTIFIER_AUTHENTICATION_DATA,
         MQTT_PROPERTY_IDENTIFIER_REQUEST_PROBLEM_INFORMATION,
@@ -491,7 +489,7 @@ TEST_CASE("mqtt_connect_decode_properties", "[unit][packets][connect][decode][pr
         MQTT_PROPERTY_IDENTIFIER_TOPIC_ALIAS_MAXIMUM,
         MQTT_PROPERTY_IDENTIFIER_USER_PROPERTY,
         MQTT_PROPERTY_IDENTIFIER_MAXIMUM_PACKET_SIZE //
-        );
+    );
     mqtt_property_identifier properties[1] = { property };
     set_allowed_properties(&codec, properties, 1);
     mqtt_result result = test_properties(&codec, properties, 1, mqtt_connect_decode_properties, 0, 0);
@@ -508,6 +506,8 @@ TEST_CASE("mqtt_connect_decode_client_identifier", "[unit][packets][connect][dec
   context_init(&context);
   mqtt_codec codec;
   mqtt_codec_init(&codec, &settings, &context);
+
+  // clang-format off
   mqtt_byte utf8_string_bytes[15] = {
       0, 0xD,                                 // length
       0x24, MQTT_TOPIC_SEPARATOR,             // $/
@@ -515,15 +515,16 @@ TEST_CASE("mqtt_connect_decode_client_identifier", "[unit][packets][connect][dec
       0xE2, 0x82, 0xAC, MQTT_TOPIC_SEPARATOR, // €/
       0xF0, 0x90, 0x8D, 0x88                  // 𐍈
   };
+  // clang-format on
 
   SECTION("correctly parses the client identifier and calls the on_connect_payload_client_identifier callback if set") {
     mqtt_byte byte;
     mqtt_result result;
 
     codec.protocol_version = GENERATE(4, 5);
-    codec.decoder.packet.body.connect.flags.will = GENERATE(0 ,1);
-    codec.decoder.packet.body.connect.flags.username = GENERATE(0 ,1);
-    codec.decoder.packet.body.connect.flags.password = GENERATE(0 ,1);
+    codec.decoder.packet.body.connect.flags.will = GENERATE(0, 1);
+    codec.decoder.packet.body.connect.flags.username = GENERATE(0, 1);
+    codec.decoder.packet.body.connect.flags.password = GENERATE(0, 1);
 
     settings.on_connect_payload_client_identifier = utf8_string_callback;
     codec.decoder.data = utf8_string_bytes;
@@ -552,10 +553,12 @@ TEST_CASE("mqtt_connect_decode_client_identifier", "[unit][packets][connect][dec
     if (!codec.decoder.packet.body.connect.flags.will && codec.decoder.packet.body.connect.flags.username) {
       REQUIRE(codec.decoder.state == mqtt_connect_decode_username);
     }
-    if (!codec.decoder.packet.body.connect.flags.will && !codec.decoder.packet.body.connect.flags.username && codec.decoder.packet.body.connect.flags.password) {
+    if (!codec.decoder.packet.body.connect.flags.will && !codec.decoder.packet.body.connect.flags.username &&
+        codec.decoder.packet.body.connect.flags.password) {
       REQUIRE(codec.decoder.state == mqtt_connect_decode_password);
     }
-    if (!codec.decoder.packet.body.connect.flags.will && !codec.decoder.packet.body.connect.flags.username && !codec.decoder.packet.body.connect.flags.password) {
+    if (!codec.decoder.packet.body.connect.flags.will && !codec.decoder.packet.body.connect.flags.username &&
+        !codec.decoder.packet.body.connect.flags.password) {
       REQUIRE(codec.decoder.state == mqtt_header_decode_first_byte);
     }
   }
@@ -565,9 +568,9 @@ TEST_CASE("mqtt_connect_decode_client_identifier", "[unit][packets][connect][dec
     mqtt_result result;
 
     codec.protocol_version = GENERATE(4, 5);
-    codec.decoder.packet.body.connect.flags.will = GENERATE(0 ,1);
-    codec.decoder.packet.body.connect.flags.username = GENERATE(0 ,1);
-    codec.decoder.packet.body.connect.flags.password = GENERATE(0 ,1);
+    codec.decoder.packet.body.connect.flags.will = GENERATE(0, 1);
+    codec.decoder.packet.body.connect.flags.username = GENERATE(0, 1);
+    codec.decoder.packet.body.connect.flags.password = GENERATE(0, 1);
 
     settings.on_connect_payload_client_identifier = error_utf8_string_callback;
     codec.decoder.data = utf8_string_bytes;
@@ -598,14 +601,13 @@ TEST_CASE("mqtt_connect_decode_will_properties_length", "[unit][packets][connect
     mqtt_byte byte;
     mqtt_result result;
     uint64_t FLAG = 1u;
-    uint64_t allowed_properties =
-        (FLAG << (uint64_t)MQTT_PROPERTY_IDENTIFIER_PAYLOAD_FORMAT_INDICATOR) |
-        (FLAG << (uint64_t)MQTT_PROPERTY_IDENTIFIER_MESSAGE_EXPIRY_INTERVAL) |
-        (FLAG << (uint64_t)MQTT_PROPERTY_IDENTIFIER_CONTENT_TYPE) |
-        (FLAG << (uint64_t)MQTT_PROPERTY_IDENTIFIER_RESPONSE_TOPIC) |
-        (FLAG << (uint64_t)MQTT_PROPERTY_IDENTIFIER_CORRELATION_DATA) |
-        (FLAG << (uint64_t)MQTT_PROPERTY_IDENTIFIER_WILL_DELAY_INTERVAL) |
-        (FLAG << (uint64_t)MQTT_PROPERTY_IDENTIFIER_USER_PROPERTY);
+    uint64_t allowed_properties = (FLAG << (uint64_t)MQTT_PROPERTY_IDENTIFIER_PAYLOAD_FORMAT_INDICATOR) |
+                                  (FLAG << (uint64_t)MQTT_PROPERTY_IDENTIFIER_MESSAGE_EXPIRY_INTERVAL) |
+                                  (FLAG << (uint64_t)MQTT_PROPERTY_IDENTIFIER_CONTENT_TYPE) |
+                                  (FLAG << (uint64_t)MQTT_PROPERTY_IDENTIFIER_RESPONSE_TOPIC) |
+                                  (FLAG << (uint64_t)MQTT_PROPERTY_IDENTIFIER_CORRELATION_DATA) |
+                                  (FLAG << (uint64_t)MQTT_PROPERTY_IDENTIFIER_WILL_DELAY_INTERVAL) |
+                                  (FLAG << (uint64_t)MQTT_PROPERTY_IDENTIFIER_USER_PROPERTY);
 
     settings.on_connect_payload_will_properties_begin = intv_callback;
     codec.decoder.data = bytes;
@@ -685,13 +687,13 @@ TEST_CASE("mqtt_connect_decode_will_properties", "[unit][packets][connect][decod
     settings.on_property_user_property_value = utf8_string_callback;
 
     mqtt_property_identifier properties[7] = {
-        MQTT_PROPERTY_IDENTIFIER_PAYLOAD_FORMAT_INDICATOR,
-        MQTT_PROPERTY_IDENTIFIER_MESSAGE_EXPIRY_INTERVAL,
-        MQTT_PROPERTY_IDENTIFIER_CONTENT_TYPE,
-        MQTT_PROPERTY_IDENTIFIER_RESPONSE_TOPIC,
-        MQTT_PROPERTY_IDENTIFIER_CORRELATION_DATA,
-        MQTT_PROPERTY_IDENTIFIER_WILL_DELAY_INTERVAL,
-        MQTT_PROPERTY_IDENTIFIER_USER_PROPERTY //
+      MQTT_PROPERTY_IDENTIFIER_PAYLOAD_FORMAT_INDICATOR,
+      MQTT_PROPERTY_IDENTIFIER_MESSAGE_EXPIRY_INTERVAL,
+      MQTT_PROPERTY_IDENTIFIER_CONTENT_TYPE,
+      MQTT_PROPERTY_IDENTIFIER_RESPONSE_TOPIC,
+      MQTT_PROPERTY_IDENTIFIER_CORRELATION_DATA,
+      MQTT_PROPERTY_IDENTIFIER_WILL_DELAY_INTERVAL,
+      MQTT_PROPERTY_IDENTIFIER_USER_PROPERTY //
     };
     set_allowed_properties(&codec, properties, 7);
     mqtt_result result = test_properties(&codec, properties, 7, mqtt_connect_decode_will_properties, 1, 1);
@@ -702,13 +704,13 @@ TEST_CASE("mqtt_connect_decode_will_properties", "[unit][packets][connect][decod
   SECTION("correctly parses the properties even without callbacks") {
 
     mqtt_property_identifier properties[9] = {
-        MQTT_PROPERTY_IDENTIFIER_PAYLOAD_FORMAT_INDICATOR,
-        MQTT_PROPERTY_IDENTIFIER_MESSAGE_EXPIRY_INTERVAL,
-        MQTT_PROPERTY_IDENTIFIER_CONTENT_TYPE,
-        MQTT_PROPERTY_IDENTIFIER_RESPONSE_TOPIC,
-        MQTT_PROPERTY_IDENTIFIER_CORRELATION_DATA,
-        MQTT_PROPERTY_IDENTIFIER_WILL_DELAY_INTERVAL,
-        MQTT_PROPERTY_IDENTIFIER_USER_PROPERTY //
+      MQTT_PROPERTY_IDENTIFIER_PAYLOAD_FORMAT_INDICATOR,
+      MQTT_PROPERTY_IDENTIFIER_MESSAGE_EXPIRY_INTERVAL,
+      MQTT_PROPERTY_IDENTIFIER_CONTENT_TYPE,
+      MQTT_PROPERTY_IDENTIFIER_RESPONSE_TOPIC,
+      MQTT_PROPERTY_IDENTIFIER_CORRELATION_DATA,
+      MQTT_PROPERTY_IDENTIFIER_WILL_DELAY_INTERVAL,
+      MQTT_PROPERTY_IDENTIFIER_USER_PROPERTY //
     };
     set_allowed_properties(&codec, properties, 7);
     mqtt_result result = test_properties(&codec, properties, 7, mqtt_connect_decode_will_properties, 0, 1);
@@ -726,15 +728,14 @@ TEST_CASE("mqtt_connect_decode_will_properties", "[unit][packets][connect][decod
     settings.on_property_user_property_name = error_utf8_string_callback;
     settings.on_property_user_property_value = error_utf8_string_callback;
 
-    mqtt_property_identifier property = GENERATE(
-        MQTT_PROPERTY_IDENTIFIER_PAYLOAD_FORMAT_INDICATOR,
+    mqtt_property_identifier property = GENERATE(MQTT_PROPERTY_IDENTIFIER_PAYLOAD_FORMAT_INDICATOR,
         MQTT_PROPERTY_IDENTIFIER_MESSAGE_EXPIRY_INTERVAL,
         MQTT_PROPERTY_IDENTIFIER_CONTENT_TYPE,
         MQTT_PROPERTY_IDENTIFIER_RESPONSE_TOPIC,
         MQTT_PROPERTY_IDENTIFIER_CORRELATION_DATA,
         MQTT_PROPERTY_IDENTIFIER_WILL_DELAY_INTERVAL,
         MQTT_PROPERTY_IDENTIFIER_USER_PROPERTY //
-        );
+    );
     mqtt_property_identifier properties[1] = { property };
     set_allowed_properties(&codec, properties, 1);
     mqtt_result result = test_properties(&codec, properties, 1, mqtt_connect_decode_will_properties, 0, 0);
@@ -865,8 +866,8 @@ TEST_CASE("mqtt_connect_decode_will_payload", "[unit][packets][connect][decode][
     mqtt_byte byte;
     mqtt_result result;
 
-    codec.decoder.packet.body.connect.flags.username = GENERATE(0 ,1);
-    codec.decoder.packet.body.connect.flags.password = GENERATE(0 ,1);
+    codec.decoder.packet.body.connect.flags.username = GENERATE(0, 1);
+    codec.decoder.packet.body.connect.flags.password = GENERATE(0, 1);
 
     settings.on_connect_payload_will_payload = binary_callback;
     codec.decoder.data = binary_bytes;
@@ -901,8 +902,8 @@ TEST_CASE("mqtt_connect_decode_will_payload", "[unit][packets][connect][decode][
     mqtt_byte byte;
     mqtt_result result;
 
-    codec.decoder.packet.body.connect.flags.username = GENERATE(0 ,1);
-    codec.decoder.packet.body.connect.flags.password = GENERATE(0 ,1);
+    codec.decoder.packet.body.connect.flags.username = GENERATE(0, 1);
+    codec.decoder.packet.body.connect.flags.password = GENERATE(0, 1);
 
     settings.on_connect_payload_will_payload = error_binary_callback;
     codec.decoder.data = binary_bytes;
@@ -942,7 +943,7 @@ TEST_CASE("mqtt_connect_decode_username", "[unit][packets][connect][decode][user
     mqtt_byte byte;
     mqtt_result result;
 
-    codec.decoder.packet.body.connect.flags.password = GENERATE(0 ,1);
+    codec.decoder.packet.body.connect.flags.password = GENERATE(0, 1);
 
     settings.on_connect_payload_username = utf8_string_callback;
     codec.decoder.data = utf8_string_bytes;
@@ -973,7 +974,7 @@ TEST_CASE("mqtt_connect_decode_username", "[unit][packets][connect][decode][user
     mqtt_byte byte;
     mqtt_result result;
 
-    codec.decoder.packet.body.connect.flags.password = GENERATE(0 ,1);
+    codec.decoder.packet.body.connect.flags.password = GENERATE(0, 1);
 
     settings.on_connect_payload_username = error_utf8_string_callback;
     codec.decoder.data = utf8_string_bytes;
