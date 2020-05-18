@@ -1,10 +1,15 @@
 #include "mqtt_header_decode.h"
 
 #include "../packets/connect/mqtt_connect_decode.h"
+#include "../packets/connack/mqtt_connack_decode.h"
 #include "../types/intv/mqtt_intv_decode.h"
 #include "string.h"
 
-static const mqtt_decoder_state packet_type_to_state[16] = { NULL, mqtt_connect_decode_protocol_name };
+static const mqtt_decoder_state packet_type_to_state[16] = {
+  NULL,
+  mqtt_connect_decode_protocol_name,
+  mqtt_connack_decode_acknowledge_flags
+};
 
 static inline mqtt_result valid_header_flags(mqtt_codec *codec) {
   switch (codec->decoder.packet.header.type) {
@@ -29,6 +34,15 @@ static inline mqtt_result valid_header_flags(mqtt_codec *codec) {
       codec->state = MQTT_CODEC_STATE_SERVER_RECEIVED_CONNECT;
       break;
     case MQTT_PACKET_TYPE_CONNACK:
+      if (codec->decoder.packet.header.flags) {
+        codec->decoder.reason_code = MQTT_REASON_CODE_MALFORMED_PACKET;
+        return MQTT_RESULT_ERROR;
+      }
+      if (codec->state >= MQTT_CODEC_STATE_CLIENT_RECEIVED_CONNACK) {
+        codec->decoder.reason_code = MQTT_REASON_CODE_PROTOCOL_ERROR;
+        return MQTT_RESULT_ERROR;
+      }
+      codec->state = MQTT_CODEC_STATE_CLIENT_RECEIVED_CONNACK;
     case MQTT_PACKET_TYPE_PUBACK:
     case MQTT_PACKET_TYPE_PUBREC:
     case MQTT_PACKET_TYPE_PUBCOMP:

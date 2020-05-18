@@ -118,7 +118,13 @@ typedef enum mqtt_reason_code {
   MQTT_REASON_CODE_CONNECTION_RATE_EXCEEDED = 0x9Fu,
   MQTT_REASON_CODE_MAXIMUM_CONNECT_TIME = 0xA0u,
   MQTT_REASON_CODE_SUBSCRIPTION_IDENTIFIERS_NOT_SUPPORTED = 0xA1u,
-  MQTT_REASON_CODE_WILDCARD_SUBSCRIPTIONS_NOT_SUPPORTED = 0xA2u
+  MQTT_REASON_CODE_WILDCARD_SUBSCRIPTIONS_NOT_SUPPORTED = 0xA2u,
+  MQTT_4_RETURN_CODE_CONNECTION_ACCEPTED = 0x00u,
+  MQTT_4_RETURN_CODE_UNACCEPTABLE_PROTOCOL_VERSION = 0x01u,
+  MQTT_4_RETURN_CODE_IDENTIFIER_REJECTED = 0x02u,
+  MQTT_4_RETURN_CODE_SERVER_UNAVAILABLE = 0x03u,
+  MQTT_4_RETURN_CODE_BAD_USERNAME_OR_PASSWORD = 0x04u,
+  MQTT_4_RETURN_CODE_NOT_AUTHORIZED = 0x05u
 } mqtt_reason_code;
 
 /**
@@ -200,7 +206,7 @@ typedef struct {
 typedef struct {
   struct {
     unsigned int session_present : 1;
-    mqtt_byte connect_reason_code;
+    enum mqtt_reason_code connect_reason_code;
   } flags;
 } mqtt_connack_packet;
 
@@ -294,6 +300,10 @@ struct mqtt_codec_settings {
   mqtt_binary_cb on_connect_payload_password;
   mqtt_cb on_connect_end;
 
+  mqtt_cb on_connack_begin;
+  mqtt_intv_cb on_connack_properties_begin;
+  mqtt_cb on_connack_end;
+
   mqtt_cb on_publish_begin;
   mqtt_intv_cb on_publish_properties_begin;
   mqtt_intv_cb on_publish_payload;
@@ -303,7 +313,7 @@ struct mqtt_codec_settings {
 typedef enum mqtt_codec_state {
   MQTT_CODEC_STATE_NONE = 0,
   MQTT_CODEC_STATE_SERVER_RECEIVED_CONNECT,
-  MQTT_CODEC_STATE_CLIENT_SENT_CONNECT
+  MQTT_CODEC_STATE_CLIENT_RECEIVED_CONNACK,
 } mqtt_codec_state;
 
 struct mqtt_codec {
