@@ -29,7 +29,7 @@ static mqtt_byte utf8_string_pair_bytes[30] = {
 };
 // clang-format on
 
-mqtt_result test_properties(mqtt_codec *codec, const mqtt_property_identifier *properties, size_t num_properties, mqtt_decoder_state fn, int test_context) {
+mqtt_result test_properties(mqtt_codec *codec, const mqtt_property_identifier *properties, size_t num_properties, mqtt_decoder_state fn, int test_context, int is_success) {
   context_type properties_to_types[MQTT_PROPERTY_IDENTIFIER_SHARED_SUBSCRIPTION_AVAILABLE + 1] = {};
   properties_to_types[MQTT_PROPERTY_IDENTIFIER_PAYLOAD_FORMAT_INDICATOR] = CONTEXT_TYPE_BYTE;
   properties_to_types[MQTT_PROPERTY_IDENTIFIER_CORRELATION_DATA] = CONTEXT_TYPE_BINARY;
@@ -113,7 +113,9 @@ mqtt_result test_properties(mqtt_codec *codec, const mqtt_property_identifier *p
              codec->decoder.data_parsed++) {
           byte = codec->decoder.data[codec->decoder.data_parsed];
           result = fn(codec, byte);
-          REQUIRE_FALSE(result == MQTT_RESULT_ERROR);
+          if (is_success) {
+            REQUIRE_FALSE(result == MQTT_RESULT_ERROR);
+          }
         }
         if (test_context) {
           REQUIRE(context->result.byte == 0x01);
@@ -126,7 +128,9 @@ mqtt_result test_properties(mqtt_codec *codec, const mqtt_property_identifier *p
              codec->decoder.data_parsed++) {
           byte = codec->decoder.data[codec->decoder.data_parsed];
           result = fn(codec, byte);
-          REQUIRE_FALSE(result == MQTT_RESULT_ERROR);
+          if (is_success) {
+            REQUIRE_FALSE(result == MQTT_RESULT_ERROR);
+          }
         }
         if (test_context) {
           REQUIRE(context->result.int2 == MQTT_MAX_INT2);
@@ -139,7 +143,9 @@ mqtt_result test_properties(mqtt_codec *codec, const mqtt_property_identifier *p
              codec->decoder.data_parsed++) {
           byte = codec->decoder.data[codec->decoder.data_parsed];
           result = fn(codec, byte);
-          REQUIRE_FALSE(result == MQTT_RESULT_ERROR);
+          if (is_success) {
+            REQUIRE_FALSE(result == MQTT_RESULT_ERROR);
+          }
         }
         if (test_context) {
           REQUIRE(context->result.int4 == MQTT_MAX_INT4);
@@ -152,7 +158,9 @@ mqtt_result test_properties(mqtt_codec *codec, const mqtt_property_identifier *p
              codec->decoder.data_parsed++) {
           byte = codec->decoder.data[codec->decoder.data_parsed];
           result = fn(codec, byte);
-          REQUIRE_FALSE(result == MQTT_RESULT_ERROR);
+          if (is_success) {
+            REQUIRE_FALSE(result == MQTT_RESULT_ERROR);
+          }
         }
         if (test_context) {
           REQUIRE(context->result.intv == MQTT_MAX_INTV);
@@ -165,7 +173,9 @@ mqtt_result test_properties(mqtt_codec *codec, const mqtt_property_identifier *p
              codec->decoder.data_parsed++) {
           byte = codec->decoder.data[codec->decoder.data_parsed];
           result = fn(codec, byte);
-          REQUIRE_FALSE(result == MQTT_RESULT_ERROR);
+          if (is_success) {
+            REQUIRE_FALSE(result == MQTT_RESULT_ERROR);
+          }
         }
         if (test_context) {
           for (size_t index = 0; index < codec->decoder.data_length; index++) {
@@ -181,7 +191,9 @@ mqtt_result test_properties(mqtt_codec *codec, const mqtt_property_identifier *p
              codec->decoder.data_parsed++) {
           byte = codec->decoder.data[codec->decoder.data_parsed];
           result = fn(codec, byte);
-          REQUIRE_FALSE(result == MQTT_RESULT_ERROR);
+          if (is_success) {
+            REQUIRE_FALSE(result == MQTT_RESULT_ERROR);
+          }
         }
         if (test_context) {
           for (size_t index = 0; index < 13; index++) {
@@ -197,7 +209,9 @@ mqtt_result test_properties(mqtt_codec *codec, const mqtt_property_identifier *p
              codec->decoder.data_parsed++) {
           byte = codec->decoder.data[codec->decoder.data_parsed];
           result = fn(codec, byte);
-          REQUIRE_FALSE(result == MQTT_RESULT_ERROR);
+          if (is_success) {
+            REQUIRE_FALSE(result == MQTT_RESULT_ERROR);
+          }
           if (test_context) {
             if (codec->decoder.data_parsed == 14) {
               for (size_t index = 0; index < 13; index++) {
@@ -226,11 +240,15 @@ mqtt_result test_properties(mqtt_codec *codec, const mqtt_property_identifier *p
         REQUIRE(context->type == result_type);
       }
     }
-    if (index == num_properties - 1) {
-      REQUIRE(result == MQTT_RESULT_DONE);
+    if (is_success) {
+      if (index == num_properties - 1) {
+        REQUIRE(result == MQTT_RESULT_DONE);
+      } else {
+        REQUIRE(result == MQTT_RESULT_IGNORE);
+      }
     } else {
-      REQUIRE(result == MQTT_RESULT_IGNORE);
-    }
+        REQUIRE(result == MQTT_RESULT_ERROR);
+    };
   }
   return result;
 }

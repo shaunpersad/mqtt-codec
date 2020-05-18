@@ -1,4 +1,5 @@
 #include "../../../src/packets/connect/mqtt_connect_decode.h"
+#include "../../../src/_shared/mqtt_header_decode.h"
 
 #include "../../../src/mqtt_codec.h"
 #include "../../_catch/catch.hpp"
@@ -444,7 +445,7 @@ TEST_CASE("mqtt_connect_decode_properties", "[unit][packets][connect][decode][pr
         MQTT_PROPERTY_IDENTIFIER_MAXIMUM_PACKET_SIZE //
     };
     set_allowed_properties(&codec, properties, 9);
-    mqtt_result result = test_properties(&codec, properties, 9, mqtt_connect_decode_properties, 1);
+    mqtt_result result = test_properties(&codec, properties, 9, mqtt_connect_decode_properties, 1, 1);
     REQUIRE(result == MQTT_RESULT_DONE);
     REQUIRE(codec.decoder.state == mqtt_connect_decode_client_identifier);
   }
@@ -463,44 +464,584 @@ TEST_CASE("mqtt_connect_decode_properties", "[unit][packets][connect][decode][pr
         MQTT_PROPERTY_IDENTIFIER_MAXIMUM_PACKET_SIZE //
     };
     set_allowed_properties(&codec, properties, 9);
-    mqtt_result result = test_properties(&codec, properties, 9, mqtt_connect_decode_properties, 0);
+    mqtt_result result = test_properties(&codec, properties, 9, mqtt_connect_decode_properties, 0, 1);
     REQUIRE(result == MQTT_RESULT_DONE);
     REQUIRE(codec.decoder.state == mqtt_connect_decode_client_identifier);
   }
 
   SECTION("aborts with an error if any callbacks return an error") {
+    settings.on_property_session_expiry_interval = error_int4_callback;
+    settings.on_property_authentication_method = error_utf8_string_callback;
+    settings.on_property_authentication_data = error_binary_callback;
+    settings.on_property_request_problem_information = error_byte_callback;
+    settings.on_property_request_response_information = error_byte_callback;
+    settings.on_property_receive_maximum = error_int2_callback;
+    settings.on_property_topic_alias_maximum = error_int2_callback;
+    settings.on_property_user_property_name = error_utf8_string_callback;
+    settings.on_property_user_property_value = error_utf8_string_callback;
+    settings.on_property_maximum_packet_size = error_int4_callback;
 
+    mqtt_property_identifier property = GENERATE(
+        MQTT_PROPERTY_IDENTIFIER_SESSION_EXPIRY_INTERVAL,
+        MQTT_PROPERTY_IDENTIFIER_AUTHENTICATION_METHOD,
+        MQTT_PROPERTY_IDENTIFIER_AUTHENTICATION_DATA,
+        MQTT_PROPERTY_IDENTIFIER_REQUEST_PROBLEM_INFORMATION,
+        MQTT_PROPERTY_IDENTIFIER_REQUEST_RESPONSE_INFORMATION,
+        MQTT_PROPERTY_IDENTIFIER_RECEIVE_MAXIMUM,
+        MQTT_PROPERTY_IDENTIFIER_TOPIC_ALIAS_MAXIMUM,
+        MQTT_PROPERTY_IDENTIFIER_USER_PROPERTY,
+        MQTT_PROPERTY_IDENTIFIER_MAXIMUM_PACKET_SIZE //
+        );
+    mqtt_property_identifier properties[1] = { property };
+    set_allowed_properties(&codec, properties, 1);
+    mqtt_result result = test_properties(&codec, properties, 1, mqtt_connect_decode_properties, 0, 0);
+    REQUIRE(result == MQTT_RESULT_ERROR);
+    REQUIRE(codec.decoder.reason_code == MQTT_REASON_CODE_IMPLEMENTATION_SPECIFIC_ERROR);
   }
 }
 
 TEST_CASE("mqtt_connect_decode_client_identifier", "[unit][packets][connect][decode][client_identifier]") {
 
+  mqtt_codec_settings settings;
+  mqtt_codec_settings_init(&settings);
+  codec_context context;
+  context_init(&context);
+  mqtt_codec codec;
+  mqtt_codec_init(&codec, &settings, &context);
+  mqtt_byte utf8_string_bytes[15] = {
+      0, 0xD,                                 // length
+      0x24, MQTT_TOPIC_SEPARATOR,             // $/
+      0xC2, 0xA2, MQTT_TOPIC_SEPARATOR,       // ¢/
+      0xE2, 0x82, 0xAC, MQTT_TOPIC_SEPARATOR, // €/
+      0xF0, 0x90, 0x8D, 0x88                  // 𐍈
+  };
+
   SECTION("correctly parses the client identifier and calls the on_connect_payload_client_identifier callback if set") {
+    mqtt_byte byte;
+    mqtt_result result;
 
-  }
+    codec.protocol_version = GENERATE(4, 5);
+    codec.decoder.packet.body.connect.flags.will = GENERATE(0 ,1);
+    codec.decoder.packet.body.connect.flags.username = GENERATE(0 ,1);
+    codec.decoder.packet.body.connect.flags.password = GENERATE(0 ,1);
 
-  SECTION("moves on to decode the will properties length if the will flag is set and the protocol is 5") {
-
-  }
-
-  SECTION("moves on to decode the will topic if the will flag is set and the protocol is 4") {
-
-  }
-
-  SECTION("moves on to decode the username if the will flag is not set") {
-
-  }
-
-  SECTION("moves on to decode the password if the will flag and username flag are not set") {
-
-  }
-
-  SECTION("finishes decoding the connect packet if the will flag, username flag, and password flag are not set") {
-
+    settings.on_connect_payload_client_identifier = utf8_string_callback;
+    codec.decoder.data = utf8_string_bytes;
+    codec.decoder.data_length = 15;
+    for (codec.decoder.data_parsed = 0; codec.decoder.data_parsed < codec.decoder.data_length; codec.decoder.data_parsed++) {
+      byte = codec.decoder.data[codec.decoder.data_parsed];
+      result = mqtt_connect_decode_client_identifier(&codec, byte);
+      if (codec.decoder.data_parsed == 14) {
+        REQUIRE(result == MQTT_RESULT_DONE);
+      } else {
+        REQUIRE_FALSE(result == MQTT_RESULT_ERROR);
+      }
+    }
+    REQUIRE(context.called == 1);
+    REQUIRE(context.type == CONTEXT_TYPE_UTF8_STRING);
+    for (size_t index = 0; index < 13; index++) {
+      REQUIRE(context.result.utf8_string.data[index] == utf8_string_bytes[index + 2]);
+    }
+    REQUIRE(context.result.utf8_string.length == 13);
+    if (codec.decoder.packet.body.connect.flags.will && codec.protocol_version == 5) {
+      REQUIRE(codec.decoder.state == mqtt_connect_decode_will_properties_length);
+    }
+    if (codec.decoder.packet.body.connect.flags.will && codec.protocol_version == 4) {
+      REQUIRE(codec.decoder.state == mqtt_connect_decode_will_topic);
+    }
+    if (!codec.decoder.packet.body.connect.flags.will && codec.decoder.packet.body.connect.flags.username) {
+      REQUIRE(codec.decoder.state == mqtt_connect_decode_username);
+    }
+    if (!codec.decoder.packet.body.connect.flags.will && !codec.decoder.packet.body.connect.flags.username && codec.decoder.packet.body.connect.flags.password) {
+      REQUIRE(codec.decoder.state == mqtt_connect_decode_password);
+    }
+    if (!codec.decoder.packet.body.connect.flags.will && !codec.decoder.packet.body.connect.flags.username && !codec.decoder.packet.body.connect.flags.password) {
+      REQUIRE(codec.decoder.state == mqtt_header_decode_first_byte);
+    }
   }
 
   SECTION("aborts with an error if on_connect_properties_begin returns an error") {
+    mqtt_byte byte;
+    mqtt_result result;
 
+    codec.protocol_version = GENERATE(4, 5);
+    codec.decoder.packet.body.connect.flags.will = GENERATE(0 ,1);
+    codec.decoder.packet.body.connect.flags.username = GENERATE(0 ,1);
+    codec.decoder.packet.body.connect.flags.password = GENERATE(0 ,1);
+
+    settings.on_connect_payload_client_identifier = error_utf8_string_callback;
+    codec.decoder.data = utf8_string_bytes;
+    codec.decoder.data_length = 15;
+    for (codec.decoder.data_parsed = 0; codec.decoder.data_parsed < codec.decoder.data_length; codec.decoder.data_parsed++) {
+      byte = codec.decoder.data[codec.decoder.data_parsed];
+      result = mqtt_connect_decode_client_identifier(&codec, byte);
+      if (codec.decoder.data_parsed == 14) {
+        REQUIRE(result == MQTT_RESULT_ERROR);
+      } else {
+        REQUIRE_FALSE(result == MQTT_RESULT_ERROR);
+      }
+    }
+    REQUIRE(context.called == 1);
+  }
+}
+
+TEST_CASE("mqtt_connect_decode_will_properties_length", "[unit][packets][connect][decode][will_properties_length]") {
+  mqtt_codec_settings settings;
+  mqtt_codec_settings_init(&settings);
+  codec_context context;
+  context_init(&context);
+  mqtt_codec codec;
+  mqtt_codec_init(&codec, &settings, &context);
+
+  SECTION("correctly sets the properties length and calls the on_connect_payload_will_properties_begin callback if set") {
+    mqtt_byte bytes[4] = { 0xFF, 0xFF, 0xFF, 0x7F };
+    mqtt_byte byte;
+    mqtt_result result;
+    uint64_t FLAG = 1u;
+    uint64_t allowed_properties =
+        (FLAG << (uint64_t)MQTT_PROPERTY_IDENTIFIER_PAYLOAD_FORMAT_INDICATOR) |
+        (FLAG << (uint64_t)MQTT_PROPERTY_IDENTIFIER_MESSAGE_EXPIRY_INTERVAL) |
+        (FLAG << (uint64_t)MQTT_PROPERTY_IDENTIFIER_CONTENT_TYPE) |
+        (FLAG << (uint64_t)MQTT_PROPERTY_IDENTIFIER_RESPONSE_TOPIC) |
+        (FLAG << (uint64_t)MQTT_PROPERTY_IDENTIFIER_CORRELATION_DATA) |
+        (FLAG << (uint64_t)MQTT_PROPERTY_IDENTIFIER_WILL_DELAY_INTERVAL) |
+        (FLAG << (uint64_t)MQTT_PROPERTY_IDENTIFIER_USER_PROPERTY);
+
+    settings.on_connect_payload_will_properties_begin = intv_callback;
+    codec.decoder.data = bytes;
+    codec.decoder.data_length = 4;
+    for (codec.decoder.data_parsed = 0; codec.decoder.data_parsed < codec.decoder.data_length; codec.decoder.data_parsed++) {
+      byte = codec.decoder.data[codec.decoder.data_parsed];
+      result = mqtt_connect_decode_will_properties_length(&codec, byte);
+      if (codec.decoder.data_parsed == 3) {
+        REQUIRE(result == MQTT_RESULT_DONE);
+      } else {
+        REQUIRE(result == MQTT_RESULT_IGNORE);
+      }
+    }
+    REQUIRE(context.called == 1);
+    REQUIRE(context.type == CONTEXT_TYPE_INTV);
+    REQUIRE(context.result.intv == MQTT_MAX_INTV);
+    REQUIRE(codec.decoder.properties_length == MQTT_MAX_INTV);
+    REQUIRE(codec.decoder.allowed_properties == allowed_properties);
+    REQUIRE(codec.decoder.state == mqtt_connect_decode_will_properties);
   }
 
+  SECTION("moves on to decode the will topic without calling the callback if the length is 0") {
+    mqtt_byte bytes[1] = { 0x0 };
+    mqtt_byte byte;
+    mqtt_result result;
+
+    settings.on_connect_payload_will_properties_begin = intv_callback;
+    codec.decoder.data = bytes;
+    codec.decoder.data_length = 1;
+    for (codec.decoder.data_parsed = 0; codec.decoder.data_parsed < codec.decoder.data_length; codec.decoder.data_parsed++) {
+      byte = codec.decoder.data[codec.decoder.data_parsed];
+      result = mqtt_connect_decode_will_properties_length(&codec, byte);
+      REQUIRE(result == MQTT_RESULT_DONE);
+    }
+    REQUIRE(context.called == 0);
+    REQUIRE(codec.decoder.state == mqtt_connect_decode_will_topic);
+  }
+
+  SECTION("aborts with an error if on_connect_payload_will_properties_begin returns an error") {
+    mqtt_byte bytes[4] = { 0xFF, 0xFF, 0xFF, 0x7F };
+    mqtt_byte byte;
+    mqtt_result result;
+
+    settings.on_connect_payload_will_properties_begin = error_intv_callback;
+    codec.decoder.data = bytes;
+    codec.decoder.data_length = 4;
+    for (codec.decoder.data_parsed = 0; codec.decoder.data_parsed < codec.decoder.data_length; codec.decoder.data_parsed++) {
+      byte = codec.decoder.data[codec.decoder.data_parsed];
+      result = mqtt_connect_decode_will_properties_length(&codec, byte);
+      if (codec.decoder.data_parsed == 3) {
+        REQUIRE(result == MQTT_RESULT_ERROR);
+      } else {
+        REQUIRE(result == MQTT_RESULT_IGNORE);
+      }
+    }
+    REQUIRE(context.called == 1);
+  }
+}
+
+TEST_CASE("mqtt_connect_decode_will_properties", "[unit][packets][connect][decode][will_properties]") {
+  mqtt_codec_settings settings;
+  mqtt_codec_settings_init(&settings);
+  codec_context context;
+  context_init(&context);
+  mqtt_codec codec;
+  mqtt_codec_init(&codec, &settings, &context);
+
+  SECTION("correctly parses the properties and calls their callbacks if set") {
+
+    settings.on_property_payload_format_indicator = byte_callback;
+    settings.on_property_message_expiry_interval = int4_callback;
+    settings.on_property_content_type = utf8_string_callback;
+    settings.on_property_response_topic = utf8_string_callback;
+    settings.on_property_correlation_data = binary_callback;
+    settings.on_property_will_delay_interval = int4_callback;
+    settings.on_property_user_property_name = utf8_string_callback;
+    settings.on_property_user_property_value = utf8_string_callback;
+
+    mqtt_property_identifier properties[7] = {
+        MQTT_PROPERTY_IDENTIFIER_PAYLOAD_FORMAT_INDICATOR,
+        MQTT_PROPERTY_IDENTIFIER_MESSAGE_EXPIRY_INTERVAL,
+        MQTT_PROPERTY_IDENTIFIER_CONTENT_TYPE,
+        MQTT_PROPERTY_IDENTIFIER_RESPONSE_TOPIC,
+        MQTT_PROPERTY_IDENTIFIER_CORRELATION_DATA,
+        MQTT_PROPERTY_IDENTIFIER_WILL_DELAY_INTERVAL,
+        MQTT_PROPERTY_IDENTIFIER_USER_PROPERTY //
+    };
+    set_allowed_properties(&codec, properties, 7);
+    mqtt_result result = test_properties(&codec, properties, 7, mqtt_connect_decode_will_properties, 1, 1);
+    REQUIRE(result == MQTT_RESULT_DONE);
+    REQUIRE(codec.decoder.state == mqtt_connect_decode_will_topic);
+  }
+
+  SECTION("correctly parses the properties even without callbacks") {
+
+    mqtt_property_identifier properties[9] = {
+        MQTT_PROPERTY_IDENTIFIER_PAYLOAD_FORMAT_INDICATOR,
+        MQTT_PROPERTY_IDENTIFIER_MESSAGE_EXPIRY_INTERVAL,
+        MQTT_PROPERTY_IDENTIFIER_CONTENT_TYPE,
+        MQTT_PROPERTY_IDENTIFIER_RESPONSE_TOPIC,
+        MQTT_PROPERTY_IDENTIFIER_CORRELATION_DATA,
+        MQTT_PROPERTY_IDENTIFIER_WILL_DELAY_INTERVAL,
+        MQTT_PROPERTY_IDENTIFIER_USER_PROPERTY //
+    };
+    set_allowed_properties(&codec, properties, 7);
+    mqtt_result result = test_properties(&codec, properties, 7, mqtt_connect_decode_will_properties, 0, 1);
+    REQUIRE(result == MQTT_RESULT_DONE);
+    REQUIRE(codec.decoder.state == mqtt_connect_decode_will_topic);
+  }
+
+  SECTION("aborts with an error if any callbacks return an error") {
+    settings.on_property_payload_format_indicator = error_byte_callback;
+    settings.on_property_message_expiry_interval = error_int4_callback;
+    settings.on_property_content_type = error_utf8_string_callback;
+    settings.on_property_response_topic = error_utf8_string_callback;
+    settings.on_property_correlation_data = error_binary_callback;
+    settings.on_property_will_delay_interval = error_int4_callback;
+    settings.on_property_user_property_name = error_utf8_string_callback;
+    settings.on_property_user_property_value = error_utf8_string_callback;
+
+    mqtt_property_identifier property = GENERATE(
+        MQTT_PROPERTY_IDENTIFIER_PAYLOAD_FORMAT_INDICATOR,
+        MQTT_PROPERTY_IDENTIFIER_MESSAGE_EXPIRY_INTERVAL,
+        MQTT_PROPERTY_IDENTIFIER_CONTENT_TYPE,
+        MQTT_PROPERTY_IDENTIFIER_RESPONSE_TOPIC,
+        MQTT_PROPERTY_IDENTIFIER_CORRELATION_DATA,
+        MQTT_PROPERTY_IDENTIFIER_WILL_DELAY_INTERVAL,
+        MQTT_PROPERTY_IDENTIFIER_USER_PROPERTY //
+        );
+    mqtt_property_identifier properties[1] = { property };
+    set_allowed_properties(&codec, properties, 1);
+    mqtt_result result = test_properties(&codec, properties, 1, mqtt_connect_decode_will_properties, 0, 0);
+    REQUIRE(result == MQTT_RESULT_ERROR);
+    REQUIRE(codec.decoder.reason_code == MQTT_REASON_CODE_IMPLEMENTATION_SPECIFIC_ERROR);
+  }
+}
+
+TEST_CASE("mqtt_connect_decode_will_topic", "[unit][packets][connect][decode][will_topic]") {
+  mqtt_codec_settings settings;
+  mqtt_codec_settings_init(&settings);
+  codec_context context;
+  context_init(&context);
+  mqtt_codec codec;
+  mqtt_codec_init(&codec, &settings, &context);
+
+  // clang-format off
+  mqtt_byte utf8_string_bytes[15] = {
+      0, 0xD,                                 // length
+      0x24, MQTT_TOPIC_SEPARATOR,             // $/
+      0xC2, 0xA2, MQTT_TOPIC_SEPARATOR,       // ¢/
+      0xE2, 0x82, 0xAC, MQTT_TOPIC_SEPARATOR, // €/
+      0xF0, 0x90, 0x8D, 0x88                  // 𐍈
+  };
+  mqtt_byte error_utf8_string_bytes[12] = {
+      0, 0xD,                                 // length
+      0x24, MQTT_TOPIC_SEPARATOR,             // $/
+      0xC2, 0xA2, MQTT_TOPIC_SEPARATOR,       // ¢/
+      0xE2, 0x82, 0xAC, MQTT_TOPIC_SEPARATOR, // €/
+      MQTT_TOPIC_WILDCARD_SINGLE_LEVEL        // +
+  };
+  // clang-format on
+
+  SECTION("correctly parses the will topic and calls the on_connect_payload_will_topic callback if set") {
+    mqtt_byte byte;
+    mqtt_result result;
+
+    settings.on_connect_payload_will_topic = utf8_string_callback;
+    codec.decoder.data = utf8_string_bytes;
+    codec.decoder.data_length = 15;
+    for (codec.decoder.data_parsed = 0; codec.decoder.data_parsed < codec.decoder.data_length; codec.decoder.data_parsed++) {
+      byte = codec.decoder.data[codec.decoder.data_parsed];
+      result = mqtt_connect_decode_will_topic(&codec, byte);
+      if (codec.decoder.data_parsed == 14) {
+        REQUIRE(result == MQTT_RESULT_DONE);
+      } else {
+        REQUIRE_FALSE(result == MQTT_RESULT_ERROR);
+      }
+    }
+    REQUIRE(context.called == 1);
+    REQUIRE(context.type == CONTEXT_TYPE_UTF8_STRING);
+    for (size_t index = 0; index < 13; index++) {
+      REQUIRE(context.result.utf8_string.data[index] == utf8_string_bytes[index + 2]);
+    }
+    REQUIRE(context.result.utf8_string.length == 13);
+    REQUIRE(codec.decoder.state == mqtt_connect_decode_will_payload);
+  }
+
+  SECTION("correctly parses the will topic even without the callback") {
+    mqtt_byte byte;
+    mqtt_result result;
+
+    codec.decoder.data = utf8_string_bytes;
+    codec.decoder.data_length = 15;
+    for (codec.decoder.data_parsed = 0; codec.decoder.data_parsed < codec.decoder.data_length; codec.decoder.data_parsed++) {
+      byte = codec.decoder.data[codec.decoder.data_parsed];
+      result = mqtt_connect_decode_will_topic(&codec, byte);
+      if (codec.decoder.data_parsed == 14) {
+        REQUIRE(result == MQTT_RESULT_DONE);
+      } else {
+        REQUIRE_FALSE(result == MQTT_RESULT_ERROR);
+      }
+    }
+    REQUIRE(context.called == 0);
+    REQUIRE(codec.decoder.state == mqtt_connect_decode_will_payload);
+  }
+
+  SECTION("aborts with an error if the topic is not valid") {
+    mqtt_byte byte;
+    mqtt_result result;
+
+    settings.on_connect_payload_will_topic = utf8_string_callback;
+    codec.decoder.data = error_utf8_string_bytes;
+    codec.decoder.data_length = 12;
+    for (codec.decoder.data_parsed = 0; codec.decoder.data_parsed < codec.decoder.data_length; codec.decoder.data_parsed++) {
+      byte = codec.decoder.data[codec.decoder.data_parsed];
+      result = mqtt_connect_decode_will_topic(&codec, byte);
+      if (codec.decoder.data_parsed == 11) {
+        REQUIRE(result == MQTT_RESULT_ERROR);
+      } else {
+        REQUIRE_FALSE(result == MQTT_RESULT_ERROR);
+      }
+    }
+  }
+
+  SECTION("aborts with an error if on_connect_payload_will_topic returns an error") {
+    mqtt_byte byte;
+    mqtt_result result;
+
+    settings.on_connect_payload_will_topic = error_utf8_string_callback;
+    codec.decoder.data = utf8_string_bytes;
+    codec.decoder.data_length = 15;
+    for (codec.decoder.data_parsed = 0; codec.decoder.data_parsed < codec.decoder.data_length; codec.decoder.data_parsed++) {
+      byte = codec.decoder.data[codec.decoder.data_parsed];
+      result = mqtt_connect_decode_will_topic(&codec, byte);
+      if (codec.decoder.data_parsed == 14) {
+        REQUIRE(result == MQTT_RESULT_ERROR);
+      } else {
+        REQUIRE_FALSE(result == MQTT_RESULT_ERROR);
+      }
+    }
+    REQUIRE(context.called == 1);
+    REQUIRE(codec.decoder.reason_code == MQTT_REASON_CODE_IMPLEMENTATION_SPECIFIC_ERROR);
+  }
+}
+
+TEST_CASE("mqtt_connect_decode_will_payload", "[unit][packets][connect][decode][will_payload]") {
+
+  mqtt_codec_settings settings;
+  mqtt_codec_settings_init(&settings);
+  codec_context context;
+  context_init(&context);
+  mqtt_codec codec;
+  mqtt_codec_init(&codec, &settings, &context);
+  mqtt_byte binary_bytes[6] = { 0, 0x04, 0x01, 0x02, 0x03, 0x04 }; // 1234
+
+  SECTION("correctly parses the will payload and calls the on_connect_payload_will_payload callback if set") {
+    mqtt_byte byte;
+    mqtt_result result;
+
+    codec.decoder.packet.body.connect.flags.username = GENERATE(0 ,1);
+    codec.decoder.packet.body.connect.flags.password = GENERATE(0 ,1);
+
+    settings.on_connect_payload_will_payload = binary_callback;
+    codec.decoder.data = binary_bytes;
+    codec.decoder.data_length = 6;
+    for (codec.decoder.data_parsed = 0; codec.decoder.data_parsed < codec.decoder.data_length; codec.decoder.data_parsed++) {
+      byte = codec.decoder.data[codec.decoder.data_parsed];
+      result = mqtt_connect_decode_will_payload(&codec, byte);
+      if (codec.decoder.data_parsed == 5) {
+        REQUIRE(result == MQTT_RESULT_DONE);
+      } else {
+        REQUIRE_FALSE(result == MQTT_RESULT_ERROR);
+      }
+    }
+    REQUIRE(context.called == 1);
+    REQUIRE(context.type == CONTEXT_TYPE_BINARY);
+    for (size_t index = 0; index < 4; index++) {
+      REQUIRE(context.result.binary.data[index] == binary_bytes[index + 2]);
+    }
+    REQUIRE(context.result.binary.length == 4);
+    if (codec.decoder.packet.body.connect.flags.username) {
+      REQUIRE(codec.decoder.state == mqtt_connect_decode_username);
+    }
+    if (!codec.decoder.packet.body.connect.flags.username && codec.decoder.packet.body.connect.flags.password) {
+      REQUIRE(codec.decoder.state == mqtt_connect_decode_password);
+    }
+    if (!codec.decoder.packet.body.connect.flags.username && !codec.decoder.packet.body.connect.flags.password) {
+      REQUIRE(codec.decoder.state == mqtt_header_decode_first_byte);
+    }
+  }
+
+  SECTION("aborts with an error if on_connect_payload_will_payload returns an error") {
+    mqtt_byte byte;
+    mqtt_result result;
+
+    codec.decoder.packet.body.connect.flags.username = GENERATE(0 ,1);
+    codec.decoder.packet.body.connect.flags.password = GENERATE(0 ,1);
+
+    settings.on_connect_payload_will_payload = error_binary_callback;
+    codec.decoder.data = binary_bytes;
+    codec.decoder.data_length = 6;
+    for (codec.decoder.data_parsed = 0; codec.decoder.data_parsed < codec.decoder.data_length; codec.decoder.data_parsed++) {
+      byte = codec.decoder.data[codec.decoder.data_parsed];
+      result = mqtt_connect_decode_will_payload(&codec, byte);
+      if (codec.decoder.data_parsed == 5) {
+        REQUIRE(result == MQTT_RESULT_ERROR);
+      } else {
+        REQUIRE_FALSE(result == MQTT_RESULT_ERROR);
+      }
+    }
+    REQUIRE(context.called == 1);
+  }
+}
+
+TEST_CASE("mqtt_connect_decode_username", "[unit][packets][connect][decode][username]") {
+
+  mqtt_codec_settings settings;
+  mqtt_codec_settings_init(&settings);
+  codec_context context;
+  context_init(&context);
+  mqtt_codec codec;
+  mqtt_codec_init(&codec, &settings, &context);
+  // clang-format off
+  mqtt_byte utf8_string_bytes[15] = {
+      0, 0xD,                                 // length
+      0x24, MQTT_TOPIC_SEPARATOR,             // $/
+      0xC2, 0xA2, MQTT_TOPIC_SEPARATOR,       // ¢/
+      0xE2, 0x82, 0xAC, MQTT_TOPIC_SEPARATOR, // €/
+      0xF0, 0x90, 0x8D, 0x88                  // 𐍈
+  };
+  // clang-format on
+
+  SECTION("correctly parses the username and calls the on_connect_payload_username callback if set") {
+    mqtt_byte byte;
+    mqtt_result result;
+
+    codec.decoder.packet.body.connect.flags.password = GENERATE(0 ,1);
+
+    settings.on_connect_payload_username = utf8_string_callback;
+    codec.decoder.data = utf8_string_bytes;
+    codec.decoder.data_length = 15;
+    for (codec.decoder.data_parsed = 0; codec.decoder.data_parsed < codec.decoder.data_length; codec.decoder.data_parsed++) {
+      byte = codec.decoder.data[codec.decoder.data_parsed];
+      result = mqtt_connect_decode_username(&codec, byte);
+      if (codec.decoder.data_parsed == 14) {
+        REQUIRE(result == MQTT_RESULT_DONE);
+      } else {
+        REQUIRE_FALSE(result == MQTT_RESULT_ERROR);
+      }
+    }
+    REQUIRE(context.called == 1);
+    REQUIRE(context.type == CONTEXT_TYPE_UTF8_STRING);
+    for (size_t index = 0; index < 13; index++) {
+      REQUIRE(context.result.utf8_string.data[index] == utf8_string_bytes[index + 2]);
+    }
+    REQUIRE(context.result.utf8_string.length == 13);
+    if (codec.decoder.packet.body.connect.flags.password) {
+      REQUIRE(codec.decoder.state == mqtt_connect_decode_password);
+    } else {
+      REQUIRE(codec.decoder.state == mqtt_header_decode_first_byte);
+    }
+  }
+
+  SECTION("aborts with an error if on_connect_payload_username returns an error") {
+    mqtt_byte byte;
+    mqtt_result result;
+
+    codec.decoder.packet.body.connect.flags.password = GENERATE(0 ,1);
+
+    settings.on_connect_payload_username = error_utf8_string_callback;
+    codec.decoder.data = utf8_string_bytes;
+    codec.decoder.data_length = 15;
+    for (codec.decoder.data_parsed = 0; codec.decoder.data_parsed < codec.decoder.data_length; codec.decoder.data_parsed++) {
+      byte = codec.decoder.data[codec.decoder.data_parsed];
+      result = mqtt_connect_decode_username(&codec, byte);
+      if (codec.decoder.data_parsed == 14) {
+        REQUIRE(result == MQTT_RESULT_ERROR);
+      } else {
+        REQUIRE_FALSE(result == MQTT_RESULT_ERROR);
+      }
+    }
+    REQUIRE(context.called == 1);
+  }
+}
+
+TEST_CASE("mqtt_connect_decode_password", "[unit][packets][connect][decode][password]") {
+
+  mqtt_codec_settings settings;
+  mqtt_codec_settings_init(&settings);
+  codec_context context;
+  context_init(&context);
+  mqtt_codec codec;
+  mqtt_codec_init(&codec, &settings, &context);
+  mqtt_byte binary_bytes[6] = { 0, 0x04, 0x01, 0x02, 0x03, 0x04 }; // 1234
+
+  SECTION("correctly parses the password and calls the on_connect_payload_password callback if set") {
+    mqtt_byte byte;
+    mqtt_result result;
+
+    settings.on_connect_payload_password = binary_callback;
+    codec.decoder.data = binary_bytes;
+    codec.decoder.data_length = 6;
+    for (codec.decoder.data_parsed = 0; codec.decoder.data_parsed < codec.decoder.data_length; codec.decoder.data_parsed++) {
+      byte = codec.decoder.data[codec.decoder.data_parsed];
+      result = mqtt_connect_decode_password(&codec, byte);
+      if (codec.decoder.data_parsed == 5) {
+        REQUIRE(result == MQTT_RESULT_DONE);
+      } else {
+        REQUIRE_FALSE(result == MQTT_RESULT_ERROR);
+      }
+    }
+    REQUIRE(context.called == 1);
+    REQUIRE(context.type == CONTEXT_TYPE_BINARY);
+    for (size_t index = 0; index < 4; index++) {
+      REQUIRE(context.result.binary.data[index] == binary_bytes[index + 2]);
+    }
+    REQUIRE(context.result.binary.length == 4);
+    REQUIRE(codec.decoder.state == mqtt_header_decode_first_byte);
+  }
+
+  SECTION("aborts with an error if on_connect_payload_password returns an error") {
+    mqtt_byte byte;
+    mqtt_result result;
+
+    settings.on_connect_payload_password = error_binary_callback;
+    codec.decoder.data = binary_bytes;
+    codec.decoder.data_length = 6;
+    for (codec.decoder.data_parsed = 0; codec.decoder.data_parsed < codec.decoder.data_length; codec.decoder.data_parsed++) {
+      byte = codec.decoder.data[codec.decoder.data_parsed];
+      result = mqtt_connect_decode_password(&codec, byte);
+      if (codec.decoder.data_parsed == 5) {
+        REQUIRE(result == MQTT_RESULT_ERROR);
+      } else {
+        REQUIRE_FALSE(result == MQTT_RESULT_ERROR);
+      }
+    }
+    REQUIRE(context.called == 1);
+  }
 }

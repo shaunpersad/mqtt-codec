@@ -113,7 +113,7 @@ TEST_CASE("mqtt_properties_emit", "[unit][shared][properties][emit]") {
       codec.decoder.seen_properties |= (uint64_t)1u << (uint64_t)MQTT_PROPERTY_IDENTIFIER_AUTHENTICATION_METHOD;
     }
     set_allowed_properties(&codec, properties, 1);
-    result = test_properties(&codec, properties, 1, mqtt_properties_emit, 1);
+    result = test_properties(&codec, properties, 1, mqtt_properties_emit, 1, 1);
 
     REQUIRE(result == MQTT_RESULT_DONE);
   }
@@ -149,7 +149,7 @@ TEST_CASE("mqtt_properties_emit", "[unit][shared][properties][emit]") {
     };
 
     set_allowed_properties(&codec, properties, 27);
-    result = test_properties(&codec, properties, 27, mqtt_properties_emit, 1);
+    result = test_properties(&codec, properties, 27, mqtt_properties_emit, 1, 1);
 
     REQUIRE(result == MQTT_RESULT_DONE);
   }
@@ -228,7 +228,7 @@ TEST_CASE("mqtt_properties_emit", "[unit][shared][properties][emit]") {
       codec.decoder.seen_properties |= (uint64_t)1u << (uint64_t)MQTT_PROPERTY_IDENTIFIER_AUTHENTICATION_METHOD;
     }
     set_allowed_properties(&codec, properties, 1);
-    result = test_properties(&codec, properties, 1, mqtt_properties_emit, 0);
+    result = test_properties(&codec, properties, 1, mqtt_properties_emit, 0, 1);
 
     REQUIRE(result == MQTT_RESULT_DONE);
   }
@@ -278,7 +278,7 @@ TEST_CASE("mqtt_properties_emit", "[unit][shared][properties][emit]") {
         };
 
         set_allowed_properties(&codec, properties, 2);
-        result = test_properties(&codec, properties, 2, mqtt_properties_emit, 1);
+        result = test_properties(&codec, properties, 2, mqtt_properties_emit, 1, 1);
         REQUIRE(result == MQTT_RESULT_DONE);
       }
       SECTION("out of order") {
@@ -288,23 +288,17 @@ TEST_CASE("mqtt_properties_emit", "[unit][shared][properties][emit]") {
         };
 
         set_allowed_properties(&codec, properties, 2);
-        result = test_properties(&codec, properties, 2, mqtt_properties_emit, 1);
+        result = test_properties(&codec, properties, 2, mqtt_properties_emit, 1, 1);
         REQUIRE(result == MQTT_RESULT_DONE);
       }
       SECTION("missing") {
-        codec.decoder.allowed_properties = ((uint64_t)1u << (uint64_t)MQTT_PROPERTY_IDENTIFIER_AUTHENTICATION_METHOD) |
-                                           ((uint64_t)1u << (uint64_t)MQTT_PROPERTY_IDENTIFIER_AUTHENTICATION_DATA);
-        codec.decoder.properties_length = 7;
-        REQUIRE(mqtt_properties_emit(&codec, (mqtt_byte)MQTT_PROPERTY_IDENTIFIER_AUTHENTICATION_DATA) == MQTT_RESULT_CONTINUE);
-        codec.decoder.data = binary_bytes;
-        codec.decoder.data_length = 5;
-        for (codec.decoder.data_parsed = 0; codec.decoder.data_parsed < codec.decoder.data_length; codec.decoder.data_parsed++) {
-          byte = codec.decoder.data[codec.decoder.data_parsed];
-          result = mqtt_properties_emit(&codec, byte);
-          REQUIRE_FALSE(result == MQTT_RESULT_ERROR);
-        }
-        byte = codec.decoder.data[5];
-        result = mqtt_properties_emit(&codec, byte);
+        mqtt_property_identifier properties[2] = {
+            MQTT_PROPERTY_IDENTIFIER_AUTHENTICATION_METHOD,
+            MQTT_PROPERTY_IDENTIFIER_AUTHENTICATION_DATA //
+        };
+
+        set_allowed_properties(&codec, properties, 2);
+        result = test_properties(&codec, &properties[1], 1, mqtt_properties_emit, 0, 0);
         REQUIRE(result == MQTT_RESULT_ERROR);
         REQUIRE(codec.decoder.reason_code == MQTT_REASON_CODE_PROTOCOL_ERROR);
       }
@@ -315,34 +309,23 @@ TEST_CASE("mqtt_properties_emit", "[unit][shared][properties][emit]") {
     SECTION("Spec: [In an Auth packet] it is a Protocol Error to omit the Authentication Method") {
       codec.decoder.packet.header.type = MQTT_PACKET_TYPE_AUTH;
       SECTION("not missing") {
-        codec.decoder.allowed_properties = (uint64_t)1u << (uint64_t)MQTT_PROPERTY_IDENTIFIER_AUTHENTICATION_METHOD;
-        codec.decoder.properties_length = 16;
-        REQUIRE(mqtt_properties_emit(&codec, (mqtt_byte)MQTT_PROPERTY_IDENTIFIER_AUTHENTICATION_METHOD) == MQTT_RESULT_CONTINUE);
-        codec.decoder.data = utf8_string_bytes;
-        codec.decoder.data_length = 15;
-        for (codec.decoder.data_parsed = 0; codec.decoder.data_parsed < codec.decoder.data_length; codec.decoder.data_parsed++) {
-          byte = codec.decoder.data[codec.decoder.data_parsed];
-          result = mqtt_properties_emit(&codec, byte);
-          REQUIRE_FALSE(result == MQTT_RESULT_ERROR);
-        }
+        mqtt_property_identifier properties[1] = {
+            MQTT_PROPERTY_IDENTIFIER_AUTHENTICATION_METHOD
+        };
+
+        set_allowed_properties(&codec, properties, 1);
+        result = test_properties(&codec, properties, 1, mqtt_properties_emit, 1, 1);
         REQUIRE(result == MQTT_RESULT_DONE);
       }
       SECTION("missing") {
-        codec.decoder.allowed_properties = (uint64_t)1u << (uint64_t)MQTT_PROPERTY_IDENTIFIER_REASON_STRING;
-        codec.decoder.properties_length = 16;
-        REQUIRE(mqtt_properties_emit(&codec, (mqtt_byte)MQTT_PROPERTY_IDENTIFIER_REASON_STRING) == MQTT_RESULT_CONTINUE);
-        codec.decoder.data = utf8_string_bytes;
-        codec.decoder.data_length = 15;
-        for (codec.decoder.data_parsed = 0; codec.decoder.data_parsed < codec.decoder.data_length; codec.decoder.data_parsed++) {
-          byte = codec.decoder.data[codec.decoder.data_parsed];
-          result = mqtt_properties_emit(&codec, byte);
-          if (codec.decoder.data_parsed == 14) {
-            REQUIRE(result == MQTT_RESULT_ERROR);
-            REQUIRE(codec.decoder.reason_code == MQTT_REASON_CODE_PROTOCOL_ERROR);
-          } else {
-            REQUIRE_FALSE(result == MQTT_RESULT_ERROR);
-          }
-        }
+        mqtt_property_identifier properties[2] = {
+            MQTT_PROPERTY_IDENTIFIER_AUTHENTICATION_METHOD,
+            MQTT_PROPERTY_IDENTIFIER_REASON_STRING
+        };
+
+        set_allowed_properties(&codec, properties, 2);
+        result = test_properties(&codec, &properties[1], 1, mqtt_properties_emit, 0, 0);
+        REQUIRE(result == MQTT_RESULT_ERROR);
       }
     }
   }
