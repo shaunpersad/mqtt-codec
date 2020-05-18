@@ -30,9 +30,14 @@ typedef struct {
     mqtt_utf8_string utf8_string;
     mqtt_utf8_string_pair utf8_string_pair;
   } result;
-} context;
+} codec_context;
 
-void context_init(context *context);
+typedef struct {
+  mqtt_property_identifier identifier;
+  context_type result_type;
+} property;
+
+void context_init(codec_context *context);
 
 mqtt_result callback(mqtt_codec *codec);
 

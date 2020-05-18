@@ -63,7 +63,7 @@ TEST_CASE("mqtt_binary_emit", "[unit][types][binary][emit]") {
 
   mqtt_codec codec;
   mqtt_codec_settings settings;
-  context context;
+  codec_context context;
   mqtt_codec_settings_init(&settings);
   mqtt_codec_init(&codec, &settings, &context);
   mqtt_byte binary_length[2] = { 0, 0x7 };

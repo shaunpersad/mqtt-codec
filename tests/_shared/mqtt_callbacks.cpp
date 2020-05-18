@@ -8,7 +8,7 @@ TEST_CASE("mqtt_byte_callback", "[unit][shared][byte][callback]") {
   mqtt_codec_settings settings;
   mqtt_codec_settings_init(&settings);
   mqtt_codec codec;
-  context context;
+  codec_context context;
   context_init(&context);
   mqtt_codec_init(&codec, &settings, &context);
 
@@ -35,7 +35,7 @@ TEST_CASE("mqtt_int2_callback", "[unit][shared][int2][callback]") {
   mqtt_codec_settings settings;
   mqtt_codec_settings_init(&settings);
   mqtt_codec codec;
-  context context;
+  codec_context context;
   context_init(&context);
   mqtt_codec_init(&codec, &settings, &context);
 
@@ -62,7 +62,7 @@ TEST_CASE("mqtt_int4_callback", "[unit][shared][int4][callback]") {
   mqtt_codec_settings settings;
   mqtt_codec_settings_init(&settings);
   mqtt_codec codec;
-  context context;
+  codec_context context;
   context_init(&context);
   mqtt_codec_init(&codec, &settings, &context);
 
@@ -89,7 +89,7 @@ TEST_CASE("mqtt_intv_callback", "[unit][shared][intv][callback]") {
   mqtt_codec_settings settings;
   mqtt_codec_settings_init(&settings);
   mqtt_codec codec;
-  context context;
+  codec_context context;
   context_init(&context);
   mqtt_codec_init(&codec, &settings, &context);
 
@@ -116,7 +116,7 @@ TEST_CASE("mqtt_binary_callback", "[unit][shared][binary][callback]") {
   mqtt_codec_settings settings;
   mqtt_codec_settings_init(&settings);
   mqtt_codec codec;
-  context context;
+  codec_context context;
   context_init(&context);
   mqtt_codec_init(&codec, &settings, &context);
 
@@ -147,7 +147,7 @@ TEST_CASE("mqtt_utf8_string_callback", "[unit][shared][utf8_string][callback]") 
   mqtt_codec_settings settings;
   mqtt_codec_settings_init(&settings);
   mqtt_codec codec;
-  context context;
+  codec_context context;
   context_init(&context);
   mqtt_codec_init(&codec, &settings, &context);
 
@@ -178,7 +178,7 @@ TEST_CASE("mqtt_callback", "[unit][shared][callback]") {
   mqtt_codec_settings settings;
   mqtt_codec_settings_init(&settings);
   mqtt_codec codec;
-  context context;
+  codec_context context;
   context_init(&context);
   mqtt_codec_init(&codec, &settings, &context);
 

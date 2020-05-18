@@ -20,12 +20,6 @@ typedef unsigned __int64 uint64_t;
 #else
 #include <stdint.h>
 #endif
-#ifndef MQTT_MAX_PACKET_SIZE
-#define MQTT_MAX_PACKET_SIZE (268435455 + 4 + 1)
-#endif
-#ifndef MQTT_MAX_RECEIVE_MAXIMUM
-#define MQTT_MAX_RECEIVE_MAXIMUM 65535
-#endif
 #ifndef MQTT_MAX_BYTE
 #define MQTT_MAX_BYTE 255
 #endif
@@ -37,6 +31,12 @@ typedef unsigned __int64 uint64_t;
 #endif
 #ifndef MQTT_MAX_INTV
 #define MQTT_MAX_INTV 268435455
+#endif
+#ifndef MQTT_MAX_PACKET_SIZE
+#define MQTT_MAX_PACKET_SIZE (MQTT_MAX_INTV + 4 + 1) // + 4 for remaining length + 1 for type
+#endif
+#ifndef MQTT_MAX_RECEIVE_MAXIMUM
+#define MQTT_MAX_RECEIVE_MAXIMUM MQTT_MAX_INT2
 #endif
 
 /**

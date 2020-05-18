@@ -26,11 +26,11 @@ static inline int packet_is(mqtt_codec *codec, mqtt_packet_type packet) {
 }
 
 static inline int seen_property(mqtt_codec *codec, mqtt_property_identifier property) {
-  return ((codec->decoder.seen_properties >> (uint64_t)property) & FLAG) != 0;
+  return ((codec->decoder.seen_properties >> (uint64_t)property) & FLAG) == 1;
 }
 
 static inline int allowed_property(mqtt_codec *codec, mqtt_property_identifier property) {
-  return ((codec->decoder.allowed_properties >> (uint64_t)property) & FLAG) != 0;
+  return ((codec->decoder.allowed_properties >> (uint64_t)property) & FLAG) == 1;
 }
 
 static inline int repeatable_property(mqtt_codec *codec, mqtt_property_identifier property) {
