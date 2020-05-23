@@ -215,7 +215,6 @@ typedef struct {
 } mqtt_connack_packet;
 
 typedef struct {
-//  mqtt_int2 packet_identifier;
   struct {
     unsigned int dup : 1;
     unsigned int qos : 2;
@@ -225,15 +224,28 @@ typedef struct {
 } mqtt_publish_packet;
 
 typedef struct {
+  mqtt_int2 packet_identifier;
+  enum mqtt_reason_code reason_code;
+} mqtt_puback_packet;
+
+typedef struct {
+  mqtt_int2 packet_identifier;
+  enum mqtt_reason_code reason_code;
+} mqtt_pubrec_packet;
+
+typedef struct {
   struct {
     mqtt_packet_type type : 4;
     unsigned int flags : 4;
   } header;
   mqtt_intv remaining_length;
+  mqtt_intv declared_remaining_length;
   union {
     mqtt_connect_packet connect;
     mqtt_connack_packet connack;
     mqtt_publish_packet publish;
+    mqtt_puback_packet puback;
+    mqtt_pubrec_packet pubrec;
   } body;
 } mqtt_packet;
 
@@ -263,6 +275,7 @@ struct mqtt_codec_settings {
 
   mqtt_int4 max_packet_size;
   mqtt_int2 receive_maximum;
+  mqtt_int2 send_maximum;
   mqtt_int2 keep_alive;
 
   mqtt_byte_cb on_property_payload_format_indicator;
@@ -314,6 +327,14 @@ struct mqtt_codec_settings {
   mqtt_intv_cb on_publish_properties_begin;
   mqtt_binary_cb on_publish_payload;
   mqtt_cb on_publish_end;
+
+  mqtt_cb on_puback_begin;
+  mqtt_intv_cb on_puback_properties_begin;
+  mqtt_cb on_puback_end;
+
+  mqtt_cb on_pubrec_begin;
+  mqtt_intv_cb on_pubrec_properties_begin;
+  mqtt_cb on_pubrec_end;
 };
 
 typedef enum mqtt_codec_state {
@@ -371,8 +392,8 @@ struct mqtt_codec {
     uint64_t allowed_properties;
   } decoder;
   struct {
-    mqtt_int4 max_packet_size;
-    mqtt_int2 receive_maximum;
+    mqtt_util_bitset_unit identifier_units[MQTT_MAX_SEND_MAXIMUM / 64 + (MQTT_MAX_SEND_MAXIMUM % 64 != 0)];
+    mqtt_util_bitset packet_identifiers;
   } encoder;
 };
 

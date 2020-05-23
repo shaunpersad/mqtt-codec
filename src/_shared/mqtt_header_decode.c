@@ -2,13 +2,20 @@
 
 #include "../packets/connack/mqtt_connack_decode.h"
 #include "../packets/connect/mqtt_connect_decode.h"
+#include "../packets/puback/mqtt_puback_decode.h"
 #include "../packets/publish/mqtt_publish_decode.h"
+#include "../packets/pubrec/mqtt_pubrec_decode.h"
 #include "../types/intv/mqtt_intv_decode.h"
 #include "mqtt_callbacks.h"
 #include "string.h"
 
 static const mqtt_decoder_state packet_type_to_state[16] = {
-  NULL, mqtt_connect_decode_protocol_name, mqtt_connack_decode_acknowledge_flags, mqtt_publish_decode_topic_name
+  NULL,
+  mqtt_connect_decode_protocol_name,
+  mqtt_connack_decode_acknowledge_flags,
+  mqtt_publish_decode_topic_name,
+  mqtt_puback_decode_packet_identifier,
+  mqtt_pubrec_decode_packet_identifier
 };
 
 static inline mqtt_result valid_header_flags(mqtt_codec *codec) {
@@ -105,6 +112,7 @@ mqtt_result mqtt_header_decode_remaining_length(mqtt_codec *codec, mqtt_byte byt
         intv_length = 3;
       }
       codec->decoder.packet.remaining_length = codec->decoder.intv_value + 1; // this byte + remaining
+      codec->decoder.packet.declared_remaining_length = codec->decoder.intv_value;
       if ((codec->decoder.intv_value + intv_length + 1) > codec->settings->max_packet_size) {
         codec->decoder.reason_code = MQTT_REASON_CODE_PACKET_TOO_LARGE;
         return MQTT_RESULT_ERROR;

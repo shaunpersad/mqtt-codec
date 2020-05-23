@@ -59,10 +59,10 @@ mqtt_result mqtt_connect_decode_flags(mqtt_codec *codec, mqtt_byte byte) {
     codec->decoder.reason_code = MQTT_REASON_CODE_MALFORMED_PACKET;
     return MQTT_RESULT_ERROR;
   }
-  codec->decoder.packet.body.connect.flags.clean = (byte & (mqtt_byte)0x2) >> 1;        // 10
-  codec->decoder.packet.body.connect.flags.will = (byte & (mqtt_byte)0x4) >> 2;         // 100
-  codec->decoder.packet.body.connect.flags.will_qos = (byte & (mqtt_byte)0x18) >> 3;    // 11000
-  codec->decoder.packet.body.connect.flags.will_retain = (byte & (mqtt_byte)0x20) >> 5; // 100000
+  codec->decoder.packet.body.connect.flags.clean = (byte & (mqtt_byte)0x2u) >> 1;        // 10
+  codec->decoder.packet.body.connect.flags.will = (byte & (mqtt_byte)0x4u) >> 2;         // 100
+  codec->decoder.packet.body.connect.flags.will_qos = (byte & (mqtt_byte)0x18u) >> 3;    // 11000
+  codec->decoder.packet.body.connect.flags.will_retain = (byte & (mqtt_byte)0x20u) >> 5; // 100000
   codec->decoder.packet.body.connect.flags.password = (byte & (mqtt_byte)0x40u) >> 6;   // 1000000
   codec->decoder.packet.body.connect.flags.username = (byte & (mqtt_byte)0x80u) >> 7;   // 10000000
   if ((codec->decoder.packet.body.connect.flags.will == 0u &&
@@ -144,7 +144,10 @@ mqtt_result mqtt_connect_decode_client_identifier(mqtt_codec *codec, mqtt_byte b
     } else if (codec->decoder.packet.body.connect.flags.password) {
       codec->decoder.state = mqtt_connect_decode_password;
     } else {
-      codec->decoder.state = mqtt_header_decode_first_byte;
+      result = mqtt_callback(codec->settings->on_connect_end, codec);
+      if (result == MQTT_RESULT_DONE) {
+        codec->decoder.state = mqtt_header_decode_first_byte;
+      }
     }
   }
   return result;
@@ -192,7 +195,10 @@ mqtt_result mqtt_connect_decode_will_payload(mqtt_codec *codec, mqtt_byte byte) 
     } else if (codec->decoder.packet.body.connect.flags.password) {
       codec->decoder.state = mqtt_connect_decode_password;
     } else {
-      codec->decoder.state = mqtt_header_decode_first_byte;
+      result = mqtt_callback(codec->settings->on_connect_end, codec);
+      if (result == MQTT_RESULT_DONE) {
+        codec->decoder.state = mqtt_header_decode_first_byte;
+      }
     }
   }
   return result;
@@ -204,7 +210,10 @@ mqtt_result mqtt_connect_decode_username(mqtt_codec *codec, mqtt_byte byte) {
     if (codec->decoder.packet.body.connect.flags.password) {
       codec->decoder.state = mqtt_connect_decode_password;
     } else {
-      codec->decoder.state = mqtt_header_decode_first_byte;
+      result = mqtt_callback(codec->settings->on_connect_end, codec);
+      if (result == MQTT_RESULT_DONE) {
+        codec->decoder.state = mqtt_header_decode_first_byte;
+      }
     }
   }
   return result;
@@ -213,7 +222,10 @@ mqtt_result mqtt_connect_decode_username(mqtt_codec *codec, mqtt_byte byte) {
 mqtt_result mqtt_connect_decode_password(mqtt_codec *codec, mqtt_byte byte) {
   mqtt_result result = mqtt_binary_emit(codec, byte, codec->settings->on_connect_payload_password);
   if (result == MQTT_RESULT_DONE) {
-    codec->decoder.state = mqtt_header_decode_first_byte;
+    result = mqtt_callback(codec->settings->on_connect_end, codec);
+    if (result == MQTT_RESULT_DONE) {
+      codec->decoder.state = mqtt_header_decode_first_byte;
+    }
   }
   return result;
 }
