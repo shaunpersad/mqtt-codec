@@ -12,9 +12,13 @@ void mqtt_codec_init(mqtt_codec *codec, mqtt_codec_settings *settings, void *con
   if (!settings->max_packet_size || settings->max_packet_size > MQTT_MAX_PACKET_SIZE) {
     settings->max_packet_size = MQTT_MAX_PACKET_SIZE;
   }
-  if (!settings->receive_maximum) {
+  if (!settings->receive_maximum || settings->receive_maximum > MQTT_MAX_RECEIVE_MAXIMUM) {
     settings->receive_maximum = MQTT_MAX_RECEIVE_MAXIMUM;
   }
+  codec->decoder.packet_identifiers.units = codec->decoder.identifier_units;
+  codec->decoder.packet_identifiers.num_units = MQTT_MAX_RECEIVE_MAXIMUM / 64 + (MQTT_MAX_RECEIVE_MAXIMUM % 64 != 0);
+  codec->decoder.packet_identifiers.length = 0;
+
   codec->decoder.state = mqtt_header_decode_first_byte;
   codec->settings = settings;
   codec->context = context;

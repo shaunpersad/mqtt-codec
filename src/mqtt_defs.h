@@ -5,6 +5,7 @@ extern "C" {
 #endif
 
 #include <sys/types.h>
+#include "./_util/mqtt_util_bitset.h"
 
 #if defined(_WIN32) && !defined(__MINGW32__) && (!defined(_MSC_VER) || _MSC_VER < 1600) && !defined(__WINE__)
 #include <BaseTsd.h>
@@ -36,7 +37,10 @@ typedef unsigned __int64 uint64_t;
 #define MQTT_MAX_PACKET_SIZE (MQTT_MAX_INTV + 4 + 1) // + 4 for remaining length + 1 for type
 #endif
 #ifndef MQTT_MAX_RECEIVE_MAXIMUM
-#define MQTT_MAX_RECEIVE_MAXIMUM MQTT_MAX_INT2
+#define MQTT_MAX_RECEIVE_MAXIMUM 8
+#endif
+#ifndef MQTT_MAX_SEND_MAXIMUM
+#define MQTT_MAX_SEND_MAXIMUM 8
 #endif
 
 /**
@@ -211,7 +215,7 @@ typedef struct {
 } mqtt_connack_packet;
 
 typedef struct {
-  mqtt_int2 packet_identifier;
+//  mqtt_int2 packet_identifier;
   struct {
     unsigned int dup : 1;
     unsigned int qos : 2;
@@ -305,8 +309,10 @@ struct mqtt_codec_settings {
   mqtt_cb on_connack_end;
 
   mqtt_cb on_publish_begin;
+  mqtt_utf8_string_cb on_publish_topic_name;
+  mqtt_int2_cb on_publish_packet_identifier;
   mqtt_intv_cb on_publish_properties_begin;
-  mqtt_intv_cb on_publish_payload;
+  mqtt_binary_cb on_publish_payload;
   mqtt_cb on_publish_end;
 };
 
@@ -324,7 +330,8 @@ struct mqtt_codec {
   struct {
     mqtt_packet packet;
     enum mqtt_reason_code reason_code;
-
+    mqtt_util_bitset_unit identifier_units[MQTT_MAX_RECEIVE_MAXIMUM / 64 + (MQTT_MAX_RECEIVE_MAXIMUM % 64 != 0)];
+    mqtt_util_bitset packet_identifiers;
     // decoding state
     mqtt_decoder_state state;
     const mqtt_byte *data;

@@ -53,7 +53,7 @@ mqtt_result mqtt_connack_decode_reason_code(mqtt_codec *codec, mqtt_byte byte) {
     default:
       return MQTT_RESULT_ERROR;
   }
-  return MQTT_RESULT_DONE;
+  return mqtt_callback(codec->settings->on_connack_begin, codec);
 }
 
 mqtt_result mqtt_connack_decode_properties_length(mqtt_codec *codec, mqtt_byte byte) {
@@ -61,7 +61,7 @@ mqtt_result mqtt_connack_decode_properties_length(mqtt_codec *codec, mqtt_byte b
   if (result == MQTT_RESULT_DONE) {
     codec->decoder.properties_length = codec->decoder.intv_value;
     if (codec->decoder.properties_length > 0) {
-      result = mqtt_intv_callback(codec->settings->on_connect_properties_begin, codec, codec->decoder.intv_value);
+      result = mqtt_intv_callback(codec->settings->on_connack_properties_begin, codec, codec->decoder.intv_value);
       if (result == MQTT_RESULT_DONE) {
         codec->decoder.allowed_properties = connack_allowed_properties;
         codec->decoder.state = mqtt_connack_decode_properties;
@@ -76,7 +76,10 @@ mqtt_result mqtt_connack_decode_properties_length(mqtt_codec *codec, mqtt_byte b
 mqtt_result mqtt_connack_decode_properties(mqtt_codec *codec, mqtt_byte byte) {
   mqtt_result result = mqtt_properties_emit(codec, byte);
   if (result == MQTT_RESULT_DONE) {
-    codec->decoder.state = mqtt_header_decode_first_byte;
+    result = mqtt_callback(codec->settings->on_connack_end, codec);
+    if (result == MQTT_RESULT_DONE) {
+      codec->decoder.state = mqtt_header_decode_first_byte;
+    }
   }
   return result;
 }

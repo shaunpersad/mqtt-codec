@@ -2,11 +2,13 @@
 
 #include "../packets/connack/mqtt_connack_decode.h"
 #include "../packets/connect/mqtt_connect_decode.h"
+#include "../packets/publish/mqtt_publish_decode.h"
 #include "../types/intv/mqtt_intv_decode.h"
+#include "mqtt_callbacks.h"
 #include "string.h"
 
 static const mqtt_decoder_state packet_type_to_state[16] = {
-  NULL, mqtt_connect_decode_protocol_name, mqtt_connack_decode_acknowledge_flags
+  NULL, mqtt_connect_decode_protocol_name, mqtt_connack_decode_acknowledge_flags, mqtt_publish_decode_topic_name
 };
 
 static inline mqtt_result valid_header_flags(mqtt_codec *codec) {
@@ -111,6 +113,9 @@ mqtt_result mqtt_header_decode_remaining_length(mqtt_codec *codec, mqtt_byte byt
       if (!codec->decoder.state) {
         codec->decoder.reason_code = MQTT_REASON_CODE_MALFORMED_PACKET;
         return MQTT_RESULT_ERROR;
+      }
+      if (codec->decoder.packet.header.type == MQTT_PACKET_TYPE_PUBLISH) {
+        return mqtt_callback(codec->settings->on_publish_begin, codec);
       }
       break;
     case MQTT_RESULT_ERROR:
