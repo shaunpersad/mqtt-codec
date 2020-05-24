@@ -1,7 +1,9 @@
 #include "mqtt_header_decode.h"
 
+#include "../packets/auth/mqtt_auth_decode.h"
 #include "../packets/connack/mqtt_connack_decode.h"
 #include "../packets/connect/mqtt_connect_decode.h"
+#include "../packets/disconnect/mqtt_disconnect_decode.h"
 #include "../packets/puback/mqtt_puback_decode.h"
 #include "../packets/pubcomp/mqtt_pubcomp_decode.h"
 #include "../packets/publish/mqtt_publish_decode.h"
@@ -26,14 +28,15 @@ static const mqtt_decoder_state packet_type_to_state[16] = { NULL,
   mqtt_subscribe_decode_packet_identifier,
   mqtt_suback_decode_packet_identifier,
   mqtt_unsubscribe_decode_packet_identifier,
-  mqtt_unsuback_decode_packet_identifier
+  mqtt_unsuback_decode_packet_identifier,
+  mqtt_header_decode_first_byte,
+  mqtt_header_decode_first_byte,
+  mqtt_disconnect_decode_reason_code,
+  mqtt_auth_decode_reason_code
 };
 
 static inline mqtt_result valid_header_flags(mqtt_codec *codec) {
   switch (codec->decoder.packet.header.type) {
-    case MQTT_PACKET_TYPE_RESERVED:
-      codec->decoder.reason_code = MQTT_REASON_CODE_MALFORMED_PACKET;
-      return MQTT_RESULT_ERROR;
     case MQTT_PACKET_TYPE_AUTH:
       if (codec->decoder.packet.header.flags || codec->protocol_version < 5) {
         codec->decoder.reason_code = MQTT_REASON_CODE_MALFORMED_PACKET;
@@ -92,7 +95,8 @@ static inline mqtt_result valid_header_flags(mqtt_codec *codec) {
       }
       break;
     default:
-      break;
+      codec->decoder.reason_code = MQTT_REASON_CODE_MALFORMED_PACKET;
+      return MQTT_RESULT_ERROR;
   }
   if (!codec->state) {
     codec->decoder.reason_code = MQTT_REASON_CODE_PROTOCOL_ERROR;
@@ -124,17 +128,39 @@ mqtt_result mqtt_header_decode_remaining_length(mqtt_codec *codec, mqtt_byte byt
       }
       codec->decoder.packet.remaining_length = codec->decoder.intv_value + 1; // this byte + remaining
       codec->decoder.packet.declared_remaining_length = codec->decoder.intv_value;
+      codec->decoder.state = packet_type_to_state[codec->decoder.packet.header.type];
       if ((codec->decoder.intv_value + intv_length + 1) > codec->settings->max_packet_size) {
         codec->decoder.reason_code = MQTT_REASON_CODE_PACKET_TOO_LARGE;
         return MQTT_RESULT_ERROR;
       }
-      codec->decoder.state = packet_type_to_state[codec->decoder.packet.header.type];
-      if (!codec->decoder.state) {
-        codec->decoder.reason_code = MQTT_REASON_CODE_MALFORMED_PACKET;
-        return MQTT_RESULT_ERROR;
-      }
-      if (codec->decoder.packet.header.type == MQTT_PACKET_TYPE_PUBLISH) {
-        return mqtt_callback(codec->settings->on_publish_begin, codec);
+      switch (codec->decoder.packet.header.type) {
+        case MQTT_PACKET_TYPE_PUBLISH:
+          return mqtt_callback(codec->settings->on_publish_begin, codec);
+        case MQTT_PACKET_TYPE_PINGREQ:
+          if (codec->decoder.packet.declared_remaining_length != 0) {
+            codec->decoder.reason_code = MQTT_REASON_CODE_MALFORMED_PACKET;
+            return MQTT_RESULT_ERROR;
+          }
+          return mqtt_callback(codec->settings->on_pingreq, codec);
+        case MQTT_PACKET_TYPE_PINGRESP:
+          if (codec->decoder.packet.declared_remaining_length != 0) {
+            codec->decoder.reason_code = MQTT_REASON_CODE_MALFORMED_PACKET;
+            return MQTT_RESULT_ERROR;
+          }
+          return mqtt_callback(codec->settings->on_pingresp, codec);
+        case MQTT_PACKET_TYPE_DISCONNECT:
+          if (codec->decoder.packet.declared_remaining_length == 0) {
+            result = mqtt_callback(codec->settings->on_disconnect_begin, codec);
+            if (result == MQTT_RESULT_DONE) {
+              result = mqtt_callback(codec->settings->on_disconnect_end, codec);
+            }
+          }
+          if (codec->decoder.packet.declared_remaining_length > 0 && codec->protocol_version < 5) {
+            codec->decoder.reason_code = MQTT_REASON_CODE_MALFORMED_PACKET;
+            return MQTT_RESULT_ERROR;
+          }
+          break;
+        default: break;
       }
       break;
     case MQTT_RESULT_ERROR:

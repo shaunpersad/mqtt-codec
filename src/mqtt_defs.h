@@ -261,6 +261,14 @@ typedef struct {
 } mqtt_unsuback_packet;
 
 typedef struct {
+  enum mqtt_reason_code reason_code;
+} mqtt_disconnect_packet;
+
+typedef struct {
+  enum mqtt_reason_code reason_code;
+} mqtt_auth_packet;
+
+typedef struct {
   struct {
     mqtt_packet_type type : 4;
     unsigned int flags : 4;
@@ -279,6 +287,8 @@ typedef struct {
     mqtt_suback_packet suback;
     mqtt_unsubscribe_packet unsubscribe;
     mqtt_unsuback_packet unsuback;
+    mqtt_disconnect_packet disconnect;
+    mqtt_auth_packet auth;
   } body;
 } mqtt_packet;
 
@@ -397,6 +407,17 @@ struct mqtt_codec_settings {
   mqtt_intv_cb on_unsuback_properties_begin;
   mqtt_byte_cb on_unsuback_reason_code;
   mqtt_cb on_unsuback_end;
+
+  mqtt_cb on_pingreq;
+  mqtt_cb on_pingresp;
+
+  mqtt_cb on_disconnect_begin;
+  mqtt_intv_cb on_disconnect_properties_begin;
+  mqtt_cb on_disconnect_end;
+
+  mqtt_cb on_auth_begin;
+  mqtt_intv_cb on_auth_properties_begin;
+  mqtt_cb on_auth_end;
 };
 
 typedef enum mqtt_codec_state {
