@@ -1,15 +1,15 @@
 #include "mqtt_auth_decode.h"
+
 #include "../../_shared/mqtt_callbacks.h"
 #include "../../_shared/mqtt_header_decode.h"
 #include "../../_shared/mqtt_properties_emit.h"
 #include "../../types/intv/mqtt_intv_decode.h"
 
 static const uint64_t FLAG = 1u;
-static const uint64_t auth_allowed_properties =
-    (FLAG << (uint64_t)MQTT_PROPERTY_IDENTIFIER_AUTHENTICATION_METHOD) |
-    (FLAG << (uint64_t)MQTT_PROPERTY_IDENTIFIER_AUTHENTICATION_DATA) |
-    (FLAG << (uint64_t)MQTT_PROPERTY_IDENTIFIER_REASON_STRING) |
-    (FLAG << (uint64_t)MQTT_PROPERTY_IDENTIFIER_USER_PROPERTY);
+static const uint64_t auth_allowed_properties = (FLAG << (uint64_t)MQTT_PROPERTY_IDENTIFIER_AUTHENTICATION_METHOD) |
+                                                (FLAG << (uint64_t)MQTT_PROPERTY_IDENTIFIER_AUTHENTICATION_DATA) |
+                                                (FLAG << (uint64_t)MQTT_PROPERTY_IDENTIFIER_REASON_STRING) |
+                                                (FLAG << (uint64_t)MQTT_PROPERTY_IDENTIFIER_USER_PROPERTY);
 
 mqtt_result mqtt_auth_decode_reason_code(mqtt_codec *codec, mqtt_byte byte) {
   codec->decoder.packet.body.auth.reason_code = byte;

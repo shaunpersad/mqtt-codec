@@ -32,8 +32,7 @@ static const mqtt_decoder_state packet_type_to_state[16] = { NULL,
   mqtt_header_decode_first_byte,
   mqtt_header_decode_first_byte,
   mqtt_disconnect_decode_reason_code,
-  mqtt_auth_decode_reason_code
-};
+  mqtt_auth_decode_reason_code };
 
 static inline mqtt_result valid_header_flags(mqtt_codec *codec) {
   switch (codec->decoder.packet.header.type) {
@@ -160,7 +159,8 @@ mqtt_result mqtt_header_decode_remaining_length(mqtt_codec *codec, mqtt_byte byt
             return MQTT_RESULT_ERROR;
           }
           break;
-        default: break;
+        default:
+          break;
       }
       break;
     case MQTT_RESULT_ERROR:
