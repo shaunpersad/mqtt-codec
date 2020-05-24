@@ -14,7 +14,7 @@ mqtt_result mqtt_pubcomp_decode_packet_identifier(mqtt_codec *codec, mqtt_byte b
   mqtt_result result = mqtt_int2_decode(byte, &codec->decoder.int2_value, &codec->decoder.int2_length);
   if (result == MQTT_RESULT_DONE) {
     codec->decoder.packet.body.pubcomp.packet_identifier = codec->decoder.int2_value;
-    if (codec->encoder.send_quota < codec->encoder.declared_send_quota) {
+    if (codec->encoder.send_quota < codec->encoder.receive_maximum) {
       codec->encoder.send_quota++;
     }
     if (codec->decoder.packet.declared_remaining_length == 2 || codec->protocol_version == 4) {

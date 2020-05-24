@@ -31,7 +31,7 @@ mqtt_result mqtt_pubrec_decode_packet_identifier(mqtt_codec *codec, mqtt_byte by
 
 mqtt_result mqtt_pubrec_decode_reason_code(mqtt_codec *codec, mqtt_byte byte) {
   codec->decoder.packet.body.pubrec.reason_code = byte;
-  if ((byte >= MQTT_REASON_CODE_UNSPECIFIED_ERROR) && (codec->encoder.send_quota < codec->encoder.declared_send_quota)) {
+  if ((byte >= MQTT_REASON_CODE_UNSPECIFIED_ERROR) && (codec->encoder.send_quota < codec->encoder.receive_maximum)) {
     codec->encoder.send_quota++;
   }
   mqtt_result result = mqtt_callback(codec->settings->on_pubrec_begin, codec);

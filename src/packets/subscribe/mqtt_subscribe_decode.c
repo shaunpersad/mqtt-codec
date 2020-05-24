@@ -119,7 +119,10 @@ mqtt_result mqtt_subscribe_decode_subscription_options(mqtt_codec *codec, mqtt_b
   mqtt_result result = mqtt_subscription_options_callback(codec->settings->on_subscribe_subscription_options, codec, options);
   if (result == MQTT_RESULT_DONE) {
     if (codec->decoder.packet.remaining_length == 1) {
-      codec->decoder.state = mqtt_header_decode_first_byte;
+      result = mqtt_callback(codec->settings->on_subscribe_end, codec);
+      if (result == MQTT_RESULT_DONE) {
+        codec->decoder.state = mqtt_header_decode_first_byte;
+      }
     } else {
       codec->decoder.state = mqtt_subscribe_decode_topic_filter;
     }

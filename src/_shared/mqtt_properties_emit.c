@@ -155,20 +155,29 @@ mqtt_result mqtt_properties_emit(mqtt_codec *codec, mqtt_byte byte) {
       result = mqtt_int2_emit_valid(codec, byte, codec->settings->on_property_receive_maximum, int2_non_zero);
       if (result == MQTT_RESULT_DONE) {
         codec->encoder.send_quota = codec->decoder.int2_value;
-        codec->encoder.declared_send_quota = codec->decoder.int2_value;
+        codec->encoder.receive_maximum = codec->decoder.int2_value;
       }
       break;
     case MQTT_PROPERTY_IDENTIFIER_TOPIC_ALIAS_MAXIMUM:
       result = mqtt_int2_emit(codec, byte, codec->settings->on_property_topic_alias_maximum);
+      if (result == MQTT_RESULT_DONE) {
+        codec->encoder.topic_alias_maximum = codec->decoder.int2_value;
+      }
       break;
     case MQTT_PROPERTY_IDENTIFIER_TOPIC_ALIAS:
       result = mqtt_int2_emit_valid(codec, byte, codec->settings->on_property_topic_alias, int2_non_zero);
       break;
     case MQTT_PROPERTY_IDENTIFIER_MAXIMUM_QOS:
       result = mqtt_byte_boolean_emit(codec, byte, codec->settings->on_property_maximum_qos);
+      if (result == MQTT_RESULT_DONE) {
+        codec->encoder.maximum_qos = byte;
+      }
       break;
     case MQTT_PROPERTY_IDENTIFIER_RETAIN_AVAILABLE:
       result = mqtt_byte_boolean_emit(codec, byte, codec->settings->on_property_retain_available);
+      if (result == MQTT_RESULT_DONE) {
+        codec->encoder.retain_available = byte;
+      }
       break;
     case MQTT_PROPERTY_IDENTIFIER_USER_PROPERTY:
       result = mqtt_utf8_string_pair_emit(codec,
@@ -178,15 +187,27 @@ mqtt_result mqtt_properties_emit(mqtt_codec *codec, mqtt_byte byte) {
       break;
     case MQTT_PROPERTY_IDENTIFIER_MAXIMUM_PACKET_SIZE:
       result = mqtt_int4_emit_valid(codec, byte, codec->settings->on_property_maximum_packet_size, int4_non_zero);
+      if (result == MQTT_RESULT_DONE) {
+        codec->encoder.maximum_packet_size = codec->decoder.int4_value;
+      }
       break;
     case MQTT_PROPERTY_IDENTIFIER_WILDCARD_SUBSCRIPTION_AVAILABLE:
       result = mqtt_byte_boolean_emit(codec, byte, codec->settings->on_property_wildcard_subscription_available);
+      if (result == MQTT_RESULT_DONE) {
+        codec->encoder.wildcard_subscription_available = byte;
+      }
       break;
     case MQTT_PROPERTY_IDENTIFIER_SUBSCRIPTION_IDENTIFIER_AVAILABLE:
       result = mqtt_byte_boolean_emit(codec, byte, codec->settings->on_property_subscription_identifier_available);
+      if (result == MQTT_RESULT_DONE) {
+        codec->encoder.subscription_identifiers_available = byte;
+      }
       break;
     case MQTT_PROPERTY_IDENTIFIER_SHARED_SUBSCRIPTION_AVAILABLE:
       result = mqtt_byte_boolean_emit(codec, byte, codec->settings->on_property_shared_subscription_available);
+      if (result == MQTT_RESULT_DONE) {
+        codec->encoder.shared_subscription_available = byte;
+      }
       break;
     default:
       codec->decoder.reason_code = MQTT_REASON_CODE_MALFORMED_PACKET;

@@ -39,6 +39,9 @@ typedef unsigned __int64 uint64_t;
 #ifndef MQTT_MAX_RECEIVE_MAXIMUM
 #define MQTT_MAX_RECEIVE_MAXIMUM MQTT_MAX_INT2
 #endif
+#ifndef MQTT_MAX_TOPIC_ALIAS_MAXIMUM
+#define MQTT_MAX_TOPIC_ALIAS_MAXIMUM MQTT_MAX_INT2
+#endif
 
 /**
  * FUNCTION RESULTS
@@ -119,13 +122,7 @@ typedef enum mqtt_reason_code {
   MQTT_REASON_CODE_CONNECTION_RATE_EXCEEDED = 0x9Fu,
   MQTT_REASON_CODE_MAXIMUM_CONNECT_TIME = 0xA0u,
   MQTT_REASON_CODE_SUBSCRIPTION_IDENTIFIERS_NOT_SUPPORTED = 0xA1u,
-  MQTT_REASON_CODE_WILDCARD_SUBSCRIPTIONS_NOT_SUPPORTED = 0xA2u,
-  MQTT_4_RETURN_CODE_CONNECTION_ACCEPTED = 0x00u,
-  MQTT_4_RETURN_CODE_UNACCEPTABLE_PROTOCOL_VERSION = 0x01u,
-  MQTT_4_RETURN_CODE_IDENTIFIER_REJECTED = 0x02u,
-  MQTT_4_RETURN_CODE_SERVER_UNAVAILABLE = 0x03u,
-  MQTT_4_RETURN_CODE_BAD_USERNAME_OR_PASSWORD = 0x04u,
-  MQTT_4_RETURN_CODE_NOT_AUTHORIZED = 0x05u
+  MQTT_REASON_CODE_WILDCARD_SUBSCRIPTIONS_NOT_SUPPORTED = 0xA2u
 } mqtt_reason_code;
 
 /**
@@ -216,8 +213,7 @@ typedef struct {
     unsigned int dup : 1;
     unsigned int qos : 2;
     unsigned int retain : 1;
-  } flags; // these flags come from the fixed header, but are saved here instead
-           // for clarity
+  } flags; // these flags come from the fixed header, but are saved here for consistency
 } mqtt_publish_packet;
 
 typedef struct {
@@ -252,6 +248,10 @@ typedef struct {
 } mqtt_subscription_options;
 
 typedef struct {
+  mqtt_int2 packet_identifier;
+} mqtt_suback_packet;
+
+typedef struct {
   struct {
     mqtt_packet_type type : 4;
     unsigned int flags : 4;
@@ -267,6 +267,7 @@ typedef struct {
     mqtt_pubrel_packet pubrel;
     mqtt_pubcomp_packet pubcomp;
     mqtt_subscribe_packet subscribe;
+    mqtt_suback_packet suback;
   } body;
 } mqtt_packet;
 
@@ -370,6 +371,11 @@ struct mqtt_codec_settings {
   mqtt_utf8_string_cb on_subscribe_topic_filter;
   mqtt_subscription_options_cb on_subscribe_subscription_options;
   mqtt_cb on_subscribe_end;
+
+  mqtt_cb on_suback_begin;
+  mqtt_intv_cb on_suback_properties_begin;
+  mqtt_byte_cb on_suback_reason_code;
+  mqtt_cb on_suback_end;
 };
 
 typedef enum mqtt_codec_state {
@@ -433,7 +439,14 @@ struct mqtt_codec {
   } decoder;
   struct {
     mqtt_int2 send_quota;
-    mqtt_int2 declared_send_quota;
+    mqtt_int2 receive_maximum;
+    mqtt_int4 maximum_packet_size;
+    mqtt_int2 topic_alias_maximum;
+    mqtt_byte maximum_qos: 2;
+    unsigned int retain_available: 1;
+    unsigned int wildcard_subscription_available: 1;
+    unsigned int subscription_identifiers_available: 1;
+    unsigned int shared_subscription_available: 1;
   } encoder;
 };
 

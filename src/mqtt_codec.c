@@ -17,7 +17,14 @@ void mqtt_codec_init(mqtt_codec *codec, mqtt_codec_settings *settings, void *con
   }
 
   codec->encoder.send_quota = MQTT_MAX_RECEIVE_MAXIMUM;
-  codec->encoder.declared_send_quota = MQTT_MAX_RECEIVE_MAXIMUM;
+  codec->encoder.receive_maximum = MQTT_MAX_RECEIVE_MAXIMUM;
+  codec->encoder.topic_alias_maximum = MQTT_MAX_TOPIC_ALIAS_MAXIMUM;
+  codec->encoder.maximum_packet_size = MQTT_MAX_PACKET_SIZE;
+  codec->encoder.maximum_qos = 2;
+  codec->encoder.retain_available = 1;
+  codec->encoder.wildcard_subscription_available = 1;
+  codec->encoder.subscription_identifiers_available = 1;
+  codec->encoder.shared_subscription_available = 1;
 
   codec->decoder.state = mqtt_header_decode_first_byte;
   codec->settings = settings;
