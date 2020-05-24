@@ -9,6 +9,7 @@
 #include "../packets/pubrel/mqtt_pubrel_decode.h"
 #include "../packets/suback/mqtt_suback_decode.h"
 #include "../packets/subscribe/mqtt_subscribe_decode.h"
+#include "../packets/unsubscribe/mqtt_unsubscribe_decode.h"
 #include "../types/intv/mqtt_intv_decode.h"
 #include "mqtt_callbacks.h"
 #include "string.h"
@@ -22,7 +23,9 @@ static const mqtt_decoder_state packet_type_to_state[16] = { NULL,
   mqtt_pubrel_decode_packet_identifier,
   mqtt_pubcomp_decode_packet_identifier,
   mqtt_subscribe_decode_packet_identifier,
-  mqtt_suback_decode_packet_identifier };
+  mqtt_suback_decode_packet_identifier,
+  mqtt_unsubscribe_decode_packet_identifier
+};
 
 static inline mqtt_result valid_header_flags(mqtt_codec *codec) {
   switch (codec->decoder.packet.header.type) {
