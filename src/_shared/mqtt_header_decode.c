@@ -13,8 +13,7 @@
 #include "mqtt_callbacks.h"
 #include "string.h"
 
-static const mqtt_decoder_state packet_type_to_state[16] = {
-  NULL,
+static const mqtt_decoder_state packet_type_to_state[16] = { NULL,
   mqtt_connect_decode_protocol_name,
   mqtt_connack_decode_acknowledge_flags,
   mqtt_publish_decode_topic_name,
@@ -23,8 +22,7 @@ static const mqtt_decoder_state packet_type_to_state[16] = {
   mqtt_pubrel_decode_packet_identifier,
   mqtt_pubcomp_decode_packet_identifier,
   mqtt_subscribe_decode_packet_identifier,
-  mqtt_suback_decode_packet_identifier
-};
+  mqtt_suback_decode_packet_identifier };
 
 static inline mqtt_result valid_header_flags(mqtt_codec *codec) {
   switch (codec->decoder.packet.header.type) {

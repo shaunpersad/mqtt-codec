@@ -1,4 +1,5 @@
 #include "mqtt_util_bitset.h"
+
 #include <math.h>
 
 static const int BITSET_UNIT_SIZE = 64;

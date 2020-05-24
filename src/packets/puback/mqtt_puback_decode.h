@@ -11,7 +11,6 @@ mqtt_result mqtt_puback_decode_reason_code(mqtt_codec *codec, mqtt_byte byte);
 mqtt_result mqtt_puback_decode_properties_length(mqtt_codec *codec, mqtt_byte byte);
 mqtt_result mqtt_puback_decode_properties(mqtt_codec *codec, mqtt_byte byte);
 
-
 #ifdef __cplusplus
 }
 #endif

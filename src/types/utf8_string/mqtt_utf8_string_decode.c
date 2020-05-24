@@ -176,33 +176,34 @@ mqtt_result mqtt_topic_filter_decode(mqtt_byte byte,
   return result;
 }
 
-mqtt_result mqtt_utf8_string_emit(mqtt_codec *codec, mqtt_byte byte, mqtt_utf8_string_cb cb, mqtt_utf8_string_type type) {
+mqtt_result mqtt_utf8_string_emit(
+    mqtt_codec *codec, mqtt_byte byte, mqtt_utf8_string_cb cb, mqtt_utf8_string_type type) {
   mqtt_result result = MQTT_RESULT_IGNORE;
   switch (type) {
     case MQTT_UTF8_STRING_TYPE_TOPIC_NAME:
       result = mqtt_topic_name_decode(byte,
-                                      &codec->decoder.binary_total_size,
-                                      &codec->decoder.binary_total_size_length,
-                                      &codec->decoder.binary_length,
-                                      &codec->decoder.utf8_state,
-                                      &codec->decoder.utf8_code_point);
+          &codec->decoder.binary_total_size,
+          &codec->decoder.binary_total_size_length,
+          &codec->decoder.binary_length,
+          &codec->decoder.utf8_state,
+          &codec->decoder.utf8_code_point);
       break;
     case MQTT_UTF8_STRING_TYPE_TOPIC_FILTER:
       result = mqtt_topic_filter_decode(byte,
-                                        &codec->decoder.binary_total_size,
-                                        &codec->decoder.binary_total_size_length,
-                                        &codec->decoder.binary_length,
-                                        &codec->decoder.utf8_state,
-                                        &codec->decoder.utf8_code_point,
-                                        &codec->decoder.last_utf8_code_point);
+          &codec->decoder.binary_total_size,
+          &codec->decoder.binary_total_size_length,
+          &codec->decoder.binary_length,
+          &codec->decoder.utf8_state,
+          &codec->decoder.utf8_code_point,
+          &codec->decoder.last_utf8_code_point);
       break;
     default:
       result = mqtt_utf8_string_decode(byte,
-                                       &codec->decoder.binary_total_size,
-                                       &codec->decoder.binary_total_size_length,
-                                       &codec->decoder.binary_length,
-                                       &codec->decoder.utf8_state,
-                                       &codec->decoder.utf8_code_point);
+          &codec->decoder.binary_total_size,
+          &codec->decoder.binary_total_size_length,
+          &codec->decoder.binary_length,
+          &codec->decoder.utf8_state,
+          &codec->decoder.utf8_code_point);
       break;
   }
 

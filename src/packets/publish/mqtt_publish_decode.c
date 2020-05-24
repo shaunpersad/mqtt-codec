@@ -20,7 +20,8 @@ static const uint64_t publish_allowed_properties =
     (FLAG << (uint64_t)MQTT_PROPERTY_IDENTIFIER_CONTENT_TYPE);
 
 mqtt_result mqtt_publish_decode_topic_name(mqtt_codec *codec, mqtt_byte byte) {
-  mqtt_result result = mqtt_utf8_string_emit(codec, byte, codec->settings->on_publish_topic_name, MQTT_UTF8_STRING_TYPE_TOPIC_NAME);
+  mqtt_result result =
+      mqtt_utf8_string_emit(codec, byte, codec->settings->on_publish_topic_name, MQTT_UTF8_STRING_TYPE_TOPIC_NAME);
   if (result == MQTT_RESULT_DONE) {
     if (codec->decoder.packet.body.publish.flags.qos > 0) {
       codec->decoder.state = mqtt_publish_decode_packet_identifier;

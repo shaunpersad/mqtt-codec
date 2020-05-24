@@ -63,8 +63,8 @@ mqtt_result mqtt_connect_decode_flags(mqtt_codec *codec, mqtt_byte byte) {
   codec->decoder.packet.body.connect.flags.will = (byte & (mqtt_byte)0x4u) >> 2;         // 100
   codec->decoder.packet.body.connect.flags.will_qos = (byte & (mqtt_byte)0x18u) >> 3;    // 11000
   codec->decoder.packet.body.connect.flags.will_retain = (byte & (mqtt_byte)0x20u) >> 5; // 100000
-  codec->decoder.packet.body.connect.flags.password = (byte & (mqtt_byte)0x40u) >> 6;   // 1000000
-  codec->decoder.packet.body.connect.flags.username = (byte & (mqtt_byte)0x80u) >> 7;   // 10000000
+  codec->decoder.packet.body.connect.flags.password = (byte & (mqtt_byte)0x40u) >> 6;    // 1000000
+  codec->decoder.packet.body.connect.flags.username = (byte & (mqtt_byte)0x80u) >> 7;    // 10000000
   if ((codec->decoder.packet.body.connect.flags.will == 0u &&
           (codec->decoder.packet.body.connect.flags.will_qos != 0u ||
               codec->decoder.packet.body.connect.flags.will_retain != 0u)) ||
@@ -125,7 +125,8 @@ mqtt_result mqtt_connect_decode_properties(mqtt_codec *codec, mqtt_byte byte) {
 }
 
 mqtt_result mqtt_connect_decode_client_identifier(mqtt_codec *codec, mqtt_byte byte) {
-  mqtt_result result = mqtt_utf8_string_emit(codec, byte, codec->settings->on_connect_payload_client_identifier, MQTT_UTF8_STRING_TYPE_NONE);
+  mqtt_result result = mqtt_utf8_string_emit(
+      codec, byte, codec->settings->on_connect_payload_client_identifier, MQTT_UTF8_STRING_TYPE_NONE);
   if (result == MQTT_RESULT_DONE) {
     if (codec->decoder.packet.body.connect.flags.will) {
       switch (codec->protocol_version) {
@@ -180,7 +181,8 @@ mqtt_result mqtt_connect_decode_will_properties(mqtt_codec *codec, mqtt_byte byt
 }
 
 mqtt_result mqtt_connect_decode_will_topic(mqtt_codec *codec, mqtt_byte byte) {
-  mqtt_result result = mqtt_utf8_string_emit(codec, byte, codec->settings->on_connect_payload_will_topic, MQTT_UTF8_STRING_TYPE_TOPIC_NAME);
+  mqtt_result result = mqtt_utf8_string_emit(
+      codec, byte, codec->settings->on_connect_payload_will_topic, MQTT_UTF8_STRING_TYPE_TOPIC_NAME);
   if (result == MQTT_RESULT_DONE) {
     codec->decoder.state = mqtt_connect_decode_will_payload;
   }
@@ -205,7 +207,8 @@ mqtt_result mqtt_connect_decode_will_payload(mqtt_codec *codec, mqtt_byte byte) 
 }
 
 mqtt_result mqtt_connect_decode_username(mqtt_codec *codec, mqtt_byte byte) {
-  mqtt_result result = mqtt_utf8_string_emit(codec, byte, codec->settings->on_connect_payload_username, MQTT_UTF8_STRING_TYPE_NONE);
+  mqtt_result result =
+      mqtt_utf8_string_emit(codec, byte, codec->settings->on_connect_payload_username, MQTT_UTF8_STRING_TYPE_NONE);
   if (result == MQTT_RESULT_DONE) {
     if (codec->decoder.packet.body.connect.flags.password) {
       codec->decoder.state = mqtt_connect_decode_password;

@@ -107,10 +107,12 @@ mqtt_result mqtt_properties_emit(mqtt_codec *codec, mqtt_byte byte) {
       result = mqtt_int4_emit(codec, byte, codec->settings->on_property_message_expiry_interval);
       break;
     case MQTT_PROPERTY_IDENTIFIER_CONTENT_TYPE:
-      result = mqtt_utf8_string_emit(codec, byte, codec->settings->on_property_content_type, MQTT_UTF8_STRING_TYPE_NONE);
+      result =
+          mqtt_utf8_string_emit(codec, byte, codec->settings->on_property_content_type, MQTT_UTF8_STRING_TYPE_NONE);
       break;
     case MQTT_PROPERTY_IDENTIFIER_RESPONSE_TOPIC:
-      result = mqtt_utf8_string_emit(codec, byte, codec->settings->on_property_response_topic, MQTT_UTF8_STRING_TYPE_TOPIC_NAME);
+      result = mqtt_utf8_string_emit(
+          codec, byte, codec->settings->on_property_response_topic, MQTT_UTF8_STRING_TYPE_TOPIC_NAME);
       break;
     case MQTT_PROPERTY_IDENTIFIER_CORRELATION_DATA:
       result = mqtt_binary_emit(codec, byte, codec->settings->on_property_correlation_data);
@@ -122,13 +124,15 @@ mqtt_result mqtt_properties_emit(mqtt_codec *codec, mqtt_byte byte) {
       result = mqtt_int4_emit(codec, byte, codec->settings->on_property_session_expiry_interval);
       break;
     case MQTT_PROPERTY_IDENTIFIER_ASSIGNED_CLIENT_IDENTIFIER:
-      result = mqtt_utf8_string_emit(codec, byte, codec->settings->on_property_assigned_client_identifier, MQTT_UTF8_STRING_TYPE_NONE);
+      result = mqtt_utf8_string_emit(
+          codec, byte, codec->settings->on_property_assigned_client_identifier, MQTT_UTF8_STRING_TYPE_NONE);
       break;
     case MQTT_PROPERTY_IDENTIFIER_SERVER_KEEP_ALIVE:
       result = mqtt_int2_emit(codec, byte, codec->settings->on_property_server_keep_alive);
       break;
     case MQTT_PROPERTY_IDENTIFIER_AUTHENTICATION_METHOD:
-      result = mqtt_utf8_string_emit(codec, byte, codec->settings->on_property_authentication_method, MQTT_UTF8_STRING_TYPE_NONE);
+      result = mqtt_utf8_string_emit(
+          codec, byte, codec->settings->on_property_authentication_method, MQTT_UTF8_STRING_TYPE_NONE);
       break;
     case MQTT_PROPERTY_IDENTIFIER_AUTHENTICATION_DATA:
       result = mqtt_binary_emit(codec, byte, codec->settings->on_property_authentication_data);
@@ -143,13 +147,16 @@ mqtt_result mqtt_properties_emit(mqtt_codec *codec, mqtt_byte byte) {
       result = mqtt_byte_boolean_emit(codec, byte, codec->settings->on_property_request_response_information);
       break;
     case MQTT_PROPERTY_IDENTIFIER_RESPONSE_INFORMATION:
-      result = mqtt_utf8_string_emit(codec, byte, codec->settings->on_property_response_information, MQTT_UTF8_STRING_TYPE_NONE);
+      result = mqtt_utf8_string_emit(
+          codec, byte, codec->settings->on_property_response_information, MQTT_UTF8_STRING_TYPE_NONE);
       break;
     case MQTT_PROPERTY_IDENTIFIER_SERVER_REFERENCE:
-      result = mqtt_utf8_string_emit(codec, byte, codec->settings->on_property_server_reference, MQTT_UTF8_STRING_TYPE_NONE);
+      result =
+          mqtt_utf8_string_emit(codec, byte, codec->settings->on_property_server_reference, MQTT_UTF8_STRING_TYPE_NONE);
       break;
     case MQTT_PROPERTY_IDENTIFIER_REASON_STRING:
-      result = mqtt_utf8_string_emit(codec, byte, codec->settings->on_property_reason_string, MQTT_UTF8_STRING_TYPE_NONE);
+      result =
+          mqtt_utf8_string_emit(codec, byte, codec->settings->on_property_reason_string, MQTT_UTF8_STRING_TYPE_NONE);
       break;
     case MQTT_PROPERTY_IDENTIFIER_RECEIVE_MAXIMUM:
       result = mqtt_int2_emit_valid(codec, byte, codec->settings->on_property_receive_maximum, int2_non_zero);

@@ -4,8 +4,9 @@
 extern "C" {
 #endif
 
-#include <sys/types.h>
 #include "./_util/mqtt_util_bitset.h"
+
+#include <sys/types.h>
 
 #if defined(_WIN32) && !defined(__MINGW32__) && (!defined(_MSC_VER) || _MSC_VER < 1600) && !defined(__WINE__)
 #include <BaseTsd.h>
@@ -241,10 +242,10 @@ typedef struct {
 } mqtt_subscribe_packet;
 
 typedef struct {
-  unsigned int retain_handling: 2;
-  unsigned int retain_as_published: 1;
-  unsigned int no_local: 1;
-  unsigned int qos: 2;
+  unsigned int retain_handling : 2;
+  unsigned int retain_as_published : 1;
+  unsigned int no_local : 1;
+  unsigned int qos : 2;
 } mqtt_subscription_options;
 
 typedef struct {
@@ -434,7 +435,7 @@ struct mqtt_codec {
     uint64_t allowed_properties;
 
     // subscription state
-    int shared_subscription: 1;
+    int shared_subscription : 1;
 
   } decoder;
   struct {
@@ -442,11 +443,11 @@ struct mqtt_codec {
     mqtt_int2 receive_maximum;
     mqtt_int4 maximum_packet_size;
     mqtt_int2 topic_alias_maximum;
-    mqtt_byte maximum_qos: 2;
-    unsigned int retain_available: 1;
-    unsigned int wildcard_subscription_available: 1;
-    unsigned int subscription_identifiers_available: 1;
-    unsigned int shared_subscription_available: 1;
+    mqtt_byte maximum_qos : 2;
+    unsigned int retain_available : 1;
+    unsigned int wildcard_subscription_available : 1;
+    unsigned int subscription_identifiers_available : 1;
+    unsigned int shared_subscription_available : 1;
   } encoder;
 };
 

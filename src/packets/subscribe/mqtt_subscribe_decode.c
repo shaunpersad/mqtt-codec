@@ -65,7 +65,8 @@ mqtt_result mqtt_subscribe_decode_properties(mqtt_codec *codec, mqtt_byte byte) 
 }
 
 mqtt_result mqtt_subscribe_decode_topic_filter(mqtt_codec *codec, mqtt_byte byte) {
-  mqtt_result result = mqtt_utf8_string_emit(codec, byte, codec->settings->on_subscribe_topic_filter, MQTT_UTF8_STRING_TYPE_TOPIC_FILTER);
+  mqtt_result result = mqtt_utf8_string_emit(
+      codec, byte, codec->settings->on_subscribe_topic_filter, MQTT_UTF8_STRING_TYPE_TOPIC_FILTER);
   switch (result) {
     case MQTT_RESULT_DONE:
       codec->decoder.state = mqtt_subscribe_decode_subscription_options;
@@ -96,14 +97,15 @@ mqtt_result mqtt_subscribe_decode_topic_filter(mqtt_codec *codec, mqtt_byte byte
       }
       break;
     default:
-       break;
+      break;
   }
   return result;
 }
 
 mqtt_result mqtt_subscribe_decode_subscription_options(mqtt_codec *codec, mqtt_byte byte) {
-  mqtt_subscription_options options = {0};
-  if ((codec->protocol_version == 5 && (byte & 0xC0u)) || (codec->protocol_version == 4 && (byte & 0xFCu))) { // last 2 or last 6
+  mqtt_subscription_options options = { 0 };
+  if ((codec->protocol_version == 5 && (byte & 0xC0u)) ||
+      (codec->protocol_version == 4 && (byte & 0xFCu))) { // last 2 or last 6
     codec->decoder.reason_code = MQTT_REASON_CODE_MALFORMED_PACKET;
     return MQTT_RESULT_ERROR;
   }
@@ -112,11 +114,13 @@ mqtt_result mqtt_subscribe_decode_subscription_options(mqtt_codec *codec, mqtt_b
   options.retain_as_published = (byte & 0x8u) >> 3u;
   options.retain_handling = (byte & 0x30u) >> 4u;
 
-  if (options.qos == 3u || (options.no_local == 1u && codec->decoder.shared_subscription) || options.retain_handling == 3u) {
+  if (options.qos == 3u || (options.no_local == 1u && codec->decoder.shared_subscription) ||
+      options.retain_handling == 3u) {
     codec->decoder.reason_code = MQTT_REASON_CODE_PROTOCOL_ERROR;
     return MQTT_RESULT_ERROR;
   }
-  mqtt_result result = mqtt_subscription_options_callback(codec->settings->on_subscribe_subscription_options, codec, options);
+  mqtt_result result =
+      mqtt_subscription_options_callback(codec->settings->on_subscribe_subscription_options, codec, options);
   if (result == MQTT_RESULT_DONE) {
     if (codec->decoder.packet.remaining_length == 1) {
       result = mqtt_callback(codec->settings->on_subscribe_end, codec);
