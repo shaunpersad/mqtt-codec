@@ -1,0 +1,128 @@
+#include "mqtt_subscribe_decode.h"
+
+#include "../../_shared/mqtt_callbacks.h"
+#include "../../_shared/mqtt_header_decode.h"
+#include "../../_shared/mqtt_properties_emit.h"
+#include "../../types/int2/mqtt_int2_decode.h"
+#include "../../types/intv/mqtt_intv_decode.h"
+#include "../../types/utf8_string/mqtt_utf8_string_decode.h"
+
+static const uint64_t FLAG = 1u;
+static const uint64_t subscribe_allowed_properties =
+    (FLAG << (uint64_t)MQTT_PROPERTY_IDENTIFIER_SUBSCRIPTION_IDENTIFIER) |
+    (FLAG << (uint64_t)MQTT_PROPERTY_IDENTIFIER_USER_PROPERTY);
+
+mqtt_result mqtt_subscribe_decode_packet_identifier(mqtt_codec *codec, mqtt_byte byte) {
+  mqtt_result result = mqtt_int2_decode(byte, &codec->decoder.int2_value, &codec->decoder.int2_length);
+  if (result == MQTT_RESULT_DONE) {
+    codec->decoder.packet.body.subscribe.packet_identifier = codec->decoder.int2_value;
+    result = mqtt_callback(codec->settings->on_subscribe_begin, codec);
+    if (result == MQTT_RESULT_DONE) {
+      if (codec->protocol_version == 5) {
+        codec->decoder.state = mqtt_subscribe_decode_properties_length;
+      } else if (codec->decoder.packet.remaining_length > 1) {
+        codec->decoder.state = mqtt_subscribe_decode_topic_filter;
+      } else {
+        codec->decoder.reason_code = MQTT_REASON_CODE_PROTOCOL_ERROR;
+        return MQTT_RESULT_ERROR;
+      }
+    }
+  }
+  return result;
+}
+
+mqtt_result mqtt_subscribe_decode_properties_length(mqtt_codec *codec, mqtt_byte byte) {
+  mqtt_result result = mqtt_intv_decode(byte, &codec->decoder.intv_value, &codec->decoder.intv_length);
+  if (result == MQTT_RESULT_DONE) {
+    codec->decoder.properties_length = codec->decoder.intv_value;
+    if (codec->decoder.properties_length > 0) {
+      result = mqtt_intv_callback(codec->settings->on_subscribe_properties_begin, codec, codec->decoder.intv_value);
+      if (result == MQTT_RESULT_DONE) {
+        codec->decoder.allowed_properties = subscribe_allowed_properties;
+        codec->decoder.state = mqtt_subscribe_decode_properties;
+      }
+    } else if (codec->decoder.packet.remaining_length > 1) {
+      codec->decoder.state = mqtt_subscribe_decode_topic_filter;
+    } else {
+      codec->decoder.reason_code = MQTT_REASON_CODE_PROTOCOL_ERROR;
+      return MQTT_RESULT_ERROR;
+    }
+  }
+  return result;
+}
+
+mqtt_result mqtt_subscribe_decode_properties(mqtt_codec *codec, mqtt_byte byte) {
+  mqtt_result result = mqtt_properties_emit(codec, byte);
+  if (result == MQTT_RESULT_DONE) {
+    if (codec->decoder.packet.remaining_length > 1) {
+      codec->decoder.state = mqtt_subscribe_decode_topic_filter;
+    } else {
+      codec->decoder.reason_code = MQTT_REASON_CODE_PROTOCOL_ERROR;
+      return MQTT_RESULT_ERROR;
+    }
+  }
+  return result;
+}
+
+mqtt_result mqtt_subscribe_decode_topic_filter(mqtt_codec *codec, mqtt_byte byte) {
+  mqtt_result result = mqtt_utf8_string_emit(codec, byte, codec->settings->on_subscribe_topic_filter, MQTT_UTF8_STRING_TYPE_TOPIC_FILTER);
+  switch (result) {
+    case MQTT_RESULT_DONE:
+      codec->decoder.state = mqtt_subscribe_decode_subscription_options;
+      // intentional fall-through
+    case MQTT_RESULT_CONTINUE:
+      switch (codec->decoder.binary_length) {
+        case 3:
+          codec->decoder.shared_subscription = codec->protocol_version == 5 && byte == '$';
+          break;
+        case 4:
+          codec->decoder.shared_subscription = codec->decoder.shared_subscription && byte == 's';
+          break;
+        case 5:
+          codec->decoder.shared_subscription = codec->decoder.shared_subscription && byte == 'h';
+          break;
+        case 6:
+          codec->decoder.shared_subscription = codec->decoder.shared_subscription && byte == 'a';
+          break;
+        case 7:
+          codec->decoder.shared_subscription = codec->decoder.shared_subscription && byte == 'r';
+          break;
+        case 8:
+          codec->decoder.shared_subscription = codec->decoder.shared_subscription && byte == 'e';
+          break;
+        case 9:
+          codec->decoder.shared_subscription = codec->decoder.shared_subscription && byte == '/';
+          break;
+      }
+      break;
+    default:
+       break;
+  }
+  return result;
+}
+
+mqtt_result mqtt_subscribe_decode_subscription_options(mqtt_codec *codec, mqtt_byte byte) {
+  mqtt_subscription_options options = {0};
+  if ((codec->protocol_version == 5 && (byte & 0xC0u)) || (codec->protocol_version == 4 && (byte & 0xFCu))) { // last 2 or last 6
+    codec->decoder.reason_code = MQTT_REASON_CODE_MALFORMED_PACKET;
+    return MQTT_RESULT_ERROR;
+  }
+  options.qos = byte & 0x3u;
+  options.no_local = (byte & 0x4u) >> 2u;
+  options.retain_as_published = (byte & 0x8u) >> 3u;
+  options.retain_handling = (byte & 0x30u) >> 4u;
+
+  if (options.qos == 3u || (options.no_local == 1u && codec->decoder.shared_subscription) || options.retain_handling == 3u) {
+    codec->decoder.reason_code = MQTT_REASON_CODE_PROTOCOL_ERROR;
+    return MQTT_RESULT_ERROR;
+  }
+  mqtt_result result = mqtt_subscription_options_callback(codec->settings->on_subscribe_subscription_options, codec, options);
+  if (result == MQTT_RESULT_DONE) {
+    if (codec->decoder.packet.remaining_length == 1) {
+      codec->decoder.state = mqtt_header_decode_first_byte;
+    } else {
+      codec->decoder.state = mqtt_subscribe_decode_topic_filter;
+    }
+  }
+  return result;
+}

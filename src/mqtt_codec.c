@@ -15,16 +15,9 @@ void mqtt_codec_init(mqtt_codec *codec, mqtt_codec_settings *settings, void *con
   if (!settings->receive_maximum || settings->receive_maximum > MQTT_MAX_RECEIVE_MAXIMUM) {
     settings->receive_maximum = MQTT_MAX_RECEIVE_MAXIMUM;
   }
-  if (!settings->send_maximum || settings->send_maximum > MQTT_MAX_SEND_MAXIMUM) {
-    settings->send_maximum = MQTT_MAX_SEND_MAXIMUM;
-  }
-  codec->decoder.packet_identifiers.units = codec->decoder.identifier_units;
-  codec->decoder.packet_identifiers.num_units = MQTT_MAX_RECEIVE_MAXIMUM / 64 + (MQTT_MAX_RECEIVE_MAXIMUM % 64 != 0);
-  codec->decoder.packet_identifiers.length = 0;
 
-  codec->encoder.packet_identifiers.units = codec->encoder.identifier_units;
-  codec->encoder.packet_identifiers.num_units = MQTT_MAX_SEND_MAXIMUM / 64 + (MQTT_MAX_SEND_MAXIMUM % 64 != 0);
-  codec->encoder.packet_identifiers.length = 0;
+  codec->encoder.send_quota = MQTT_MAX_RECEIVE_MAXIMUM;
+  codec->encoder.declared_send_quota = MQTT_MAX_RECEIVE_MAXIMUM;
 
   codec->decoder.state = mqtt_header_decode_first_byte;
   codec->settings = settings;

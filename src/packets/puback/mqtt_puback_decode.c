@@ -14,8 +14,10 @@ static const uint64_t puback_allowed_properties =
 mqtt_result mqtt_puback_decode_packet_identifier(mqtt_codec *codec, mqtt_byte byte) {
   mqtt_result result = mqtt_int2_decode(byte, &codec->decoder.int2_value, &codec->decoder.int2_length);
   if (result == MQTT_RESULT_DONE) {
-    mqtt_util_bitset_remove(&codec->encoder.packet_identifiers, codec->decoder.int2_value);
     codec->decoder.packet.body.puback.packet_identifier = codec->decoder.int2_value;
+    if (codec->encoder.send_quota < codec->encoder.declared_send_quota) {
+      codec->encoder.send_quota++;
+    }
     if (codec->decoder.packet.declared_remaining_length == 2 || codec->protocol_version == 4) {
       result = mqtt_callback(codec->settings->on_puback_begin, codec);
       if (result == MQTT_RESULT_DONE) {

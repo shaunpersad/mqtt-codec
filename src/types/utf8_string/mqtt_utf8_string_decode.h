@@ -6,6 +6,12 @@ extern "C" {
 
 #include "../../mqtt_defs.h"
 
+typedef enum mqtt_utf8_string_type {
+  MQTT_UTF8_STRING_TYPE_NONE,
+  MQTT_UTF8_STRING_TYPE_TOPIC_NAME,
+  MQTT_UTF8_STRING_TYPE_TOPIC_FILTER
+} mqtt_utf8_string_type;
+
 mqtt_result mqtt_utf8_string_decode(mqtt_byte byte,
     mqtt_int2 *total_size,
     uint8_t *total_size_length,
@@ -25,7 +31,7 @@ mqtt_result mqtt_topic_filter_decode(mqtt_byte byte,
     uint32_t *utf8_state,
     mqtt_utf8_code_point *utf8_code_point,
     mqtt_utf8_code_point *last_utf8_code_point);
-mqtt_result mqtt_utf8_string_emit(mqtt_codec *codec, mqtt_byte byte, mqtt_utf8_string_cb cb, int is_topic_name);
+mqtt_result mqtt_utf8_string_emit(mqtt_codec *codec, mqtt_byte byte, mqtt_utf8_string_cb cb, mqtt_utf8_string_type type);
 
 #ifdef __cplusplus
 }

@@ -15,6 +15,8 @@ mqtt_result mqtt_binary_callback(
 mqtt_result mqtt_utf8_string_callback(
     mqtt_utf8_string_cb cb, mqtt_codec *codec, const mqtt_byte *at, mqtt_int2 length, mqtt_int2 total_length);
 mqtt_result mqtt_callback(mqtt_cb cb, mqtt_codec *codec);
+mqtt_result mqtt_subscription_options_callback(mqtt_subscription_options_cb cb, mqtt_codec *codec, mqtt_subscription_options options);
+
 
 #ifdef __cplusplus
 }

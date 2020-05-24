@@ -51,3 +51,11 @@ mqtt_result mqtt_callback(mqtt_cb cb, mqtt_codec *codec) {
   }
   return MQTT_RESULT_DONE;
 }
+
+mqtt_result mqtt_subscription_options_callback(mqtt_subscription_options_cb cb, mqtt_codec *codec, mqtt_subscription_options options) {
+  if (cb && cb(codec, options) != MQTT_RESULT_DONE) {
+    codec->decoder.reason_code = MQTT_REASON_CODE_IMPLEMENTATION_SPECIFIC_ERROR;
+    return MQTT_RESULT_ERROR;
+  }
+  return MQTT_RESULT_DONE;
+}

@@ -37,10 +37,7 @@ typedef unsigned __int64 uint64_t;
 #define MQTT_MAX_PACKET_SIZE (MQTT_MAX_INTV + 4 + 1) // + 4 for remaining length + 1 for type
 #endif
 #ifndef MQTT_MAX_RECEIVE_MAXIMUM
-#define MQTT_MAX_RECEIVE_MAXIMUM 8
-#endif
-#ifndef MQTT_MAX_SEND_MAXIMUM
-#define MQTT_MAX_SEND_MAXIMUM 8
+#define MQTT_MAX_RECEIVE_MAXIMUM MQTT_MAX_INT2
 #endif
 
 /**
@@ -234,6 +231,27 @@ typedef struct {
 } mqtt_pubrec_packet;
 
 typedef struct {
+  mqtt_int2 packet_identifier;
+  enum mqtt_reason_code reason_code;
+} mqtt_pubrel_packet;
+
+typedef struct {
+  mqtt_int2 packet_identifier;
+  enum mqtt_reason_code reason_code;
+} mqtt_pubcomp_packet;
+
+typedef struct {
+  mqtt_int2 packet_identifier;
+} mqtt_subscribe_packet;
+
+typedef struct {
+  unsigned int retain_handling: 2;
+  unsigned int retain_as_published: 1;
+  unsigned int no_local: 1;
+  unsigned int qos: 2;
+} mqtt_subscription_options;
+
+typedef struct {
   struct {
     mqtt_packet_type type : 4;
     unsigned int flags : 4;
@@ -246,6 +264,9 @@ typedef struct {
     mqtt_publish_packet publish;
     mqtt_puback_packet puback;
     mqtt_pubrec_packet pubrec;
+    mqtt_pubrel_packet pubrel;
+    mqtt_pubcomp_packet pubcomp;
+    mqtt_subscribe_packet subscribe;
   } body;
 } mqtt_packet;
 
@@ -269,13 +290,13 @@ typedef mqtt_result (*mqtt_intv_cb)(mqtt_codec *codec, mqtt_intv value);
 typedef mqtt_result (*mqtt_binary_cb)(mqtt_codec *codec, mqtt_byte *at, mqtt_int2 length, mqtt_int2 total_length);
 typedef mqtt_result (*mqtt_utf8_string_cb)(mqtt_codec *codec, mqtt_byte *at, mqtt_int2 length, mqtt_int2 total_length);
 typedef mqtt_result (*mqtt_cb)(mqtt_codec *codec);
+typedef mqtt_result (*mqtt_subscription_options_cb)(mqtt_codec *codec, mqtt_subscription_options options);
 typedef mqtt_result (*mqtt_decoder_state)(mqtt_codec *codec, mqtt_byte byte);
 
 struct mqtt_codec_settings {
 
   mqtt_int4 max_packet_size;
   mqtt_int2 receive_maximum;
-  mqtt_int2 send_maximum;
   mqtt_int2 keep_alive;
 
   mqtt_byte_cb on_property_payload_format_indicator;
@@ -335,6 +356,20 @@ struct mqtt_codec_settings {
   mqtt_cb on_pubrec_begin;
   mqtt_intv_cb on_pubrec_properties_begin;
   mqtt_cb on_pubrec_end;
+
+  mqtt_cb on_pubrel_begin;
+  mqtt_intv_cb on_pubrel_properties_begin;
+  mqtt_cb on_pubrel_end;
+
+  mqtt_cb on_pubcomp_begin;
+  mqtt_intv_cb on_pubcomp_properties_begin;
+  mqtt_cb on_pubcomp_end;
+
+  mqtt_cb on_subscribe_begin;
+  mqtt_intv_cb on_subscribe_properties_begin;
+  mqtt_utf8_string_cb on_subscribe_topic_filter;
+  mqtt_subscription_options_cb on_subscribe_subscription_options;
+  mqtt_cb on_subscribe_end;
 };
 
 typedef enum mqtt_codec_state {
@@ -351,8 +386,8 @@ struct mqtt_codec {
   struct {
     mqtt_packet packet;
     enum mqtt_reason_code reason_code;
-    mqtt_util_bitset_unit identifier_units[MQTT_MAX_RECEIVE_MAXIMUM / 64 + (MQTT_MAX_RECEIVE_MAXIMUM % 64 != 0)];
-    mqtt_util_bitset packet_identifiers;
+    mqtt_int2 packets_received;
+
     // decoding state
     mqtt_decoder_state state;
     const mqtt_byte *data;
@@ -377,6 +412,7 @@ struct mqtt_codec {
     uint8_t binary_total_size_length;
     size_t binary_start_index;
     int binary_start_index_set : 1;
+
     // utf8 string state
     uint32_t utf8_state;
     mqtt_utf8_code_point utf8_code_point;
@@ -390,10 +426,14 @@ struct mqtt_codec {
     mqtt_intv properties_length;
     uint64_t seen_properties;
     uint64_t allowed_properties;
+
+    // subscription state
+    int shared_subscription: 1;
+
   } decoder;
   struct {
-    mqtt_util_bitset_unit identifier_units[MQTT_MAX_SEND_MAXIMUM / 64 + (MQTT_MAX_SEND_MAXIMUM % 64 != 0)];
-    mqtt_util_bitset packet_identifiers;
+    mqtt_int2 send_quota;
+    mqtt_int2 declared_send_quota;
   } encoder;
 };
 

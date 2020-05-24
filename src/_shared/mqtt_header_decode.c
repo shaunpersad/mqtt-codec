@@ -3,8 +3,10 @@
 #include "../packets/connack/mqtt_connack_decode.h"
 #include "../packets/connect/mqtt_connect_decode.h"
 #include "../packets/puback/mqtt_puback_decode.h"
+#include "../packets/pubcomp/mqtt_pubcomp_decode.h"
 #include "../packets/publish/mqtt_publish_decode.h"
 #include "../packets/pubrec/mqtt_pubrec_decode.h"
+#include "../packets/pubrel/mqtt_pubrel_decode.h"
 #include "../types/intv/mqtt_intv_decode.h"
 #include "mqtt_callbacks.h"
 #include "string.h"
@@ -15,7 +17,9 @@ static const mqtt_decoder_state packet_type_to_state[16] = {
   mqtt_connack_decode_acknowledge_flags,
   mqtt_publish_decode_topic_name,
   mqtt_puback_decode_packet_identifier,
-  mqtt_pubrec_decode_packet_identifier
+  mqtt_pubrec_decode_packet_identifier,
+  mqtt_pubrel_decode_packet_identifier,
+  mqtt_pubcomp_decode_packet_identifier
 };
 
 static inline mqtt_result valid_header_flags(mqtt_codec *codec) {
