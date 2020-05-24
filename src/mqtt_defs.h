@@ -257,6 +257,10 @@ typedef struct {
 } mqtt_unsubscribe_packet;
 
 typedef struct {
+  mqtt_int2 packet_identifier;
+} mqtt_unsuback_packet;
+
+typedef struct {
   struct {
     mqtt_packet_type type : 4;
     unsigned int flags : 4;
@@ -274,6 +278,7 @@ typedef struct {
     mqtt_subscribe_packet subscribe;
     mqtt_suback_packet suback;
     mqtt_unsubscribe_packet unsubscribe;
+    mqtt_unsuback_packet unsuback;
   } body;
 } mqtt_packet;
 
@@ -387,6 +392,11 @@ struct mqtt_codec_settings {
   mqtt_intv_cb on_unsubscribe_properties_begin;
   mqtt_utf8_string_cb on_unsubscribe_topic_filter;
   mqtt_cb on_unsubscribe_end;
+
+  mqtt_cb on_unsuback_begin;
+  mqtt_intv_cb on_unsuback_properties_begin;
+  mqtt_byte_cb on_unsuback_reason_code;
+  mqtt_cb on_unsuback_end;
 };
 
 typedef enum mqtt_codec_state {
