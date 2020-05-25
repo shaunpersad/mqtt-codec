@@ -1,6 +1,7 @@
 #include "mqtt_binary_decode.h"
 
 #include "../../_shared/mqtt_callbacks.h"
+#include "../../_shared/mqtt_decode_error.h"
 #include "../int2/mqtt_int2_decode.h"
 
 mqtt_result mqtt_binary_decode(mqtt_byte byte, mqtt_int2 *total_size, uint8_t *total_size_length, mqtt_int2 *length) {
@@ -39,8 +40,7 @@ mqtt_result mqtt_binary_emit(mqtt_codec *codec, const mqtt_byte byte, const mqtt
     return MQTT_RESULT_DONE;
   }
   if (result == MQTT_RESULT_ERROR) {
-    codec->decoder.reason_code = MQTT_REASON_CODE_MALFORMED_PACKET;
-    return MQTT_RESULT_ERROR;
+    return mqtt_decode_error(codec, "Could not decode binary value.", MQTT_REASON_CODE_MALFORMED_PACKET);
   }
   if (result != MQTT_RESULT_DONE && codec->decoder.binary_length <= 2) {
     return MQTT_RESULT_IGNORE;
@@ -50,14 +50,12 @@ mqtt_result mqtt_binary_emit(mqtt_codec *codec, const mqtt_byte byte, const mqtt
     codec->decoder.binary_start_index_set = 1;
   }
   if (result == MQTT_RESULT_DONE || codec->decoder.data_parsed == (codec->decoder.data_length - 1)) {
-    if (mqtt_binary_callback(cb,
-            codec,
-            &codec->decoder.data[codec->decoder.binary_start_index],
-            (codec->decoder.data_parsed + 1) - codec->decoder.binary_start_index,
-            codec->decoder.binary_total_size) == MQTT_RESULT_ERROR) {
-      return MQTT_RESULT_ERROR;
-    }
     codec->decoder.binary_start_index_set = 0;
+    result = mqtt_binary_callback(cb,
+                                  codec,
+                                  &codec->decoder.data[codec->decoder.binary_start_index],
+                                  (codec->decoder.data_parsed + 1) - codec->decoder.binary_start_index,
+                                  codec->decoder.binary_total_size);
   }
   return result;
 }

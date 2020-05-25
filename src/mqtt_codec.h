@@ -10,7 +10,7 @@ void mqtt_codec_settings_init(mqtt_codec_settings *settings);
 
 void mqtt_codec_init(mqtt_codec *codec, mqtt_codec_settings *settings, void *context);
 
-mqtt_result mqtt_codec_decode(mqtt_codec *codec, const mqtt_byte *data, size_t data_length);
+mqtt_result mqtt_codec_decode(mqtt_codec *codec, mqtt_byte *data, size_t data_length);
 
 #ifdef __cplusplus
 }

@@ -442,7 +442,7 @@ struct mqtt_codec {
 
     // decoder state
     mqtt_decoder_state state;
-    const mqtt_byte *data;
+    mqtt_byte *data;
     size_t data_parsed;
     size_t data_length;
     mqtt_packet packet;

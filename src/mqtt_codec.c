@@ -31,7 +31,7 @@ void mqtt_codec_init(mqtt_codec *codec, mqtt_codec_settings *settings, void *con
   codec->context = context;
 }
 
-mqtt_result mqtt_codec_decode(mqtt_codec *codec, const mqtt_byte *data, size_t data_length) {
+mqtt_result mqtt_codec_decode(mqtt_codec *codec, mqtt_byte *data, size_t data_length) {
   codec->decoder.data = data;
   codec->decoder.data_parsed = 0;
   codec->decoder.data_length = data_length;
