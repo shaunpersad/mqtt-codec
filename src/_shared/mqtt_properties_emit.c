@@ -83,8 +83,7 @@ mqtt_result mqtt_properties_emit(mqtt_codec *codec, mqtt_byte byte) {
       result = mqtt_int4_emit(codec, byte, codec->settings->on_property_message_expiry_interval, MQTT_INT4_TYPE_ANY);
       break;
     case MQTT_PROPERTY_IDENTIFIER_CONTENT_TYPE:
-      result =
-          mqtt_utf8_string_emit(codec, byte, codec->settings->on_property_content_type, MQTT_UTF8_STRING_TYPE_ANY);
+      result = mqtt_utf8_string_emit(codec, byte, codec->settings->on_property_content_type, MQTT_UTF8_STRING_TYPE_ANY);
       break;
     case MQTT_PROPERTY_IDENTIFIER_RESPONSE_TOPIC:
       result = mqtt_utf8_string_emit(
@@ -94,7 +93,8 @@ mqtt_result mqtt_properties_emit(mqtt_codec *codec, mqtt_byte byte) {
       result = mqtt_binary_emit(codec, byte, codec->settings->on_property_correlation_data);
       break;
     case MQTT_PROPERTY_IDENTIFIER_SUBSCRIPTION_IDENTIFIER:
-      result = mqtt_intv_emit(codec, byte, codec->settings->on_property_subscription_identifier, MQTT_INTV_TYPE_NON_ZERO);
+      result =
+          mqtt_intv_emit(codec, byte, codec->settings->on_property_subscription_identifier, MQTT_INTV_TYPE_NON_ZERO);
       break;
     case MQTT_PROPERTY_IDENTIFIER_SESSION_EXPIRY_INTERVAL:
       result = mqtt_int4_emit(codec, byte, codec->settings->on_property_session_expiry_interval, MQTT_INT4_TYPE_ANY);
