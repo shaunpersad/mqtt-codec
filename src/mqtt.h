@@ -125,24 +125,6 @@ typedef enum mqtt_reason_code {
 } mqtt_reason_code;
 
 /**
- * More specific reasons than the reason code
- */
-typedef enum mqtt_decode_error_type {
-  MQTT_DECODE_ERROR_CALLBACK,
-  MQTT_DECODE_ERROR_INVALID_HEADER_FLAGS,
-  MQTT_DECODE_ERROR_UNRECOGNIZED_PACKET,
-  MQTT_DECODE_ERROR_ALREADY_RECEIVED_CONNECT,
-  MQTT_DECODE_ERROR_CANNOT_RECEIVE_CONNECT,
-  MQTT_DECODE_ERROR_ALREADY_RECEIVED_CONNACK,
-  MQTT_DECODE_ERROR_CANNOT_RECEIVE_CONNACK,
-  MQTT_DECODE_ERROR_PACKET_TOO_LARGE,
-  MQTT_DECODE_ERROR_PACKET_INCORRECT_LENGTH,
-  MQTT_DECODE_ERROR_CONNECT_PACKET_NOT_SENT,
-  MQTT_DECODE_ERROR_CONNACK_PACKET_NOT_SENT
-
-} mqtt_decode_error_type;
-
-/**
  * PROPERTY IDENTIFIERS
  */
 typedef enum mqtt_property_identifier {
@@ -218,9 +200,9 @@ typedef struct {
 } mqtt_connect_packet;
 
 typedef struct {
+  mqtt_reason_code connect_reason_code;
   struct {
     unsigned int session_present : 1;
-    enum mqtt_reason_code connect_reason_code;
   } flags;
 } mqtt_connack_packet;
 
@@ -234,22 +216,22 @@ typedef struct {
 
 typedef struct {
   mqtt_int2 packet_identifier;
-  enum mqtt_reason_code reason_code;
+  mqtt_reason_code reason_code;
 } mqtt_puback_packet;
 
 typedef struct {
   mqtt_int2 packet_identifier;
-  enum mqtt_reason_code reason_code;
+  mqtt_reason_code reason_code;
 } mqtt_pubrec_packet;
 
 typedef struct {
   mqtt_int2 packet_identifier;
-  enum mqtt_reason_code reason_code;
+  mqtt_reason_code reason_code;
 } mqtt_pubrel_packet;
 
 typedef struct {
   mqtt_int2 packet_identifier;
-  enum mqtt_reason_code reason_code;
+  mqtt_reason_code reason_code;
 } mqtt_pubcomp_packet;
 
 typedef struct {
@@ -456,7 +438,6 @@ struct mqtt_codec {
     // error reporting
     mqtt_reason_code reason_code;
     mqtt_utf8_string reason_string;
-    mqtt_decode_error_type error_type;
 
     // decoder state
     mqtt_decoder_state state;

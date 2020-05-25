@@ -7,7 +7,12 @@
 #include "../types/intv/mqtt_intv_decode.h"
 #include "../types/utf8_string/mqtt_utf8_string_decode.h"
 #include "../types/utf8_string_pair/mqtt_utf8_string_pair_decode.h"
-#include "mqtt_callbacks.h"
+#include "mqtt_decode_error.h"
+
+const char *property_not_allowed = "A property was found that is not allowed in this packet type.";
+const char *property_not_repeatable = "A repeating property was found that is not repeatable in this packet type.";
+const char *no_authentication_method = "No authentication method property was found.";
+const char *properties_incorrect_length = "Invalid or incorrect properties length.";
 
 static const uint64_t FLAG = 1u;
 
@@ -30,36 +35,21 @@ static inline int repeatable_property(mqtt_codec *codec, mqtt_property_identifie
 
 mqtt_result mqtt_properties_emit(mqtt_codec *codec, mqtt_byte byte) {
   if (codec->decoder.properties_length == 0) {
-    codec->decoder.reason_code = MQTT_REASON_CODE_UNSPECIFIED_ERROR;
     return MQTT_RESULT_ERROR;
   }
   mqtt_result result = MQTT_RESULT_IGNORE;
-  size_t parsed = 0;
-  size_t starting_index = codec->decoder.data_parsed;
   switch (codec->decoder.current_property) {
     case 0:
       if (mqtt_intv_decode(byte, &codec->decoder.intv_value, &codec->decoder.intv_length) == MQTT_RESULT_DONE) {
         codec->decoder.current_property = codec->decoder.intv_value;
         if (!allowed_property(codec, codec->decoder.current_property)) {
-          codec->decoder.reason_code = MQTT_REASON_CODE_MALFORMED_PACKET;
-          return MQTT_RESULT_ERROR;
+          return mqtt_decode_error(codec, property_not_allowed, MQTT_REASON_CODE_PROTOCOL_ERROR);
         }
         if (seen_property(codec, codec->decoder.current_property) &&
             !repeatable_property(codec, codec->decoder.current_property)) {
-          codec->decoder.reason_code = MQTT_REASON_CODE_PROTOCOL_ERROR;
-          return MQTT_RESULT_ERROR;
+          return mqtt_decode_error(codec, property_not_repeatable, MQTT_REASON_CODE_PROTOCOL_ERROR);
         }
         codec->decoder.seen_properties |= (FLAG << (uint64_t)codec->decoder.current_property);
-      }
-      parsed = (codec->decoder.data_parsed - starting_index) + 1;
-      if (parsed > codec->decoder.properties_length) {
-        codec->decoder.reason_code = MQTT_REASON_CODE_MALFORMED_PACKET;
-        return MQTT_RESULT_ERROR;
-      }
-      codec->decoder.properties_length -= parsed;
-      if (!codec->decoder.properties_length) {
-        codec->decoder.reason_code = MQTT_REASON_CODE_MALFORMED_PACKET;
-        return MQTT_RESULT_ERROR;
       }
       return MQTT_RESULT_CONTINUE;
     case MQTT_PROPERTY_IDENTIFIER_PAYLOAD_FORMAT_INDICATOR:
@@ -189,35 +179,22 @@ mqtt_result mqtt_properties_emit(mqtt_codec *codec, mqtt_byte byte) {
       result = MQTT_RESULT_ERROR;
       break;
   }
-  switch (result) {
-    case MQTT_RESULT_ERROR:
-      return MQTT_RESULT_ERROR;
-    case MQTT_RESULT_DONE:
-      codec->decoder.current_property = 0;
-      // intentional fallthrough
-    default:
-      parsed = (codec->decoder.data_parsed - starting_index) + 1;
-      if (parsed > codec->decoder.properties_length) {
-        codec->decoder.reason_code = MQTT_REASON_CODE_MALFORMED_PACKET;
-        return MQTT_RESULT_ERROR;
-      }
-      codec->decoder.properties_length -= parsed;
-      break;
+
+  if (result == MQTT_RESULT_ERROR) {
+    return MQTT_RESULT_ERROR;
   }
-  if (!codec->decoder.properties_length) {
+  if (--codec->decoder.properties_length) {
     if (result != MQTT_RESULT_DONE) {
-      codec->decoder.reason_code = MQTT_REASON_CODE_MALFORMED_PACKET;
-      return MQTT_RESULT_ERROR;
+      return mqtt_decode_error(codec, properties_incorrect_length, MQTT_REASON_CODE_MALFORMED_PACKET);
     }
     if (packet_is(codec, MQTT_PACKET_TYPE_AUTH) &&
         !seen_property(codec, MQTT_PROPERTY_IDENTIFIER_AUTHENTICATION_METHOD)) {
-      codec->decoder.reason_code = MQTT_REASON_CODE_PROTOCOL_ERROR;
-      return MQTT_RESULT_ERROR;
+      return mqtt_decode_error(codec, no_authentication_method, MQTT_REASON_CODE_PROTOCOL_ERROR);
     }
-    if (seen_property(codec, MQTT_PROPERTY_IDENTIFIER_AUTHENTICATION_DATA) &&
+    if (packet_is(codec, MQTT_PACKET_TYPE_CONNECT) &&
+        seen_property(codec, MQTT_PROPERTY_IDENTIFIER_AUTHENTICATION_DATA) &&
         !seen_property(codec, MQTT_PROPERTY_IDENTIFIER_AUTHENTICATION_METHOD)) {
-      codec->decoder.reason_code = MQTT_REASON_CODE_PROTOCOL_ERROR;
-      return MQTT_RESULT_ERROR;
+      return mqtt_decode_error(codec, no_authentication_method, MQTT_REASON_CODE_PROTOCOL_ERROR);
     }
     codec->decoder.seen_properties = 0;
     return MQTT_RESULT_DONE;

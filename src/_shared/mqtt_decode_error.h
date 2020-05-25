@@ -6,7 +6,7 @@ extern "C" {
 
 #include "../mqtt.h"
 
-mqtt_result mqtt_decode_error(mqtt_codec *codec, mqtt_decode_error_type type);
+mqtt_result mqtt_decode_error(mqtt_codec *codec, const char *reason, mqtt_reason_code code);
 
 #ifdef __cplusplus
 }
