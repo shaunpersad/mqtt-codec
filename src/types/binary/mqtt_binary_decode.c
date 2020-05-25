@@ -52,10 +52,10 @@ mqtt_result mqtt_binary_emit(mqtt_codec *codec, const mqtt_byte byte, const mqtt
   if (result == MQTT_RESULT_DONE || codec->decoder.data_parsed == (codec->decoder.data_length - 1)) {
     codec->decoder.binary_start_index_set = 0;
     result = mqtt_binary_callback(cb,
-                                  codec,
-                                  &codec->decoder.data[codec->decoder.binary_start_index],
-                                  (codec->decoder.data_parsed + 1) - codec->decoder.binary_start_index,
-                                  codec->decoder.binary_total_size);
+        codec,
+        &codec->decoder.data[codec->decoder.binary_start_index],
+        (codec->decoder.data_parsed + 1) - codec->decoder.binary_start_index,
+        codec->decoder.binary_total_size);
   }
   return result;
 }

@@ -53,8 +53,8 @@ mqtt_result mqtt_publish_decode_packet_identifier(mqtt_codec *codec, mqtt_byte b
 }
 
 mqtt_result mqtt_publish_decode_properties_length(mqtt_codec *codec, mqtt_byte byte) {
-  mqtt_result result = mqtt_intv_emit(
-      codec, byte, codec->settings->on_publish_properties_begin, MQTT_INTV_TYPE_PROPERTIES_LENGTH);
+  mqtt_result result =
+      mqtt_intv_emit(codec, byte, codec->settings->on_publish_properties_begin, MQTT_INTV_TYPE_PROPERTIES_LENGTH);
   if (result == MQTT_RESULT_DONE) {
     codec->decoder.properties_length = codec->decoder.intv_value;
     if (codec->decoder.properties_length > 0) {

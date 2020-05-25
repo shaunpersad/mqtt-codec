@@ -32,7 +32,8 @@ mqtt_result mqtt_unsuback_decode_packet_identifier(mqtt_codec *codec, mqtt_byte 
       break;
     case MQTT_RESULT_ERROR:
       return mqtt_decode_error(codec, invalid_packet_identifier, MQTT_REASON_CODE_MALFORMED_PACKET);
-    default: break;
+    default:
+      break;
   }
   return result;
 }

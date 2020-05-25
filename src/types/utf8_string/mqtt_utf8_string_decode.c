@@ -224,10 +224,10 @@ mqtt_result mqtt_utf8_string_emit(
   if (result == MQTT_RESULT_DONE || codec->decoder.data_parsed == (codec->decoder.data_length - 1)) {
     codec->decoder.binary_start_index_set = 0;
     result = mqtt_utf8_string_callback(cb,
-                                       codec,
-                                       &codec->decoder.data[codec->decoder.binary_start_index],
-                                       (codec->decoder.data_parsed + 1) - codec->decoder.binary_start_index,
-                                       codec->decoder.binary_total_size);
+        codec,
+        &codec->decoder.data[codec->decoder.binary_start_index],
+        (codec->decoder.data_parsed + 1) - codec->decoder.binary_start_index,
+        codec->decoder.binary_total_size);
   }
   return result;
 }

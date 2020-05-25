@@ -9,7 +9,7 @@
 
 static const uint64_t FLAG = 1u;
 static const uint64_t pubcomp_allowed_properties = (FLAG << (uint64_t)MQTT_PROPERTY_IDENTIFIER_REASON_STRING) |
-                                                  (FLAG << (uint64_t)MQTT_PROPERTY_IDENTIFIER_USER_PROPERTY);
+                                                   (FLAG << (uint64_t)MQTT_PROPERTY_IDENTIFIER_USER_PROPERTY);
 
 const char *invalid_reason_code = "Invalid reason code found.";
 const char *invalid_packet_identifier = "Could not decode packet identifier value.";
@@ -34,7 +34,8 @@ mqtt_result mqtt_pubcomp_decode_packet_identifier(mqtt_codec *codec, mqtt_byte b
       break;
     case MQTT_RESULT_ERROR:
       return mqtt_decode_error(codec, invalid_packet_identifier, MQTT_REASON_CODE_MALFORMED_PACKET);
-    default: break;
+    default:
+      break;
   }
   return result;
 }
@@ -54,7 +55,8 @@ mqtt_result mqtt_pubcomp_decode_reason_code(mqtt_codec *codec, mqtt_byte byte) {
         }
       }
       return result;
-    default: break;
+    default:
+      break;
   }
   return mqtt_decode_error(codec, invalid_reason_code, MQTT_REASON_CODE_PROTOCOL_ERROR);
 }
