@@ -44,6 +44,20 @@ mqtt_result mqtt_intv_emit_valid(
   return result;
 }
 
-mqtt_result mqtt_intv_emit(mqtt_codec *codec, mqtt_byte byte, const mqtt_intv_cb cb) {
-  return mqtt_intv_emit_valid(codec, byte, cb, always_valid);
+mqtt_result mqtt_intv_emit(mqtt_codec *codec, mqtt_byte byte, const mqtt_intv_cb cb, mqtt_intv_type type) {
+  mqtt_result result = mqtt_intv_decode(byte, &codec->decoder.intv_value, &codec->decoder.intv_length);
+  switch (result) {
+    case MQTT_RESULT_DONE:
+      if (type == MQTT_INTV_TYPE_NON_ZERO && codec->decoder.intv_value == 0) {
+        codec->decoder.reason_code = MQTT_REASON_CODE_PROTOCOL_ERROR;
+        return MQTT_RESULT_ERROR;
+      }
+      return mqtt_intv_callback(cb, codec, codec->decoder.intv_value);
+    case MQTT_RESULT_ERROR:
+      codec->decoder.reason_code = MQTT_REASON_CODE_MALFORMED_PACKET;
+      break;
+    default:
+      break;
+  }
+  return result;
 }

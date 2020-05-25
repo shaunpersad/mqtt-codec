@@ -38,30 +38,6 @@ static inline int repeatable_property(mqtt_codec *codec, mqtt_property_identifie
          (packet_is(codec, MQTT_PACKET_TYPE_PUBLISH) && property == MQTT_PROPERTY_IDENTIFIER_SUBSCRIPTION_IDENTIFIER);
 }
 
-mqtt_result int2_non_zero(mqtt_codec *codec, mqtt_int2 value) {
-  if (value == 0) {
-    codec->decoder.reason_code = MQTT_REASON_CODE_PROTOCOL_ERROR;
-    return MQTT_RESULT_ERROR;
-  }
-  return MQTT_RESULT_DONE;
-}
-
-mqtt_result int4_non_zero(mqtt_codec *codec, mqtt_int4 value) {
-  if (value == 0) {
-    codec->decoder.reason_code = MQTT_REASON_CODE_PROTOCOL_ERROR;
-    return MQTT_RESULT_ERROR;
-  }
-  return MQTT_RESULT_DONE;
-}
-
-mqtt_result intv_non_zero(mqtt_codec *codec, mqtt_intv value) {
-  if (value == 0) {
-    codec->decoder.reason_code = MQTT_REASON_CODE_PROTOCOL_ERROR;
-    return MQTT_RESULT_ERROR;
-  }
-  return MQTT_RESULT_DONE;
-}
-
 mqtt_result mqtt_properties_emit(mqtt_codec *codec, mqtt_byte byte) {
   if (codec->decoder.properties_length == 0) {
     codec->decoder.reason_code = MQTT_REASON_CODE_UNSPECIFIED_ERROR;
@@ -104,11 +80,11 @@ mqtt_result mqtt_properties_emit(mqtt_codec *codec, mqtt_byte byte) {
       }
       break;
     case MQTT_PROPERTY_IDENTIFIER_MESSAGE_EXPIRY_INTERVAL:
-      result = mqtt_int4_emit(codec, byte, codec->settings->on_property_message_expiry_interval);
+      result = mqtt_int4_emit(codec, byte, codec->settings->on_property_message_expiry_interval, MQTT_INT4_TYPE_ANY);
       break;
     case MQTT_PROPERTY_IDENTIFIER_CONTENT_TYPE:
       result =
-          mqtt_utf8_string_emit(codec, byte, codec->settings->on_property_content_type, MQTT_UTF8_STRING_TYPE_NONE);
+          mqtt_utf8_string_emit(codec, byte, codec->settings->on_property_content_type, MQTT_UTF8_STRING_TYPE_ANY);
       break;
     case MQTT_PROPERTY_IDENTIFIER_RESPONSE_TOPIC:
       result = mqtt_utf8_string_emit(
@@ -118,21 +94,21 @@ mqtt_result mqtt_properties_emit(mqtt_codec *codec, mqtt_byte byte) {
       result = mqtt_binary_emit(codec, byte, codec->settings->on_property_correlation_data);
       break;
     case MQTT_PROPERTY_IDENTIFIER_SUBSCRIPTION_IDENTIFIER:
-      result = mqtt_intv_emit_valid(codec, byte, codec->settings->on_property_subscription_identifier, intv_non_zero);
+      result = mqtt_intv_emit(codec, byte, codec->settings->on_property_subscription_identifier, MQTT_INTV_TYPE_NON_ZERO);
       break;
     case MQTT_PROPERTY_IDENTIFIER_SESSION_EXPIRY_INTERVAL:
-      result = mqtt_int4_emit(codec, byte, codec->settings->on_property_session_expiry_interval);
+      result = mqtt_int4_emit(codec, byte, codec->settings->on_property_session_expiry_interval, MQTT_INT4_TYPE_ANY);
       break;
     case MQTT_PROPERTY_IDENTIFIER_ASSIGNED_CLIENT_IDENTIFIER:
       result = mqtt_utf8_string_emit(
-          codec, byte, codec->settings->on_property_assigned_client_identifier, MQTT_UTF8_STRING_TYPE_NONE);
+          codec, byte, codec->settings->on_property_assigned_client_identifier, MQTT_UTF8_STRING_TYPE_ANY);
       break;
     case MQTT_PROPERTY_IDENTIFIER_SERVER_KEEP_ALIVE:
-      result = mqtt_int2_emit(codec, byte, codec->settings->on_property_server_keep_alive);
+      result = mqtt_int2_emit(codec, byte, codec->settings->on_property_server_keep_alive, MQTT_INT2_TYPE_ANY);
       break;
     case MQTT_PROPERTY_IDENTIFIER_AUTHENTICATION_METHOD:
       result = mqtt_utf8_string_emit(
-          codec, byte, codec->settings->on_property_authentication_method, MQTT_UTF8_STRING_TYPE_NONE);
+          codec, byte, codec->settings->on_property_authentication_method, MQTT_UTF8_STRING_TYPE_ANY);
       break;
     case MQTT_PROPERTY_IDENTIFIER_AUTHENTICATION_DATA:
       result = mqtt_binary_emit(codec, byte, codec->settings->on_property_authentication_data);
@@ -141,38 +117,38 @@ mqtt_result mqtt_properties_emit(mqtt_codec *codec, mqtt_byte byte) {
       result = mqtt_byte_boolean_emit(codec, byte, codec->settings->on_property_request_problem_information);
       break;
     case MQTT_PROPERTY_IDENTIFIER_WILL_DELAY_INTERVAL:
-      result = mqtt_int4_emit(codec, byte, codec->settings->on_property_will_delay_interval);
+      result = mqtt_int4_emit(codec, byte, codec->settings->on_property_will_delay_interval, MQTT_INT4_TYPE_ANY);
       break;
     case MQTT_PROPERTY_IDENTIFIER_REQUEST_RESPONSE_INFORMATION:
       result = mqtt_byte_boolean_emit(codec, byte, codec->settings->on_property_request_response_information);
       break;
     case MQTT_PROPERTY_IDENTIFIER_RESPONSE_INFORMATION:
       result = mqtt_utf8_string_emit(
-          codec, byte, codec->settings->on_property_response_information, MQTT_UTF8_STRING_TYPE_NONE);
+          codec, byte, codec->settings->on_property_response_information, MQTT_UTF8_STRING_TYPE_ANY);
       break;
     case MQTT_PROPERTY_IDENTIFIER_SERVER_REFERENCE:
       result =
-          mqtt_utf8_string_emit(codec, byte, codec->settings->on_property_server_reference, MQTT_UTF8_STRING_TYPE_NONE);
+          mqtt_utf8_string_emit(codec, byte, codec->settings->on_property_server_reference, MQTT_UTF8_STRING_TYPE_ANY);
       break;
     case MQTT_PROPERTY_IDENTIFIER_REASON_STRING:
       result =
-          mqtt_utf8_string_emit(codec, byte, codec->settings->on_property_reason_string, MQTT_UTF8_STRING_TYPE_NONE);
+          mqtt_utf8_string_emit(codec, byte, codec->settings->on_property_reason_string, MQTT_UTF8_STRING_TYPE_ANY);
       break;
     case MQTT_PROPERTY_IDENTIFIER_RECEIVE_MAXIMUM:
-      result = mqtt_int2_emit_valid(codec, byte, codec->settings->on_property_receive_maximum, int2_non_zero);
+      result = mqtt_int2_emit(codec, byte, codec->settings->on_property_receive_maximum, MQTT_INT2_TYPE_NON_ZERO);
       if (result == MQTT_RESULT_DONE) {
         codec->encoder.send_quota = codec->decoder.int2_value;
         codec->encoder.receive_maximum = codec->decoder.int2_value;
       }
       break;
     case MQTT_PROPERTY_IDENTIFIER_TOPIC_ALIAS_MAXIMUM:
-      result = mqtt_int2_emit(codec, byte, codec->settings->on_property_topic_alias_maximum);
+      result = mqtt_int2_emit(codec, byte, codec->settings->on_property_topic_alias_maximum, MQTT_INT2_TYPE_ANY);
       if (result == MQTT_RESULT_DONE) {
         codec->encoder.topic_alias_maximum = codec->decoder.int2_value;
       }
       break;
     case MQTT_PROPERTY_IDENTIFIER_TOPIC_ALIAS:
-      result = mqtt_int2_emit_valid(codec, byte, codec->settings->on_property_topic_alias, int2_non_zero);
+      result = mqtt_int2_emit(codec, byte, codec->settings->on_property_topic_alias, MQTT_INT2_TYPE_NON_ZERO);
       break;
     case MQTT_PROPERTY_IDENTIFIER_MAXIMUM_QOS:
       result = mqtt_byte_boolean_emit(codec, byte, codec->settings->on_property_maximum_qos);
@@ -193,7 +169,7 @@ mqtt_result mqtt_properties_emit(mqtt_codec *codec, mqtt_byte byte) {
           codec->settings->on_property_user_property_value);
       break;
     case MQTT_PROPERTY_IDENTIFIER_MAXIMUM_PACKET_SIZE:
-      result = mqtt_int4_emit_valid(codec, byte, codec->settings->on_property_maximum_packet_size, int4_non_zero);
+      result = mqtt_int4_emit(codec, byte, codec->settings->on_property_maximum_packet_size, MQTT_INT4_TYPE_NON_ZERO);
       if (result == MQTT_RESULT_DONE) {
         codec->encoder.maximum_packet_size = codec->decoder.int4_value;
       }

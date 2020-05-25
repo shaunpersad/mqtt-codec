@@ -29,7 +29,7 @@ mqtt_result mqtt_intv_callback(mqtt_intv_cb cb, mqtt_codec *codec, mqtt_intv val
   return MQTT_RESULT_DONE;
 }
 mqtt_result mqtt_binary_callback(
-    mqtt_binary_cb cb, mqtt_codec *codec, const mqtt_byte *at, mqtt_int2 length, mqtt_int2 total_length) {
+    mqtt_binary_cb cb, mqtt_codec *codec, mqtt_byte *at, mqtt_int2 length, mqtt_int2 total_length) {
   if (cb && cb(codec, at, length, total_length) != MQTT_RESULT_DONE) {
     codec->decoder.reason_code = MQTT_REASON_CODE_IMPLEMENTATION_SPECIFIC_ERROR;
     return MQTT_RESULT_ERROR;
@@ -37,7 +37,7 @@ mqtt_result mqtt_binary_callback(
   return MQTT_RESULT_DONE;
 }
 mqtt_result mqtt_utf8_string_callback(
-    mqtt_utf8_string_cb cb, mqtt_codec *codec, const mqtt_byte *at, mqtt_int2 length, mqtt_int2 total_length) {
+    mqtt_utf8_string_cb cb, mqtt_codec *codec, mqtt_byte *at, mqtt_int2 length, mqtt_int2 total_length) {
   if (cb && cb(codec, at, length, total_length) != MQTT_RESULT_DONE) {
     codec->decoder.reason_code = MQTT_REASON_CODE_IMPLEMENTATION_SPECIFIC_ERROR;
     return MQTT_RESULT_ERROR;

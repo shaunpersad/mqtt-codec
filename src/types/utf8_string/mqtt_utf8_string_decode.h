@@ -7,7 +7,7 @@ extern "C" {
 #include "../../mqtt_defs.h"
 
 typedef enum mqtt_utf8_string_type {
-  MQTT_UTF8_STRING_TYPE_NONE,
+  MQTT_UTF8_STRING_TYPE_ANY,
   MQTT_UTF8_STRING_TYPE_TOPIC_NAME,
   MQTT_UTF8_STRING_TYPE_TOPIC_FILTER
 } mqtt_utf8_string_type;

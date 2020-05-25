@@ -18,14 +18,13 @@ mqtt_result mqtt_int2_decode(mqtt_byte byte, mqtt_int2 *value, uint8_t *length) 
   return returns[*length];
 }
 
-mqtt_result mqtt_int2_emit_valid(
-    mqtt_codec *codec, const mqtt_byte byte, const mqtt_int2_cb cb, const mqtt_int2_cb validator) {
+mqtt_result mqtt_int2_emit(mqtt_codec *codec, const mqtt_byte byte, const mqtt_int2_cb cb, mqtt_int2_type type) {
   mqtt_result result = mqtt_int2_decode(byte, &codec->decoder.int2_value, &codec->decoder.int2_length);
   switch (result) {
     case MQTT_RESULT_DONE:
-      result = validator(codec, codec->decoder.int2_value);
-      if (result != MQTT_RESULT_DONE) {
-        return result;
+      if (type == MQTT_INT2_TYPE_NON_ZERO && codec->decoder.int2_value == 0) {
+        codec->decoder.reason_code = MQTT_REASON_CODE_PROTOCOL_ERROR;
+        return MQTT_RESULT_ERROR;
       }
       return mqtt_int2_callback(cb, codec, codec->decoder.int2_value);
     case MQTT_RESULT_ERROR:
@@ -35,8 +34,4 @@ mqtt_result mqtt_int2_emit_valid(
       break;
   }
   return result;
-}
-
-mqtt_result mqtt_int2_emit(mqtt_codec *codec, const mqtt_byte byte, const mqtt_int2_cb cb) {
-  return mqtt_int2_emit_valid(codec, byte, cb, always_valid);
 }

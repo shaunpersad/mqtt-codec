@@ -35,7 +35,7 @@ mqtt_result mqtt_publish_decode_topic_name(mqtt_codec *codec, mqtt_byte byte) {
 }
 
 mqtt_result mqtt_publish_decode_packet_identifier(mqtt_codec *codec, mqtt_byte byte) {
-  mqtt_result result = mqtt_int2_emit(codec, byte, codec->settings->on_publish_packet_identifier);
+  mqtt_result result = mqtt_int2_emit(codec, byte, codec->settings->on_publish_packet_identifier, MQTT_INT2_TYPE_ANY);
   if (result == MQTT_RESULT_DONE) {
     if (++codec->decoder.packets_received > codec->settings->receive_maximum) {
       codec->decoder.reason_code = MQTT_REASON_CODE_RECEIVE_MAXIMUM_EXCEEDED;
