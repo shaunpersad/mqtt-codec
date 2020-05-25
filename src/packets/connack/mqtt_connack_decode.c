@@ -79,7 +79,8 @@ mqtt_result mqtt_connack_decode_reason_code(mqtt_codec *codec, mqtt_byte byte) {
 }
 
 mqtt_result mqtt_connack_decode_properties_length(mqtt_codec *codec, mqtt_byte byte) {
-  mqtt_result result = mqtt_intv_emit(codec, byte, codec->settings->on_connack_properties_begin, MQTT_INTV_TYPE_PROPERTIES_LENGTH);
+  mqtt_result result =
+      mqtt_intv_emit(codec, byte, codec->settings->on_connack_properties_begin, MQTT_INTV_TYPE_PROPERTIES_LENGTH);
   if (result == MQTT_RESULT_DONE) {
     codec->decoder.properties_length = codec->decoder.intv_value;
     if (codec->decoder.properties_length > 0) {

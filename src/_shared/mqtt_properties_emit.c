@@ -117,7 +117,7 @@ mqtt_result mqtt_properties_emit(mqtt_codec *codec, mqtt_byte byte) {
       result = mqtt_int2_emit(codec, byte, codec->settings->on_property_receive_maximum, MQTT_INT2_TYPE_NON_ZERO);
       if (result == MQTT_RESULT_DONE) {
         codec->encoder.send_quota = codec->decoder.int2_value;
-        codec->encoder.receive_maximum = codec->decoder.int2_value;
+        codec->encoder.send_maximum = codec->decoder.int2_value;
       }
       break;
     case MQTT_PROPERTY_IDENTIFIER_TOPIC_ALIAS_MAXIMUM:

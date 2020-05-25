@@ -32,7 +32,8 @@ mqtt_result mqtt_intv_emit(mqtt_codec *codec, mqtt_byte byte, const mqtt_intv_cb
             return mqtt_decode_error(codec, "Invalid value found.", MQTT_REASON_CODE_PROTOCOL_ERROR);
           case MQTT_INTV_TYPE_PROPERTIES_LENGTH:
             return MQTT_RESULT_DONE;
-          default: break;
+          default:
+            break;
         }
       }
       return mqtt_intv_callback(cb, codec, codec->decoder.intv_value);

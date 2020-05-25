@@ -49,7 +49,8 @@ typedef enum mqtt_result {
   MQTT_RESULT_CONTINUE = -2,
   MQTT_RESULT_ERROR = -1,
   MQTT_RESULT_IGNORE = 0,
-  MQTT_RESULT_DONE = 1
+  MQTT_RESULT_DONE = 1,
+  MQTT_RESULT_CLOSE_CONNECTION = 2
 } mqtt_result;
 
 /**
@@ -486,7 +487,7 @@ struct mqtt_codec {
   } decoder;
   struct {
     mqtt_int2 send_quota;
-    mqtt_int2 receive_maximum;
+    mqtt_int2 send_maximum;
     mqtt_int4 maximum_packet_size;
     mqtt_int2 topic_alias_maximum;
     mqtt_byte maximum_qos : 2;

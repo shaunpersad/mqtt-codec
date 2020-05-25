@@ -172,7 +172,8 @@ mqtt_result mqtt_header_decode_remaining_length(mqtt_codec *codec, mqtt_byte byt
       if (codec->decoder.packet.declared_remaining_length == 0) {
         result = mqtt_callback(codec->settings->on_disconnect_begin, codec);
         if (result == MQTT_RESULT_DONE) {
-          result = mqtt_callback(codec->settings->on_disconnect_end, codec);
+          mqtt_callback(codec->settings->on_disconnect_end, codec);
+          return MQTT_RESULT_CLOSE_CONNECTION;
         }
       }
       if (codec->decoder.packet.declared_remaining_length > 0 && codec->protocol_version < 5) {
