@@ -4,7 +4,7 @@
 extern "C" {
 #endif
 
-#include "mqtt_defs.h"
+#include "mqtt.h"
 
 void mqtt_codec_settings_init(mqtt_codec_settings *settings);
 

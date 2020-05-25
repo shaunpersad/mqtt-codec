@@ -1,5 +1,5 @@
-#ifndef MQTT_CODEC_MQTT_DEFS_H
-#define MQTT_CODEC_MQTT_DEFS_H
+#ifndef MQTT_CODEC_MQTT_H
+#define MQTT_CODEC_MQTT_H
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -125,6 +125,24 @@ typedef enum mqtt_reason_code {
 } mqtt_reason_code;
 
 /**
+ * More specific reasons than the reason code
+ */
+typedef enum mqtt_decode_error_type {
+  MQTT_DECODE_ERROR_CALLBACK,
+  MQTT_DECODE_ERROR_INVALID_HEADER_FLAGS,
+  MQTT_DECODE_ERROR_UNRECOGNIZED_PACKET,
+  MQTT_DECODE_ERROR_ALREADY_RECEIVED_CONNECT,
+  MQTT_DECODE_ERROR_CANNOT_RECEIVE_CONNECT,
+  MQTT_DECODE_ERROR_ALREADY_RECEIVED_CONNACK,
+  MQTT_DECODE_ERROR_CANNOT_RECEIVE_CONNACK,
+  MQTT_DECODE_ERROR_PACKET_TOO_LARGE,
+  MQTT_DECODE_ERROR_PACKET_INCORRECT_LENGTH,
+  MQTT_DECODE_ERROR_CONNECT_PACKET_NOT_SENT,
+  MQTT_DECODE_ERROR_CONNACK_PACKET_NOT_SENT
+
+} mqtt_decode_error_type;
+
+/**
  * PROPERTY IDENTIFIERS
  */
 typedef enum mqtt_property_identifier {
@@ -161,8 +179,7 @@ typedef enum mqtt_property_identifier {
  * PACKET TYPES
  */
 typedef enum mqtt_packet_type {
-  MQTT_PACKET_TYPE_RESERVED,
-  MQTT_PACKET_TYPE_CONNECT,
+  MQTT_PACKET_TYPE_CONNECT = 1,
   MQTT_PACKET_TYPE_CONNACK,
   MQTT_PACKET_TYPE_PUBLISH,
   MQTT_PACKET_TYPE_PUBACK,
@@ -296,6 +313,8 @@ enum mqtt_topic {
   MQTT_TOPIC_WILDCARD_MULTI_LEVEL = 0x23   // "#"
 };
 
+enum mqtt_payload_format { MQTT_PAYLOAD_FORMAT_UNSPECIFIED = 0x0, MQTT_PAYLOAD_FORMAT_UTF8 = 0x01 };
+
 /**
  * CODEC
  */
@@ -419,9 +438,12 @@ struct mqtt_codec_settings {
 };
 
 typedef enum mqtt_codec_state {
-  MQTT_CODEC_STATE_NONE = 0,
+  MQTT_CODEC_STATE_NONE,
+  MQTT_CODEC_STATE_CLIENT_SENT_CONNECT,
   MQTT_CODEC_STATE_SERVER_RECEIVED_CONNECT,
+  MQTT_CODEC_STATE_SERVER_SENT_CONNACK,
   MQTT_CODEC_STATE_CLIENT_RECEIVED_CONNACK,
+
 } mqtt_codec_state;
 
 struct mqtt_codec {
@@ -430,15 +452,19 @@ struct mqtt_codec {
   const mqtt_codec_settings *settings;
   void *context;
   struct {
-    mqtt_packet packet;
-    enum mqtt_reason_code reason_code;
-    mqtt_int2 packets_received;
 
-    // decoding state
+    // error reporting
+    mqtt_reason_code reason_code;
+    mqtt_utf8_string reason_string;
+    mqtt_decode_error_type error_type;
+
+    // decoder state
     mqtt_decoder_state state;
     const mqtt_byte *data;
     size_t data_parsed;
     size_t data_length;
+    mqtt_packet packet;
+    mqtt_int2 packets_received;
 
     // intv state
     mqtt_intv intv_value;
@@ -457,7 +483,7 @@ struct mqtt_codec {
     mqtt_int2 binary_total_size;
     uint8_t binary_total_size_length;
     size_t binary_start_index;
-    int binary_start_index_set : 1;
+    unsigned int binary_start_index_set : 1;
 
     // utf8 string state
     uint32_t utf8_state;
@@ -474,7 +500,7 @@ struct mqtt_codec {
     uint64_t allowed_properties;
 
     // subscription state
-    int shared_subscription : 1;
+    unsigned int shared_subscription : 1;
 
   } decoder;
   struct {
@@ -493,4 +519,4 @@ struct mqtt_codec {
 #ifdef __cplusplus
 }
 #endif
-#endif // MQTT_CODEC_MQTT_DEFS_H
+#endif // MQTT_CODEC_MQTT_H

@@ -3,7 +3,7 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
-#include "../../mqtt_defs.h"
+#include "../../mqtt.h"
 
 mqtt_result mqtt_connect_decode_protocol_name(mqtt_codec *codec, mqtt_byte byte);
 mqtt_result mqtt_connect_decode_protocol_version(mqtt_codec *codec, mqtt_byte byte);

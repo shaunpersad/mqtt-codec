@@ -4,7 +4,7 @@
 extern "C" {
 #endif
 
-#include "../../src/mqtt_defs.h"
+#include "../../src/mqtt.h"
 
 typedef enum context_type {
   CONTEXT_TYPE_NONE,

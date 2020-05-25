@@ -3,7 +3,7 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
-#include "../../mqtt_defs.h"
+#include "../../mqtt.h"
 
 mqtt_result mqtt_connack_decode_acknowledge_flags(mqtt_codec *codec, mqtt_byte byte);
 mqtt_result mqtt_connack_decode_reason_code(mqtt_codec *codec, mqtt_byte byte);

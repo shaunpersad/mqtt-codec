@@ -4,7 +4,7 @@
 extern "C" {
 #endif
 
-#include "../../mqtt_defs.h"
+#include "../../mqtt.h"
 
 typedef enum mqtt_int2_type { MQTT_INT2_TYPE_ANY, MQTT_INT2_TYPE_NON_ZERO } mqtt_int2_type;
 

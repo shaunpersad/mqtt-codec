@@ -4,7 +4,7 @@
 extern "C" {
 #endif
 
-#include "../mqtt_defs.h"
+#include "../mqtt.h"
 
 mqtt_result mqtt_byte_callback(mqtt_byte_cb cb, mqtt_codec *codec, mqtt_byte value);
 mqtt_result mqtt_int2_callback(mqtt_int2_cb cb, mqtt_codec *codec, mqtt_int2 value);
