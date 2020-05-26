@@ -9,10 +9,11 @@
 #include "../types/utf8_string_pair/mqtt_utf8_string_pair_decode.h"
 #include "mqtt_decode_error.h"
 
-const char *property_not_allowed = "A property was found that is not allowed in this packet type.";
-const char *property_not_repeatable = "A repeating property was found that is not repeatable in this packet type.";
-const char *no_authentication_method = "No authentication method property was found.";
-const char *properties_incorrect_length = "Invalid or incorrect properties length.";
+static const char *property_not_allowed = "A property was found that is not allowed in this packet type.";
+static const char *property_not_repeatable =
+    "A repeating property was found that is not repeatable in this packet type.";
+static const char *no_authentication_method = "No authentication method property was found.";
+static const char *properties_incorrect_length = "Invalid or incorrect properties length.";
 
 static const uint64_t FLAG = 1u;
 

@@ -26,8 +26,8 @@ static const uint64_t connack_allowed_properties =
     (FLAG << (uint64_t)MQTT_PROPERTY_IDENTIFIER_AUTHENTICATION_METHOD) |
     (FLAG << (uint64_t)MQTT_PROPERTY_IDENTIFIER_AUTHENTICATION_DATA);
 
-const char *invalid_acknowledge_flags = "Reserved flags found.";
-const char *invalid_reason_code = "Invalid reason code found.";
+static const char *invalid_acknowledge_flags = "Reserved flags found.";
+static const char *invalid_reason_code = "Invalid reason code found.";
 
 mqtt_result mqtt_connack_decode_acknowledge_flags(mqtt_codec *codec, mqtt_byte byte) {
   if (byte != 0 && byte != 1) {

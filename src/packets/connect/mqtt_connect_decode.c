@@ -33,11 +33,11 @@ static const uint64_t connect_allowed_will_properties =
     (FLAG << (uint64_t)MQTT_PROPERTY_IDENTIFIER_WILL_DELAY_INTERVAL) |
     (FLAG << (uint64_t)MQTT_PROPERTY_IDENTIFIER_USER_PROPERTY);
 
-const char *unsupported_protocol_name = "Unsupported protocol name found.";
-const char *unsupported_protocol_version = "Unsupported protocol version found.";
-const char *reserved_flag_set = "Reserved flag set.";
-const char *invalid_will_flags = "Invalid will flags found.";
-const char *invalid_keep_alive = "Could not decode keep alive value.";
+static const char *unsupported_protocol_name = "Unsupported protocol name found.";
+static const char *unsupported_protocol_version = "Unsupported protocol version found.";
+static const char *reserved_flag_set = "Reserved flag set.";
+static const char *invalid_will_flags = "Invalid will flags found.";
+static const char *invalid_keep_alive = "Could not decode keep alive value.";
 
 mqtt_result mqtt_connect_decode_protocol_name(mqtt_codec *codec, mqtt_byte byte) {
   if (protocol[codec->decoder.binary_length++] != byte) {

@@ -15,11 +15,11 @@ static const uint64_t subscribe_allowed_properties =
     (FLAG << (uint64_t)MQTT_PROPERTY_IDENTIFIER_SUBSCRIPTION_IDENTIFIER) |
     (FLAG << (uint64_t)MQTT_PROPERTY_IDENTIFIER_USER_PROPERTY);
 
-const char *invalid_reason_code = "Invalid reason code found.";
-const char *invalid_packet_identifier = "Could not decode packet identifier value.";
-const char *topic_filter_required = "At least one topic filter is required.";
-const char *reserved_flag_set = "Reserved flag set.";
-const char *invalid_subscription_options = "Invalid subscription options found.";
+static const char *invalid_reason_code = "Invalid reason code found.";
+static const char *invalid_packet_identifier = "Could not decode packet identifier value.";
+static const char *topic_filter_required = "At least one topic filter is required.";
+static const char *reserved_flag_set = "Reserved flag set.";
+static const char *invalid_subscription_options = "Invalid subscription options found.";
 
 mqtt_result mqtt_subscribe_decode_packet_identifier(mqtt_codec *codec, mqtt_byte byte) {
   mqtt_result result = mqtt_int2_decode(byte, &codec->decoder.int2_value, &codec->decoder.int2_length);

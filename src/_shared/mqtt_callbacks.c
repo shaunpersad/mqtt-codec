@@ -2,7 +2,7 @@
 
 #include "mqtt_decode_error.h"
 
-const char *error = "The server encountered an error while parsing.";
+static const char *error = "The server encountered an error while parsing.";
 
 mqtt_result mqtt_byte_callback(mqtt_byte_cb cb, mqtt_codec *codec, mqtt_byte value) {
   if (cb && cb(codec, value) != MQTT_RESULT_DONE) {

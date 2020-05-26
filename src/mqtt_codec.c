@@ -43,15 +43,15 @@ mqtt_result mqtt_codec_decode(mqtt_codec *codec, mqtt_byte *data, size_t data_le
   for (codec->decoder.data_parsed = 0; codec->decoder.data_parsed < codec->decoder.data_length;
        codec->decoder.data_parsed++) {
     result = codec->decoder.state(codec, data[codec->decoder.data_parsed]);
-    if ((--codec->decoder.packet.remaining_length == 0 && codec->decoder.state != mqtt_header_decode_first_byte) ||
-        (codec->decoder.state == mqtt_header_decode_first_byte && codec->decoder.packet.remaining_length > 0)) {
-      return mqtt_decode_error(codec, "Invalid or incorrect packet length.", MQTT_REASON_CODE_MALFORMED_PACKET);
-    }
     if (result == MQTT_RESULT_ERROR) {
       if (!codec->decoder.reason_code) {
         return mqtt_decode_error(codec, "An unknown error occurred.", MQTT_REASON_CODE_UNSPECIFIED_ERROR);
       }
       break;
+    }
+    if ((--codec->decoder.packet.remaining_length == 0 && codec->decoder.state != mqtt_header_decode_first_byte) ||
+        (codec->decoder.state == mqtt_header_decode_first_byte && codec->decoder.packet.remaining_length > 0)) {
+      return mqtt_decode_error(codec, "Invalid or incorrect packet length.", MQTT_REASON_CODE_MALFORMED_PACKET);
     }
   }
   return result;

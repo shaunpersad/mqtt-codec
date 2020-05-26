@@ -18,16 +18,16 @@
 #include "mqtt_decode_error.h"
 #include "string.h"
 
-const char *invalid_header_flags = "Invalid header flags found.";
-const char *unrecognized_packet = "Unrecognized packet type.";
-const char *already_received_connect = "Already received a connect packet.";
-const char *cannot_receive_connect = "Clients cannot receive connect packets.";
-const char *already_received_connack = "Already received a connack packet.";
-const char *cannot_receive_connack = "Servers cannot receive connack packets.";
-const char *packet_too_large = "Packet is too large.";
-const char *packet_incorrect_length = "Invalid or incorrect packet length.";
-const char *connect_packet_not_sent = "Connect packet must be sent first.";
-const char *connack_packet_not_sent = "Connack packet must be sent first.";
+static const char *invalid_header_flags = "Invalid header flags found.";
+static const char *unrecognized_packet = "Unrecognized packet type.";
+static const char *already_received_connect = "Already received a connect packet.";
+static const char *cannot_receive_connect = "Clients cannot receive connect packets.";
+static const char *already_received_connack = "Already received a connack packet.";
+static const char *cannot_receive_connack = "Servers cannot receive connack packets.";
+static const char *packet_too_large = "Packet is too large.";
+static const char *packet_incorrect_length = "Invalid or incorrect packet length.";
+static const char *connect_packet_not_sent = "Connect packet must be sent first.";
+static const char *connack_packet_not_sent = "Connack packet must be sent first.";
 
 static const mqtt_decoder_state packet_type_to_state[16] = { NULL,
   mqtt_connect_decode_protocol_name,

@@ -20,7 +20,7 @@ static const uint64_t publish_allowed_properties =
     (FLAG << (uint64_t)MQTT_PROPERTY_IDENTIFIER_SUBSCRIPTION_IDENTIFIER) |
     (FLAG << (uint64_t)MQTT_PROPERTY_IDENTIFIER_CONTENT_TYPE);
 
-const char *too_many_packets = "The receive maximum was exceeded.";
+static const char *too_many_packets = "The receive maximum was exceeded.";
 
 mqtt_result mqtt_publish_decode_topic_name(mqtt_codec *codec, mqtt_byte byte) {
   mqtt_result result =

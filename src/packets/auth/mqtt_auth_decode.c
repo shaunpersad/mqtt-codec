@@ -12,8 +12,8 @@ static const uint64_t auth_allowed_properties = (FLAG << (uint64_t)MQTT_PROPERTY
                                                 (FLAG << (uint64_t)MQTT_PROPERTY_IDENTIFIER_REASON_STRING) |
                                                 (FLAG << (uint64_t)MQTT_PROPERTY_IDENTIFIER_USER_PROPERTY);
 
-const char *invalid_reason_code = "Invalid reason code found.";
-const char *required_properties = "Properties length cannot be zero.";
+static const char *invalid_reason_code = "Invalid reason code found.";
+static const char *required_properties = "Properties length cannot be zero.";
 
 mqtt_result mqtt_auth_decode_reason_code(mqtt_codec *codec, mqtt_byte byte) {
   switch (byte) {
