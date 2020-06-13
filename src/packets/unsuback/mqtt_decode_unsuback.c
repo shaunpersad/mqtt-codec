@@ -11,9 +11,9 @@ static const uint64_t FLAG = 1u;
 static const uint64_t unsuback_allowed_properties = (FLAG << (uint64_t)MQTT_PROPERTY_IDENTIFIER_REASON_STRING) |
                                                     (FLAG << (uint64_t)MQTT_PROPERTY_IDENTIFIER_USER_PROPERTY);
 
-static const char *invalid_reason_code = "Invalid reason code found.";
-static const char *invalid_packet_identifier = "Could not decode packet identifier value.";
-static const char *reason_code_required = "At least one reason code is required.";
+static const char *reason_invalid_reason_code = "Invalid reason code found.";
+static const char *reason_invalid_packet_identifier = "Could not decode packet identifier value.";
+static const char *reason_reason_code_required = "At least one reason code is required.";
 
 mqtt_result mqtt_unsuback_decode_packet_identifier(mqtt_codec *codec, mqtt_byte byte) {
   mqtt_result result = mqtt_int2_decode(byte, &codec->decoder.int2_value, &codec->decoder.int2_length);
@@ -31,7 +31,7 @@ mqtt_result mqtt_unsuback_decode_packet_identifier(mqtt_codec *codec, mqtt_byte 
       }
       break;
     case MQTT_RESULT_ERROR:
-      return mqtt_decode_error(codec, invalid_packet_identifier, MQTT_REASON_CODE_MALFORMED_PACKET);
+      return mqtt_decode_error(codec, reason_invalid_packet_identifier, MQTT_REASON_CODE_MALFORMED_PACKET);
     default:
       break;
   }
@@ -49,7 +49,7 @@ mqtt_result mqtt_unsuback_decode_properties_length(mqtt_codec *codec, mqtt_byte 
     } else if (codec->decoder.packet.remaining_length > 1) {
       codec->decoder.state = mqtt_unsuback_decode_reason_code;
     } else {
-      return mqtt_decode_error(codec, reason_code_required, MQTT_REASON_CODE_PROTOCOL_ERROR);
+      return mqtt_decode_error(codec, reason_reason_code_required, MQTT_REASON_CODE_PROTOCOL_ERROR);
     }
   }
   return result;
@@ -74,7 +74,7 @@ mqtt_result mqtt_unsuback_decode_reason_code(mqtt_codec *codec, mqtt_byte byte) 
     case MQTT_REASON_CODE_PACKET_IDENTIFIER_IN_USE:
       break;
     default:
-      return mqtt_decode_error(codec, invalid_reason_code, MQTT_REASON_CODE_PROTOCOL_ERROR);
+      return mqtt_decode_error(codec, reason_invalid_reason_code, MQTT_REASON_CODE_PROTOCOL_ERROR);
   }
   mqtt_result result = mqtt_byte_callback(codec->settings->on_unsuback_reason_code, codec, byte);
   if (result == MQTT_RESULT_DONE && codec->decoder.packet.remaining_length == 1) {

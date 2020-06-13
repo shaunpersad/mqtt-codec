@@ -15,11 +15,10 @@ static const uint64_t subscribe_allowed_properties =
     (FLAG << (uint64_t)MQTT_PROPERTY_IDENTIFIER_SUBSCRIPTION_IDENTIFIER) |
     (FLAG << (uint64_t)MQTT_PROPERTY_IDENTIFIER_USER_PROPERTY);
 
-static const char *invalid_reason_code = "Invalid reason code found.";
-static const char *invalid_packet_identifier = "Could not decode packet identifier value.";
-static const char *topic_filter_required = "At least one topic filter is required.";
-static const char *reserved_flag_set = "Reserved flag set.";
-static const char *invalid_subscription_options = "Invalid subscription options found.";
+static const char *reason_invalid_packet_identifier = "Could not decode packet identifier value.";
+static const char *reason_topic_filter_required = "At least one topic filter is required.";
+static const char *reason_reserved_flag_set = "Reserved flag set.";
+static const char *reason_invalid_subscription_options = "Invalid subscription options found.";
 
 mqtt_result mqtt_subscribe_decode_packet_identifier(mqtt_codec *codec, mqtt_byte byte) {
   mqtt_result result = mqtt_int2_decode(byte, &codec->decoder.int2_value, &codec->decoder.int2_length);
@@ -33,12 +32,12 @@ mqtt_result mqtt_subscribe_decode_packet_identifier(mqtt_codec *codec, mqtt_byte
         } else if (codec->decoder.packet.remaining_length > 1) {
           codec->decoder.state = mqtt_subscribe_decode_topic_filter;
         } else {
-          return mqtt_decode_error(codec, topic_filter_required, MQTT_REASON_CODE_PROTOCOL_ERROR);
+          return mqtt_decode_error(codec, reason_topic_filter_required, MQTT_REASON_CODE_PROTOCOL_ERROR);
         }
       }
       break;
     case MQTT_RESULT_ERROR:
-      return mqtt_decode_error(codec, invalid_packet_identifier, MQTT_REASON_CODE_MALFORMED_PACKET);
+      return mqtt_decode_error(codec, reason_invalid_packet_identifier, MQTT_REASON_CODE_MALFORMED_PACKET);
     default:
       break;
   }
@@ -56,7 +55,7 @@ mqtt_result mqtt_subscribe_decode_properties_length(mqtt_codec *codec, mqtt_byte
     } else if (codec->decoder.packet.remaining_length > 1) {
       codec->decoder.state = mqtt_subscribe_decode_topic_filter;
     } else {
-      return mqtt_decode_error(codec, topic_filter_required, MQTT_REASON_CODE_PROTOCOL_ERROR);
+      return mqtt_decode_error(codec, reason_topic_filter_required, MQTT_REASON_CODE_PROTOCOL_ERROR);
     }
   }
   return result;
@@ -68,7 +67,7 @@ mqtt_result mqtt_subscribe_decode_properties(mqtt_codec *codec, mqtt_byte byte) 
     if (codec->decoder.packet.remaining_length > 1) {
       codec->decoder.state = mqtt_subscribe_decode_topic_filter;
     } else {
-      return mqtt_decode_error(codec, topic_filter_required, MQTT_REASON_CODE_PROTOCOL_ERROR);
+      return mqtt_decode_error(codec, reason_topic_filter_required, MQTT_REASON_CODE_PROTOCOL_ERROR);
     }
   }
   return result;
@@ -116,7 +115,7 @@ mqtt_result mqtt_subscribe_decode_subscription_options(mqtt_codec *codec, mqtt_b
   mqtt_subscription_options options = { 0 };
   if ((codec->protocol_version == 5 && (byte >> 6)) || // last 2
       (codec->protocol_version == 4 && (byte >> 2))) { // last 6
-    return mqtt_decode_error(codec, reserved_flag_set, MQTT_REASON_CODE_MALFORMED_PACKET);
+    return mqtt_decode_error(codec, reason_reserved_flag_set, MQTT_REASON_CODE_MALFORMED_PACKET);
   }
   options.qos = byte & TWO_BIT_MASK;
   options.no_local = (byte >> 2) & ONE_BIT_MASK;
@@ -125,7 +124,7 @@ mqtt_result mqtt_subscribe_decode_subscription_options(mqtt_codec *codec, mqtt_b
 
   if (options.qos == 3u || (options.no_local == 1u && codec->decoder.shared_subscription) ||
       options.retain_handling == 3u) {
-    return mqtt_decode_error(codec, invalid_subscription_options, MQTT_REASON_CODE_PROTOCOL_ERROR);
+    return mqtt_decode_error(codec, reason_invalid_subscription_options, MQTT_REASON_CODE_PROTOCOL_ERROR);
   }
   mqtt_result result =
       mqtt_subscription_options_callback(codec->settings->on_subscribe_subscription_options, codec, options);

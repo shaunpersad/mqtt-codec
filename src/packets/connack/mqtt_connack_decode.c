@@ -26,12 +26,12 @@ static const uint64_t connack_allowed_properties =
     (FLAG << (uint64_t)MQTT_PROPERTY_IDENTIFIER_AUTHENTICATION_METHOD) |
     (FLAG << (uint64_t)MQTT_PROPERTY_IDENTIFIER_AUTHENTICATION_DATA);
 
-static const char *invalid_acknowledge_flags = "Reserved flags found.";
-static const char *invalid_reason_code = "Invalid reason code found.";
+static const char *reason_invalid_acknowledge_flags = "Reserved flags found.";
+static const char *reason_invalid_reason_code = "Invalid reason code found.";
 
 mqtt_result mqtt_connack_decode_acknowledge_flags(mqtt_codec *codec, mqtt_byte byte) {
   if (byte != 0 && byte != 1) {
-    return mqtt_decode_error(codec, invalid_acknowledge_flags, MQTT_REASON_CODE_MALFORMED_PACKET);
+    return mqtt_decode_error(codec, reason_invalid_acknowledge_flags, MQTT_REASON_CODE_MALFORMED_PACKET);
   }
   codec->decoder.packet.body.connack.flags.session_present = byte;
   codec->decoder.state = mqtt_connack_decode_reason_code;
@@ -67,11 +67,11 @@ mqtt_result mqtt_connack_decode_reason_code(mqtt_codec *codec, mqtt_byte byte) {
         codec->decoder.state = mqtt_connack_decode_properties_length;
         break;
       default:
-        return mqtt_decode_error(codec, invalid_reason_code, MQTT_REASON_CODE_PROTOCOL_ERROR);
+        return mqtt_decode_error(codec, reason_invalid_reason_code, MQTT_REASON_CODE_PROTOCOL_ERROR);
     }
   } else {
     if (byte > 5) {
-      return mqtt_decode_error(codec, invalid_reason_code, MQTT_REASON_CODE_PROTOCOL_ERROR);
+      return mqtt_decode_error(codec, reason_invalid_reason_code, MQTT_REASON_CODE_PROTOCOL_ERROR);
     }
     codec->decoder.state = mqtt_header_decode_first_byte;
   }

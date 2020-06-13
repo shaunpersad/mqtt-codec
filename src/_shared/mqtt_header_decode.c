@@ -18,16 +18,16 @@
 #include "mqtt_decode_error.h"
 #include "string.h"
 
-static const char *invalid_header_flags = "Invalid header flags found.";
-static const char *unrecognized_packet = "Unrecognized packet type.";
-static const char *already_received_connect = "Already received a connect packet.";
-static const char *cannot_receive_connect = "Clients cannot receive connect packets.";
-static const char *already_received_connack = "Already received a connack packet.";
-static const char *cannot_receive_connack = "Servers cannot receive connack packets.";
-static const char *packet_too_large = "Packet is too large.";
-static const char *packet_incorrect_length = "Invalid or incorrect packet length.";
-static const char *connect_packet_not_sent = "Connect packet must be sent first.";
-static const char *connack_packet_not_sent = "Connack packet must be sent first.";
+static const char *reason_invalid_header_flags = "Invalid header flags found.";
+static const char *reason_unrecognized_packet = "Unrecognized packet type.";
+static const char *reason_already_received_connect = "Already received a connect packet.";
+static const char *reason_cannot_receive_connect = "Clients cannot receive connect packets.";
+static const char *reason_already_received_connack = "Already received a connack packet.";
+static const char *reason_cannot_receive_connack = "Servers cannot receive connack packets.";
+static const char *reason_packet_too_large = "Packet is too large.";
+static const char *reason_packet_incorrect_length = "Invalid or incorrect packet length.";
+static const char *reason_connect_packet_not_sent = "Connect packet must be sent first.";
+static const char *reason_connack_packet_not_sent = "Connack packet must be sent first.";
 
 static const mqtt_decoder_state packet_type_to_state[16] = { NULL,
   mqtt_connect_decode_protocol_name,
@@ -50,21 +50,21 @@ static inline mqtt_result valid_header_flags(mqtt_codec *codec) {
   switch (codec->decoder.packet.header.type) {
     case MQTT_PACKET_TYPE_AUTH:
       if (codec->decoder.packet.header.flags) {
-        return mqtt_decode_error(codec, invalid_header_flags, MQTT_REASON_CODE_MALFORMED_PACKET);
+        return mqtt_decode_error(codec, reason_invalid_header_flags, MQTT_REASON_CODE_MALFORMED_PACKET);
       }
       if (codec->protocol_version < 5) {
-        return mqtt_decode_error(codec, unrecognized_packet, MQTT_REASON_CODE_MALFORMED_PACKET);
+        return mqtt_decode_error(codec, reason_unrecognized_packet, MQTT_REASON_CODE_MALFORMED_PACKET);
       }
       break;
     case MQTT_PACKET_TYPE_CONNECT:
       if (codec->decoder.packet.header.flags) {
-        return mqtt_decode_error(codec, invalid_header_flags, MQTT_REASON_CODE_MALFORMED_PACKET);
+        return mqtt_decode_error(codec, reason_invalid_header_flags, MQTT_REASON_CODE_MALFORMED_PACKET);
       }
       switch (codec->state) {
         case MQTT_CODEC_STATE_SERVER_RECEIVED_CONNECT:
-          return mqtt_decode_error(codec, already_received_connect, MQTT_REASON_CODE_PROTOCOL_ERROR);
+          return mqtt_decode_error(codec, reason_already_received_connect, MQTT_REASON_CODE_PROTOCOL_ERROR);
         case MQTT_CODEC_STATE_CLIENT_RECEIVED_CONNACK:
-          return mqtt_decode_error(codec, cannot_receive_connect, MQTT_REASON_CODE_PROTOCOL_ERROR);
+          return mqtt_decode_error(codec, reason_cannot_receive_connect, MQTT_REASON_CODE_PROTOCOL_ERROR);
         default:
           codec->state = MQTT_CODEC_STATE_SERVER_RECEIVED_CONNECT;
           break;
@@ -72,13 +72,13 @@ static inline mqtt_result valid_header_flags(mqtt_codec *codec) {
       break;
     case MQTT_PACKET_TYPE_CONNACK:
       if (codec->decoder.packet.header.flags) {
-        return mqtt_decode_error(codec, invalid_header_flags, MQTT_REASON_CODE_MALFORMED_PACKET);
+        return mqtt_decode_error(codec, reason_invalid_header_flags, MQTT_REASON_CODE_MALFORMED_PACKET);
       }
       switch (codec->state) {
         case MQTT_CODEC_STATE_SERVER_RECEIVED_CONNECT:
-          return mqtt_decode_error(codec, cannot_receive_connack, MQTT_REASON_CODE_PROTOCOL_ERROR);
+          return mqtt_decode_error(codec, reason_cannot_receive_connack, MQTT_REASON_CODE_PROTOCOL_ERROR);
         case MQTT_CODEC_STATE_CLIENT_RECEIVED_CONNACK:
-          return mqtt_decode_error(codec, already_received_connack, MQTT_REASON_CODE_PROTOCOL_ERROR);
+          return mqtt_decode_error(codec, reason_already_received_connack, MQTT_REASON_CODE_PROTOCOL_ERROR);
         default:
           codec->state = MQTT_CODEC_STATE_CLIENT_RECEIVED_CONNACK;
           break;
@@ -92,14 +92,14 @@ static inline mqtt_result valid_header_flags(mqtt_codec *codec) {
     case MQTT_PACKET_TYPE_PINGRESP:
     case MQTT_PACKET_TYPE_DISCONNECT:
       if (codec->decoder.packet.header.flags) {
-        return mqtt_decode_error(codec, invalid_header_flags, MQTT_REASON_CODE_MALFORMED_PACKET);
+        return mqtt_decode_error(codec, reason_invalid_header_flags, MQTT_REASON_CODE_MALFORMED_PACKET);
       }
       break;
     case MQTT_PACKET_TYPE_PUBREL:
     case MQTT_PACKET_TYPE_SUBSCRIBE:
     case MQTT_PACKET_TYPE_UNSUBSCRIBE:
       if (codec->decoder.packet.header.flags != 0x2u) {
-        return mqtt_decode_error(codec, invalid_header_flags, MQTT_REASON_CODE_MALFORMED_PACKET);
+        return mqtt_decode_error(codec, reason_invalid_header_flags, MQTT_REASON_CODE_MALFORMED_PACKET);
       }
       break;
     case MQTT_PACKET_TYPE_PUBLISH:
@@ -107,20 +107,20 @@ static inline mqtt_result valid_header_flags(mqtt_codec *codec) {
       codec->decoder.packet.body.publish.flags.qos = (codec->decoder.packet.header.flags & 0x6u) >> 1u;
       codec->decoder.packet.body.publish.flags.retain = codec->decoder.packet.header.flags & 0x1u;
       if (codec->decoder.packet.body.publish.flags.qos == 3u) {
-        return mqtt_decode_error(codec, invalid_header_flags, MQTT_REASON_CODE_MALFORMED_PACKET);
+        return mqtt_decode_error(codec, reason_invalid_header_flags, MQTT_REASON_CODE_MALFORMED_PACKET);
       }
       break;
     default:
-      return mqtt_decode_error(codec, unrecognized_packet, MQTT_REASON_CODE_MALFORMED_PACKET);
+      return mqtt_decode_error(codec, reason_unrecognized_packet, MQTT_REASON_CODE_MALFORMED_PACKET);
   }
   switch (codec->state) {
     case MQTT_CODEC_STATE_CLIENT_SENT_CONNECT:
       if (codec->decoder.packet.header.type != MQTT_PACKET_TYPE_AUTH) {
-        return mqtt_decode_error(codec, connack_packet_not_sent, MQTT_REASON_CODE_PROTOCOL_ERROR);
+        return mqtt_decode_error(codec, reason_connack_packet_not_sent, MQTT_REASON_CODE_PROTOCOL_ERROR);
       }
       break;
     case MQTT_CODEC_STATE_NONE:
-      return mqtt_decode_error(codec, connect_packet_not_sent, MQTT_REASON_CODE_PROTOCOL_ERROR);
+      return mqtt_decode_error(codec, reason_connect_packet_not_sent, MQTT_REASON_CODE_PROTOCOL_ERROR);
     default:
       break;
   }
@@ -153,19 +153,19 @@ mqtt_result mqtt_header_decode_remaining_length(mqtt_codec *codec, mqtt_byte byt
   codec->decoder.packet.declared_remaining_length = codec->decoder.intv_value;
   codec->decoder.state = packet_type_to_state[codec->decoder.packet.header.type];
   if ((codec->decoder.intv_value + intv_length + 1) > codec->settings->max_packet_size) {
-    return mqtt_decode_error(codec, packet_too_large, MQTT_REASON_CODE_PACKET_TOO_LARGE);
+    return mqtt_decode_error(codec, reason_packet_too_large, MQTT_REASON_CODE_PACKET_TOO_LARGE);
   }
   switch (codec->decoder.packet.header.type) {
     case MQTT_PACKET_TYPE_PUBLISH:
       return mqtt_callback(codec->settings->on_publish_begin, codec);
     case MQTT_PACKET_TYPE_PINGREQ:
       if (codec->decoder.packet.declared_remaining_length != 0) {
-        return mqtt_decode_error(codec, packet_incorrect_length, MQTT_REASON_CODE_MALFORMED_PACKET);
+        return mqtt_decode_error(codec, reason_packet_incorrect_length, MQTT_REASON_CODE_MALFORMED_PACKET);
       }
       return mqtt_callback(codec->settings->on_pingreq, codec);
     case MQTT_PACKET_TYPE_PINGRESP:
       if (codec->decoder.packet.declared_remaining_length != 0) {
-        return mqtt_decode_error(codec, packet_incorrect_length, MQTT_REASON_CODE_MALFORMED_PACKET);
+        return mqtt_decode_error(codec, reason_packet_incorrect_length, MQTT_REASON_CODE_MALFORMED_PACKET);
       }
       return mqtt_callback(codec->settings->on_pingresp, codec);
     case MQTT_PACKET_TYPE_DISCONNECT:
@@ -177,7 +177,7 @@ mqtt_result mqtt_header_decode_remaining_length(mqtt_codec *codec, mqtt_byte byt
         }
       }
       if (codec->decoder.packet.declared_remaining_length > 0 && codec->protocol_version < 5) {
-        return mqtt_decode_error(codec, packet_incorrect_length, MQTT_REASON_CODE_MALFORMED_PACKET);
+        return mqtt_decode_error(codec, reason_packet_incorrect_length, MQTT_REASON_CODE_MALFORMED_PACKET);
       }
       break;
     default:

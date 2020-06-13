@@ -20,7 +20,7 @@ static const uint64_t publish_allowed_properties =
     (FLAG << (uint64_t)MQTT_PROPERTY_IDENTIFIER_SUBSCRIPTION_IDENTIFIER) |
     (FLAG << (uint64_t)MQTT_PROPERTY_IDENTIFIER_CONTENT_TYPE);
 
-static const char *too_many_packets = "The receive maximum was exceeded.";
+static const char *reason_too_many_packets = "The receive maximum was exceeded.";
 
 mqtt_result mqtt_publish_decode_topic_name(mqtt_codec *codec, mqtt_byte byte) {
   mqtt_result result =
@@ -41,7 +41,7 @@ mqtt_result mqtt_publish_decode_packet_identifier(mqtt_codec *codec, mqtt_byte b
   mqtt_result result = mqtt_int2_emit(codec, byte, codec->settings->on_publish_packet_identifier, MQTT_INT2_TYPE_ANY);
   if (result == MQTT_RESULT_DONE) {
     if (++codec->decoder.packets_received > codec->settings->receive_maximum) {
-      return mqtt_decode_error(codec, too_many_packets, MQTT_REASON_CODE_RECEIVE_MAXIMUM_EXCEEDED);
+      return mqtt_decode_error(codec, reason_too_many_packets, MQTT_REASON_CODE_RECEIVE_MAXIMUM_EXCEEDED);
     }
     if (codec->protocol_version == 5) {
       codec->decoder.state = mqtt_publish_decode_properties_length;

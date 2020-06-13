@@ -11,9 +11,8 @@
 static const uint64_t FLAG = 1u;
 static const uint64_t unsubscribe_allowed_properties = FLAG << (uint64_t)MQTT_PROPERTY_IDENTIFIER_USER_PROPERTY;
 
-static const char *invalid_reason_code = "Invalid reason code found.";
-static const char *invalid_packet_identifier = "Could not decode packet identifier value.";
-static const char *topic_filter_required = "At least one topic filter is required.";
+static const char *reason_invalid_packet_identifier = "Could not decode packet identifier value.";
+static const char *reason_topic_filter_required = "At least one topic filter is required.";
 
 mqtt_result mqtt_unsubscribe_decode_packet_identifier(mqtt_codec *codec, mqtt_byte byte) {
   mqtt_result result = mqtt_int2_decode(byte, &codec->decoder.int2_value, &codec->decoder.int2_length);
@@ -27,12 +26,12 @@ mqtt_result mqtt_unsubscribe_decode_packet_identifier(mqtt_codec *codec, mqtt_by
         } else if (codec->decoder.packet.remaining_length > 1) {
           codec->decoder.state = mqtt_unsubscribe_decode_topic_filter;
         } else {
-          return mqtt_decode_error(codec, topic_filter_required, MQTT_REASON_CODE_PROTOCOL_ERROR);
+          return mqtt_decode_error(codec, reason_topic_filter_required, MQTT_REASON_CODE_PROTOCOL_ERROR);
         }
       }
       break;
     case MQTT_RESULT_ERROR:
-      return mqtt_decode_error(codec, invalid_packet_identifier, MQTT_REASON_CODE_MALFORMED_PACKET);
+      return mqtt_decode_error(codec, reason_invalid_packet_identifier, MQTT_REASON_CODE_MALFORMED_PACKET);
     default:
       break;
   }
@@ -50,7 +49,7 @@ mqtt_result mqtt_unsubscribe_decode_properties_length(mqtt_codec *codec, mqtt_by
     } else if (codec->decoder.packet.remaining_length > 1) {
       codec->decoder.state = mqtt_unsubscribe_decode_topic_filter;
     } else {
-      return mqtt_decode_error(codec, topic_filter_required, MQTT_REASON_CODE_PROTOCOL_ERROR);
+      return mqtt_decode_error(codec, reason_topic_filter_required, MQTT_REASON_CODE_PROTOCOL_ERROR);
     }
   }
   return result;
@@ -62,7 +61,7 @@ mqtt_result mqtt_unsubscribe_decode_properties(mqtt_codec *codec, mqtt_byte byte
     if (codec->decoder.packet.remaining_length > 1) {
       codec->decoder.state = mqtt_unsubscribe_decode_topic_filter;
     } else {
-      return mqtt_decode_error(codec, topic_filter_required, MQTT_REASON_CODE_PROTOCOL_ERROR);
+      return mqtt_decode_error(codec, reason_topic_filter_required, MQTT_REASON_CODE_PROTOCOL_ERROR);
     }
   }
   return result;
