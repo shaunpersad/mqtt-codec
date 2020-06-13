@@ -3,6 +3,7 @@
 #include "../../_shared/mqtt_callbacks.h"
 #include "../../_shared/mqtt_decode_error.h"
 #include "../int2/mqtt_int2_decode.h"
+#include <stdio.h>
 
 mqtt_result mqtt_binary_decode(mqtt_byte byte, mqtt_int2 *total_size, uint8_t *total_size_length, mqtt_int2 *length) {
   switch (*length) {
@@ -37,6 +38,7 @@ mqtt_result mqtt_binary_emit(mqtt_codec *codec, const mqtt_byte byte, const mqtt
       byte, &codec->decoder.binary_total_size, &codec->decoder.binary_total_size_length, &codec->decoder.binary_length);
 
   if (result == MQTT_RESULT_DONE && codec->decoder.binary_total_size == 0) {
+    printf("in here\n");
     return MQTT_RESULT_DONE;
   }
   if (result == MQTT_RESULT_ERROR) {
@@ -51,11 +53,13 @@ mqtt_result mqtt_binary_emit(mqtt_codec *codec, const mqtt_byte byte, const mqtt
   }
   if (result == MQTT_RESULT_DONE || codec->decoder.data_parsed == (codec->decoder.data_length - 1)) {
     codec->decoder.binary_start_index_set = 0;
-    result = mqtt_binary_callback(cb,
-        codec,
-        &codec->decoder.data[codec->decoder.binary_start_index],
-        (codec->decoder.data_parsed + 1) - codec->decoder.binary_start_index,
-        codec->decoder.binary_total_size);
+    if (mqtt_binary_callback(cb,
+                             codec,
+                             &codec->decoder.data[codec->decoder.binary_start_index],
+                             (codec->decoder.data_parsed + 1) - codec->decoder.binary_start_index,
+                             codec->decoder.binary_total_size) != MQTT_RESULT_DONE) {
+      return MQTT_RESULT_ERROR;
+    }
   }
   return result;
 }

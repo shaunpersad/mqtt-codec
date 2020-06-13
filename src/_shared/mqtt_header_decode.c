@@ -139,6 +139,9 @@ mqtt_result mqtt_header_decode_first_byte(mqtt_codec *codec, mqtt_byte byte) {
 mqtt_result mqtt_header_decode_remaining_length(mqtt_codec *codec, mqtt_byte byte) {
   uint8_t intv_length = 4;
   mqtt_result result = mqtt_intv_decode(byte, &codec->decoder.intv_value, &codec->decoder.intv_length);
+  if (result == MQTT_RESULT_ERROR) {
+    return mqtt_decode_error(codec, "Could not decode variable integer value.", MQTT_REASON_CODE_MALFORMED_PACKET);
+  }
   if (result != MQTT_RESULT_DONE) {
     return result;
   }

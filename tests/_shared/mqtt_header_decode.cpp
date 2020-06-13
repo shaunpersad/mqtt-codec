@@ -29,8 +29,16 @@ TEST_CASE("mqtt_header_decode_first_byte", "[unit][shared][header][decode]") {
         { 0xE0, MQTT_PACKET_TYPE_DISCONNECT },  // 11100000
         { 0xF0, MQTT_PACKET_TYPE_AUTH }         // 11110000
     }));
-    if (packet_type != MQTT_PACKET_TYPE_CONNECT) {
-      codec.state = MQTT_CODEC_STATE_SERVER_RECEIVED_CONNECT;
+
+    switch (packet_type) {
+      case MQTT_PACKET_TYPE_CONNECT:
+        break;
+      case MQTT_PACKET_TYPE_CONNACK:
+        codec.state = MQTT_CODEC_STATE_CLIENT_SENT_CONNECT;
+        break;
+      default:
+        codec.state = MQTT_CODEC_STATE_SERVER_RECEIVED_CONNECT;
+        break;
     }
 
     REQUIRE(mqtt_header_decode_first_byte(&codec, byte) == MQTT_RESULT_DONE);
@@ -68,9 +76,18 @@ TEST_CASE("mqtt_header_decode_first_byte", "[unit][shared][header][decode]") {
           MQTT_PACKET_TYPE_PINGRESP,
           MQTT_PACKET_TYPE_DISCONNECT,
           MQTT_PACKET_TYPE_AUTH);
-      if (packet_type != MQTT_PACKET_TYPE_CONNECT) {
-        codec.state = MQTT_CODEC_STATE_SERVER_RECEIVED_CONNECT;
+
+      switch (packet_type) {
+        case MQTT_PACKET_TYPE_CONNECT:
+          break;
+        case MQTT_PACKET_TYPE_CONNACK:
+          codec.state = MQTT_CODEC_STATE_CLIENT_SENT_CONNECT;
+          break;
+        default:
+          codec.state = MQTT_CODEC_STATE_SERVER_RECEIVED_CONNECT;
+          break;
       }
+
       byte = ((mqtt_byte)(packet_type << 4u)) | flags;
       result = mqtt_header_decode_first_byte(&codec, byte);
       if (flags != 0) {
