@@ -9,19 +9,6 @@
 #include "../../types/intv/mqtt_intv_decode.h"
 #include "../../types/utf8_string/mqtt_utf8_string_decode.h"
 
-static const uint64_t FLAG = 1u;
-static const uint64_t publish_allowed_properties =
-    (FLAG << (uint64_t)MQTT_PROPERTY_IDENTIFIER_PAYLOAD_FORMAT_INDICATOR) |
-    (FLAG << (uint64_t)MQTT_PROPERTY_IDENTIFIER_MESSAGE_EXPIRY_INTERVAL) |
-    (FLAG << (uint64_t)MQTT_PROPERTY_IDENTIFIER_TOPIC_ALIAS) |
-    (FLAG << (uint64_t)MQTT_PROPERTY_IDENTIFIER_RESPONSE_TOPIC) |
-    (FLAG << (uint64_t)MQTT_PROPERTY_IDENTIFIER_CORRELATION_DATA) |
-    (FLAG << (uint64_t)MQTT_PROPERTY_IDENTIFIER_USER_PROPERTY) |
-    (FLAG << (uint64_t)MQTT_PROPERTY_IDENTIFIER_SUBSCRIPTION_IDENTIFIER) |
-    (FLAG << (uint64_t)MQTT_PROPERTY_IDENTIFIER_CONTENT_TYPE);
-
-static const char *reason_too_many_packets = "The receive maximum was exceeded.";
-
 mqtt_result mqtt_publish_decode_topic_name(mqtt_codec *codec, mqtt_byte byte) {
   mqtt_result result =
       mqtt_utf8_string_emit(codec, byte, codec->settings->on_publish_topic_name, MQTT_UTF8_STRING_TYPE_TOPIC_NAME);
@@ -41,7 +28,7 @@ mqtt_result mqtt_publish_decode_packet_identifier(mqtt_codec *codec, mqtt_byte b
   mqtt_result result = mqtt_int2_emit(codec, byte, codec->settings->on_publish_packet_identifier, MQTT_INT2_TYPE_ANY);
   if (result == MQTT_RESULT_DONE) {
     if (++codec->decoder.packets_received > codec->settings->receive_maximum) {
-      return mqtt_decode_error(codec, reason_too_many_packets, MQTT_REASON_CODE_RECEIVE_MAXIMUM_EXCEEDED);
+      return mqtt_decode_error(codec, MQTT_REASON_TOO_MANY_PACKETS, MQTT_REASON_CODE_RECEIVE_MAXIMUM_EXCEEDED);
     }
     if (codec->protocol_version == 5) {
       codec->decoder.state = mqtt_publish_decode_properties_length;
@@ -58,7 +45,7 @@ mqtt_result mqtt_publish_decode_properties_length(mqtt_codec *codec, mqtt_byte b
   if (result == MQTT_RESULT_DONE) {
     codec->decoder.properties_length = codec->decoder.intv_value;
     if (codec->decoder.properties_length > 0) {
-      codec->decoder.allowed_properties = publish_allowed_properties;
+      codec->decoder.allowed_properties = MQTT_PUBLISH_PROPERTIES;
       codec->decoder.state = mqtt_publish_decode_properties;
     } else {
       codec->decoder.state = mqtt_publish_decode_payload;

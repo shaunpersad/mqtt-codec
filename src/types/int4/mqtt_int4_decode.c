@@ -26,7 +26,7 @@ mqtt_result mqtt_int4_emit(mqtt_codec *codec, const mqtt_byte byte, const mqtt_i
   switch (result) {
     case MQTT_RESULT_DONE:
       if (type == MQTT_INT4_TYPE_NON_ZERO && codec->decoder.int4_value == 0) {
-        return mqtt_decode_error(codec, "Four-byte integer value cannot be 0.", MQTT_REASON_CODE_PROTOCOL_ERROR);
+        return mqtt_decode_error(codec, MQTT_REASON_BAD_VALUE, MQTT_REASON_CODE_PROTOCOL_ERROR);
       }
       return mqtt_int4_callback(cb, codec, codec->decoder.int4_value);
     case MQTT_RESULT_ERROR:

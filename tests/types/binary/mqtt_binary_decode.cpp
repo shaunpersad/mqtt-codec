@@ -2,7 +2,7 @@
 
 #include "../../../src/mqtt_codec.h"
 #include "../../_catch/catch.hpp"
-#include "../../_fixtures/callbacks.h"
+#include "../../_helpers/spy.h"
 
 TEST_CASE("mqtt_binary_decode", "[unit][types][binary][decode]") {
 
@@ -63,7 +63,8 @@ TEST_CASE("mqtt_binary_emit", "[unit][types][binary][emit]") {
 
   mqtt_codec codec;
   mqtt_codec_settings settings;
-  codec_context context;
+  spy_context context;
+  spy_context_init(&context);
   mqtt_codec_settings_init(&settings);
   mqtt_codec_init(&codec, &settings, &context);
   mqtt_byte binary_length[2] = { 0, 0x7 };
@@ -71,29 +72,29 @@ TEST_CASE("mqtt_binary_emit", "[unit][types][binary][emit]") {
   mqtt_byte byte;
   mqtt_result result;
 
-  context.called = 0;
+  context.times_called = 0;
 
   SECTION("emits binary that is the exact size as the buffer") {
     codec.decoder.data = binary_length;
     codec.decoder.data_length = 2;
     for (codec.decoder.data_parsed = 0; codec.decoder.data_parsed < codec.decoder.data_length; codec.decoder.data_parsed++) {
       byte = codec.decoder.data[codec.decoder.data_parsed];
-      result = mqtt_binary_emit(&codec, byte, binary_callback);
+      result = mqtt_binary_emit(&codec, byte, spy_binary_callback);
       REQUIRE(result == MQTT_RESULT_IGNORE);
     }
     codec.decoder.data = binary_data;
     codec.decoder.data_length = 7;
     for (codec.decoder.data_parsed = 0; codec.decoder.data_parsed < codec.decoder.data_length; codec.decoder.data_parsed++) {
       byte = codec.decoder.data[codec.decoder.data_parsed];
-      result = mqtt_binary_emit(&codec, byte, binary_callback);
+      result = mqtt_binary_emit(&codec, byte, spy_binary_callback);
       REQUIRE_FALSE(result == MQTT_RESULT_ERROR);
     }
     for (size_t index = 0; index < codec.decoder.data_length; index++) {
-      REQUIRE(context.result.binary.data[index] == codec.decoder.data[index]);
+      REQUIRE(context.value.binary.data[index] == codec.decoder.data[index]);
     }
     REQUIRE(result == MQTT_RESULT_DONE);
-    REQUIRE(context.result.binary.length == codec.decoder.data_length);
-    REQUIRE(context.called == 1);
+    REQUIRE(context.value.binary.length == codec.decoder.data_length);
+    REQUIRE(context.times_called == 1);
   }
 
   SECTION("emits binary that is less than the size of the buffer") {
@@ -102,22 +103,22 @@ TEST_CASE("mqtt_binary_emit", "[unit][types][binary][emit]") {
     codec.decoder.data_length = 2;
     for (codec.decoder.data_parsed = 0; codec.decoder.data_parsed < codec.decoder.data_length; codec.decoder.data_parsed++) {
       byte = codec.decoder.data[codec.decoder.data_parsed];
-      result = mqtt_binary_emit(&codec, byte, binary_callback);
+      result = mqtt_binary_emit(&codec, byte, spy_binary_callback);
       REQUIRE(result == MQTT_RESULT_IGNORE);
     }
     codec.decoder.data = binary_data;
     codec.decoder.data_length = 7;
     for (codec.decoder.data_parsed = 0; codec.decoder.data_parsed < codec.decoder.data_length - 2; codec.decoder.data_parsed++) {
       byte = codec.decoder.data[codec.decoder.data_parsed];
-      result = mqtt_binary_emit(&codec, byte, binary_callback);
+      result = mqtt_binary_emit(&codec, byte, spy_binary_callback);
       REQUIRE_FALSE(result == MQTT_RESULT_ERROR);
     }
     REQUIRE(result == MQTT_RESULT_DONE);
     for (size_t index = 0; index < codec.decoder.data_length - 2; index++) {
-      REQUIRE(context.result.binary.data[index] == codec.decoder.data[index]);
+      REQUIRE(context.value.binary.data[index] == codec.decoder.data[index]);
     }
-    REQUIRE(context.result.binary.length == codec.decoder.data_length - 2);
-    REQUIRE(context.called == 1);
+    REQUIRE(context.value.binary.length == codec.decoder.data_length - 2);
+    REQUIRE(context.times_called == 1);
   }
 
   SECTION("emits binary that is the exact size as two buffers") {
@@ -125,36 +126,36 @@ TEST_CASE("mqtt_binary_emit", "[unit][types][binary][emit]") {
     codec.decoder.data_length = 2;
     for (codec.decoder.data_parsed = 0; codec.decoder.data_parsed < codec.decoder.data_length; codec.decoder.data_parsed++) {
       byte = codec.decoder.data[codec.decoder.data_parsed];
-      result = mqtt_binary_emit(&codec, byte, binary_callback);
+      result = mqtt_binary_emit(&codec, byte, spy_binary_callback);
       REQUIRE(result == MQTT_RESULT_IGNORE);
     }
     codec.decoder.data = binary_data;
     codec.decoder.data_length = 4;
     for (codec.decoder.data_parsed = 0; codec.decoder.data_parsed < 4; codec.decoder.data_parsed++) {
       byte = codec.decoder.data[codec.decoder.data_parsed];
-      result = mqtt_binary_emit(&codec, byte, binary_callback);
+      result = mqtt_binary_emit(&codec, byte, spy_binary_callback);
       REQUIRE_FALSE(result == MQTT_RESULT_ERROR);
     }
     REQUIRE(result == MQTT_RESULT_CONTINUE);
     for (size_t index = 0; index < 4; index++) {
-      REQUIRE(context.result.binary.data[index] == codec.decoder.data[index]);
+      REQUIRE(context.value.binary.data[index] == codec.decoder.data[index]);
     }
-    REQUIRE(context.result.binary.length == 4);
-    REQUIRE(context.called == 1);
+    REQUIRE(context.value.binary.length == 4);
+    REQUIRE(context.times_called == 1);
 
     codec.decoder.data = &binary_data[4];
     codec.decoder.data_length = 3;
     for (codec.decoder.data_parsed = 0; codec.decoder.data_parsed < 3; codec.decoder.data_parsed++) {
       byte = codec.decoder.data[codec.decoder.data_parsed];
-      result = mqtt_binary_emit(&codec, byte, binary_callback);
+      result = mqtt_binary_emit(&codec, byte, spy_binary_callback);
       REQUIRE_FALSE(result == MQTT_RESULT_ERROR);
     }
     REQUIRE(result == MQTT_RESULT_DONE);
     for (size_t index = 0; index < 3; index++) {
-      REQUIRE(context.result.binary.data[index] == codec.decoder.data[index]);
+      REQUIRE(context.value.binary.data[index] == codec.decoder.data[index]);
     }
-    REQUIRE(context.result.binary.length == 3);
-    REQUIRE(context.called == 2);
+    REQUIRE(context.value.binary.length == 3);
+    REQUIRE(context.times_called == 2);
   }
 
   SECTION("emits binary that is less than the size of two buffers") {
@@ -163,47 +164,47 @@ TEST_CASE("mqtt_binary_emit", "[unit][types][binary][emit]") {
     codec.decoder.data_length = 2;
     for (codec.decoder.data_parsed = 0; codec.decoder.data_parsed < codec.decoder.data_length; codec.decoder.data_parsed++) {
       byte = codec.decoder.data[codec.decoder.data_parsed];
-      result = mqtt_binary_emit(&codec, byte, binary_callback);
+      result = mqtt_binary_emit(&codec, byte, spy_binary_callback);
       REQUIRE(result == MQTT_RESULT_IGNORE);
     }
     codec.decoder.data = binary_data;
     codec.decoder.data_length = 4;
     for (codec.decoder.data_parsed = 0; codec.decoder.data_parsed < 4; codec.decoder.data_parsed++) {
       byte = codec.decoder.data[codec.decoder.data_parsed];
-      result = mqtt_binary_emit(&codec, byte, binary_callback);
+      result = mqtt_binary_emit(&codec, byte, spy_binary_callback);
       REQUIRE_FALSE(result == MQTT_RESULT_ERROR);
     }
     REQUIRE(result == MQTT_RESULT_CONTINUE);
     for (size_t index = 0; index < 4; index++) {
-      REQUIRE(context.result.binary.data[index] == codec.decoder.data[index]);
+      REQUIRE(context.value.binary.data[index] == codec.decoder.data[index]);
     }
-    REQUIRE(context.result.binary.length == 4);
-    REQUIRE(context.called == 1);
+    REQUIRE(context.value.binary.length == 4);
+    REQUIRE(context.times_called == 1);
 
     codec.decoder.data = &binary_data[4];
     codec.decoder.data_length = 3;
     for (codec.decoder.data_parsed = 0; codec.decoder.data_parsed < 2; codec.decoder.data_parsed++) {
       byte = codec.decoder.data[codec.decoder.data_parsed];
-      result = mqtt_binary_emit(&codec, byte, binary_callback);
+      result = mqtt_binary_emit(&codec, byte, spy_binary_callback);
       REQUIRE_FALSE(result == MQTT_RESULT_ERROR);
     }
     REQUIRE(result == MQTT_RESULT_DONE);
     for (size_t index = 0; index < 2; index++) {
-      REQUIRE(context.result.binary.data[index] == codec.decoder.data[index]);
+      REQUIRE(context.value.binary.data[index] == codec.decoder.data[index]);
     }
-    REQUIRE(context.result.binary.length == 2);
-    REQUIRE(context.called == 2);
+    REQUIRE(context.value.binary.length == 2);
+    REQUIRE(context.times_called == 2);
   }
 
   SECTION("handles 0-length binary without error") {
     binary_length[1] = 0;
     codec.decoder.data = binary_length;
     codec.decoder.data_length = 2;
-    result = mqtt_binary_emit(&codec, 0, binary_callback);
+    result = mqtt_binary_emit(&codec, 0, spy_binary_callback);
     REQUIRE(result == MQTT_RESULT_IGNORE);
-    result = mqtt_binary_emit(&codec, 0, binary_callback);
+    result = mqtt_binary_emit(&codec, 0, spy_binary_callback);
     REQUIRE(result == MQTT_RESULT_DONE);
-    REQUIRE(context.called == 0);
+    REQUIRE(context.times_called == 0);
   }
 
   SECTION("emits 1-length binary") {
@@ -212,22 +213,22 @@ TEST_CASE("mqtt_binary_emit", "[unit][types][binary][emit]") {
     codec.decoder.data_length = 2;
     for (codec.decoder.data_parsed = 0; codec.decoder.data_parsed < codec.decoder.data_length; codec.decoder.data_parsed++) {
       byte = codec.decoder.data[codec.decoder.data_parsed];
-      result = mqtt_binary_emit(&codec, byte, binary_callback);
+      result = mqtt_binary_emit(&codec, byte, spy_binary_callback);
       REQUIRE(result == MQTT_RESULT_IGNORE);
     }
     codec.decoder.data = binary_data;
     codec.decoder.data_length = 7;
     for (codec.decoder.data_parsed = 0; codec.decoder.data_parsed < 1; codec.decoder.data_parsed++) {
       byte = codec.decoder.data[codec.decoder.data_parsed];
-      result = mqtt_binary_emit(&codec, byte, binary_callback);
+      result = mqtt_binary_emit(&codec, byte, spy_binary_callback);
       REQUIRE_FALSE(result == MQTT_RESULT_ERROR);
     }
     REQUIRE(result == MQTT_RESULT_DONE);
     for (size_t index = 0; index < 1; index++) {
-      REQUIRE(context.result.binary.data[index] == codec.decoder.data[index]);
+      REQUIRE(context.value.binary.data[index] == codec.decoder.data[index]);
     }
-    REQUIRE(context.result.binary.length == 1);
-    REQUIRE(context.called == 1);
+    REQUIRE(context.value.binary.length == 1);
+    REQUIRE(context.times_called == 1);
   }
 
   SECTION("emits consecutive binary") {
@@ -235,42 +236,42 @@ TEST_CASE("mqtt_binary_emit", "[unit][types][binary][emit]") {
     codec.decoder.data_length = 2;
     for (codec.decoder.data_parsed = 0; codec.decoder.data_parsed < codec.decoder.data_length; codec.decoder.data_parsed++) {
       byte = codec.decoder.data[codec.decoder.data_parsed];
-      result = mqtt_binary_emit(&codec, byte, binary_callback);
+      result = mqtt_binary_emit(&codec, byte, spy_binary_callback);
       REQUIRE(result == MQTT_RESULT_IGNORE);
     }
     codec.decoder.data = binary_data;
     codec.decoder.data_length = 7;
     for (codec.decoder.data_parsed = 0; codec.decoder.data_parsed < codec.decoder.data_length; codec.decoder.data_parsed++) {
       byte = codec.decoder.data[codec.decoder.data_parsed];
-      result = mqtt_binary_emit(&codec, byte, binary_callback);
+      result = mqtt_binary_emit(&codec, byte, spy_binary_callback);
       REQUIRE_FALSE(result == MQTT_RESULT_ERROR);
     }
     for (size_t index = 0; index < codec.decoder.data_length; index++) {
-      REQUIRE(context.result.binary.data[index] == codec.decoder.data[index]);
+      REQUIRE(context.value.binary.data[index] == codec.decoder.data[index]);
     }
     REQUIRE(result == MQTT_RESULT_DONE);
 
-    REQUIRE(context.result.binary.length == codec.decoder.data_length);
-    REQUIRE(context.called == 1);
+    REQUIRE(context.value.binary.length == codec.decoder.data_length);
+    REQUIRE(context.times_called == 1);
     codec.decoder.data = binary_length;
     codec.decoder.data_length = 2;
     for (codec.decoder.data_parsed = 0; codec.decoder.data_parsed < codec.decoder.data_length; codec.decoder.data_parsed++) {
       byte = codec.decoder.data[codec.decoder.data_parsed];
-      result = mqtt_binary_emit(&codec, byte, binary_callback);
+      result = mqtt_binary_emit(&codec, byte, spy_binary_callback);
       REQUIRE(result == MQTT_RESULT_IGNORE);
     }
     codec.decoder.data = binary_data;
     codec.decoder.data_length = 7;
     for (codec.decoder.data_parsed = 0; codec.decoder.data_parsed < codec.decoder.data_length; codec.decoder.data_parsed++) {
       byte = codec.decoder.data[codec.decoder.data_parsed];
-      result = mqtt_binary_emit(&codec, byte, binary_callback);
+      result = mqtt_binary_emit(&codec, byte, spy_binary_callback);
       REQUIRE_FALSE(result == MQTT_RESULT_ERROR);
     }
     for (size_t index = 0; index < codec.decoder.data_length; index++) {
-      REQUIRE(context.result.binary.data[index] == codec.decoder.data[index]);
+      REQUIRE(context.value.binary.data[index] == codec.decoder.data[index]);
     }
     REQUIRE(result == MQTT_RESULT_DONE);
-    REQUIRE(context.result.binary.length == codec.decoder.data_length);
-    REQUIRE(context.called == 2);
+    REQUIRE(context.value.binary.length == codec.decoder.data_length);
+    REQUIRE(context.times_called == 2);
   }
 }

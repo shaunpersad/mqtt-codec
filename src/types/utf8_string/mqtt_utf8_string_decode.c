@@ -188,6 +188,9 @@ mqtt_result mqtt_utf8_string_emit(
           &codec->decoder.binary_length,
           &codec->decoder.utf8_state,
           &codec->decoder.utf8_code_point);
+      if (result == MQTT_RESULT_ERROR) {
+        return mqtt_decode_error(codec, MQTT_REASON_BAD_VALUE, MQTT_REASON_CODE_PROTOCOL_ERROR);
+      }
       break;
     case MQTT_UTF8_STRING_TYPE_TOPIC_FILTER:
       result = mqtt_topic_filter_decode(byte,
@@ -197,6 +200,9 @@ mqtt_result mqtt_utf8_string_emit(
           &codec->decoder.utf8_state,
           &codec->decoder.utf8_code_point,
           &codec->decoder.last_utf8_code_point);
+      if (result == MQTT_RESULT_ERROR) {
+        return mqtt_decode_error(codec, MQTT_REASON_BAD_VALUE, MQTT_REASON_CODE_PROTOCOL_ERROR);
+      }
       break;
     default:
       result = mqtt_utf8_string_decode(byte,
@@ -205,14 +211,14 @@ mqtt_result mqtt_utf8_string_emit(
           &codec->decoder.binary_length,
           &codec->decoder.utf8_state,
           &codec->decoder.utf8_code_point);
+      if (result == MQTT_RESULT_ERROR) {
+        return mqtt_decode_error(codec, "Could not decode utf8 string value.", MQTT_REASON_CODE_MALFORMED_PACKET);
+      }
       break;
   }
 
   if (result == MQTT_RESULT_DONE && codec->decoder.binary_total_size == 0) {
     return MQTT_RESULT_DONE;
-  }
-  if (result == MQTT_RESULT_ERROR) {
-    return mqtt_decode_error(codec, "Could not decode utf8 string value.", MQTT_REASON_CODE_MALFORMED_PACKET);
   }
   if (result != MQTT_RESULT_DONE && codec->decoder.binary_length <= 2) {
     return MQTT_RESULT_IGNORE;

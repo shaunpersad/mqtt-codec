@@ -29,7 +29,7 @@ mqtt_result mqtt_intv_emit(mqtt_codec *codec, mqtt_byte byte, const mqtt_intv_cb
       if (codec->decoder.intv_value == 0) {
         switch (type) {
           case MQTT_INTV_TYPE_NON_ZERO:
-            return mqtt_decode_error(codec, "Variable integer value cannot be 0.", MQTT_REASON_CODE_PROTOCOL_ERROR);
+            return mqtt_decode_error(codec, MQTT_REASON_BAD_VALUE, MQTT_REASON_CODE_PROTOCOL_ERROR);
           case MQTT_INTV_TYPE_PROPERTIES_LENGTH:
             return MQTT_RESULT_DONE;
           default:

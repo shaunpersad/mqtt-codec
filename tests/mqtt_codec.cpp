@@ -143,30 +143,30 @@ TEST_CASE("mqtt_codec_decode", "[unit][api][codec][decode]") {
     REQUIRE(codec.decoder.reason_code == MQTT_REASON_CODE_MALFORMED_PACKET);
   }
 
-//  SECTION("correctly handles cases where the state skips to the end") {
-//    mqtt_byte data[4] = { 'a', 'b', 'c', 'd' };
-//    codec.decoder.state = skip_3;
-//    codec.decoder.packet.remaining_length = 3;
-//    mqtt_codec_decode(&codec, data, 3);
-//    REQUIRE(context == 'a');
-//    REQUIRE(codec.decoder.packet.remaining_length == 0);
-//  }
-//
-//  SECTION("correctly handles cases where the state skips some bytes") {
-//    mqtt_byte data[4] = { 'a', 'b', 'c', 'd' };
-//    codec.decoder.state = skip_3;
-//    codec.decoder.packet.remaining_length = 4;
-//    mqtt_codec_decode(&codec, data, 4);
-//    REQUIRE(context == 'd');
-//    REQUIRE(codec.decoder.packet.remaining_length == 0);
-//  }
-//
-//  SECTION("aborts if the state skips more bytes than are in the packet") {
-//    mqtt_byte data[4] = { 'a', 'b', 'c', 'd' };
-//    codec.decoder.state = skip_3;
-//    codec.decoder.packet.remaining_length = 2;
-//    REQUIRE(mqtt_codec_decode(&codec, data, 2) == MQTT_RESULT_ERROR);
-//    REQUIRE(context == 'a');
-//    REQUIRE(codec.decoder.reason_code == MQTT_REASON_CODE_MALFORMED_PACKET);
-//  }
+  //  SECTION("correctly handles cases where the state skips to the end") {
+  //    mqtt_byte data[4] = { 'a', 'b', 'c', 'd' };
+  //    codec.decoder.state = skip_3;
+  //    codec.decoder.packet.remaining_length = 3;
+  //    mqtt_codec_decode(&codec, data, 3);
+  //    REQUIRE(context == 'a');
+  //    REQUIRE(codec.decoder.packet.remaining_length == 0);
+  //  }
+  //
+  //  SECTION("correctly handles cases where the state skips some bytes") {
+  //    mqtt_byte data[4] = { 'a', 'b', 'c', 'd' };
+  //    codec.decoder.state = skip_3;
+  //    codec.decoder.packet.remaining_length = 4;
+  //    mqtt_codec_decode(&codec, data, 4);
+  //    REQUIRE(context == 'd');
+  //    REQUIRE(codec.decoder.packet.remaining_length == 0);
+  //  }
+  //
+  //  SECTION("aborts if the state skips more bytes than are in the packet") {
+  //    mqtt_byte data[4] = { 'a', 'b', 'c', 'd' };
+  //    codec.decoder.state = skip_3;
+  //    codec.decoder.packet.remaining_length = 2;
+  //    REQUIRE(mqtt_codec_decode(&codec, data, 2) == MQTT_RESULT_ERROR);
+  //    REQUIRE(context == 'a');
+  //    REQUIRE(codec.decoder.reason_code == MQTT_REASON_CODE_MALFORMED_PACKET);
+  //  }
 }

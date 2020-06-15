@@ -6,15 +6,6 @@
 #include "../../_shared/mqtt_properties_emit.h"
 #include "../../types/intv/mqtt_intv_decode.h"
 
-static const uint64_t FLAG = 1u;
-static const uint64_t disconnect_allowed_properties =
-    (FLAG << (uint64_t)MQTT_PROPERTY_IDENTIFIER_SESSION_EXPIRY_INTERVAL) |
-    (FLAG << (uint64_t)MQTT_PROPERTY_IDENTIFIER_REASON_STRING) |
-    (FLAG << (uint64_t)MQTT_PROPERTY_IDENTIFIER_USER_PROPERTY) |
-    (FLAG << (uint64_t)MQTT_PROPERTY_IDENTIFIER_SERVER_REFERENCE);
-
-static const char *reason_invalid_reason_code = "Invalid reason code found.";
-
 mqtt_result mqtt_disconnect_decode_reason_code(mqtt_codec *codec, mqtt_byte byte) {
   switch (byte) {
     case MQTT_REASON_CODE_NORMAL_DISCONNECTION:
@@ -61,7 +52,7 @@ mqtt_result mqtt_disconnect_decode_reason_code(mqtt_codec *codec, mqtt_byte byte
     default:
       break;
   }
-  return mqtt_decode_error(codec, reason_invalid_reason_code, MQTT_REASON_CODE_PROTOCOL_ERROR);
+  return mqtt_decode_error(codec, MQTT_REASON_BAD_REASON_CODE, MQTT_REASON_CODE_PROTOCOL_ERROR);
 }
 
 mqtt_result mqtt_disconnect_decode_properties_length(mqtt_codec *codec, mqtt_byte byte) {
@@ -70,7 +61,7 @@ mqtt_result mqtt_disconnect_decode_properties_length(mqtt_codec *codec, mqtt_byt
   if (result == MQTT_RESULT_DONE) {
     codec->decoder.properties_length = codec->decoder.intv_value;
     if (codec->decoder.properties_length > 0) {
-      codec->decoder.allowed_properties = disconnect_allowed_properties;
+      codec->decoder.allowed_properties = MQTT_DISCONNECT_PROPERTIES;
       codec->decoder.state = mqtt_disconnect_decode_properties;
     } else {
       mqtt_callback(codec->settings->on_disconnect_end, codec);

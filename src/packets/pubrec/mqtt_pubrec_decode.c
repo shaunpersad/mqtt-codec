@@ -7,13 +7,6 @@
 #include "../../types/int2/mqtt_int2_decode.h"
 #include "../../types/intv/mqtt_intv_decode.h"
 
-static const uint64_t FLAG = 1u;
-static const uint64_t pubrec_allowed_properties = (FLAG << (uint64_t)MQTT_PROPERTY_IDENTIFIER_REASON_STRING) |
-                                                  (FLAG << (uint64_t)MQTT_PROPERTY_IDENTIFIER_USER_PROPERTY);
-
-static const char *reason_invalid_reason_code = "Invalid reason code found.";
-static const char *reason_invalid_packet_identifier = "Could not decode packet identifier value.";
-
 mqtt_result mqtt_pubrec_decode_packet_identifier(mqtt_codec *codec, mqtt_byte byte) {
   mqtt_result result = mqtt_int2_decode(byte, &codec->decoder.int2_value, &codec->decoder.int2_length);
   switch (result) {
@@ -30,7 +23,7 @@ mqtt_result mqtt_pubrec_decode_packet_identifier(mqtt_codec *codec, mqtt_byte by
       }
       break;
     case MQTT_RESULT_ERROR:
-      return mqtt_decode_error(codec, reason_invalid_packet_identifier, MQTT_REASON_CODE_MALFORMED_PACKET);
+      return mqtt_decode_error(codec, MQTT_REASON_BAD_PACKET_IDENTIFIER, MQTT_REASON_CODE_MALFORMED_PACKET);
     default:
       break;
   }
@@ -65,7 +58,7 @@ mqtt_result mqtt_pubrec_decode_reason_code(mqtt_codec *codec, mqtt_byte byte) {
     default:
       break;
   }
-  return mqtt_decode_error(codec, reason_invalid_reason_code, MQTT_REASON_CODE_PROTOCOL_ERROR);
+  return mqtt_decode_error(codec, MQTT_REASON_BAD_REASON_CODE, MQTT_REASON_CODE_PROTOCOL_ERROR);
 }
 
 mqtt_result mqtt_pubrec_decode_properties_length(mqtt_codec *codec, mqtt_byte byte) {
@@ -74,7 +67,7 @@ mqtt_result mqtt_pubrec_decode_properties_length(mqtt_codec *codec, mqtt_byte by
   if (result == MQTT_RESULT_DONE) {
     codec->decoder.properties_length = codec->decoder.intv_value;
     if (codec->decoder.properties_length > 0) {
-      codec->decoder.allowed_properties = pubrec_allowed_properties;
+      codec->decoder.allowed_properties = MQTT_PUBREC_PROPERTIES;
       codec->decoder.state = mqtt_pubrec_decode_properties;
     } else {
       codec->decoder.state = mqtt_header_decode_first_byte;

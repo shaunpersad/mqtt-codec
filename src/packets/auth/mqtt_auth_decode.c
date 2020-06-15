@@ -6,15 +6,6 @@
 #include "../../_shared/mqtt_properties_emit.h"
 #include "../../types/intv/mqtt_intv_decode.h"
 
-static const uint64_t FLAG = 1u;
-static const uint64_t auth_allowed_properties = (FLAG << (uint64_t)MQTT_PROPERTY_IDENTIFIER_AUTHENTICATION_METHOD) |
-                                                (FLAG << (uint64_t)MQTT_PROPERTY_IDENTIFIER_AUTHENTICATION_DATA) |
-                                                (FLAG << (uint64_t)MQTT_PROPERTY_IDENTIFIER_REASON_STRING) |
-                                                (FLAG << (uint64_t)MQTT_PROPERTY_IDENTIFIER_USER_PROPERTY);
-
-static const char *reason_invalid_reason_code = "Invalid reason code found.";
-static const char *reason_required_properties = "Properties length cannot be zero.";
-
 mqtt_result mqtt_auth_decode_reason_code(mqtt_codec *codec, mqtt_byte byte) {
   switch (byte) {
     case MQTT_REASON_CODE_SUCCESS:
@@ -26,7 +17,7 @@ mqtt_result mqtt_auth_decode_reason_code(mqtt_codec *codec, mqtt_byte byte) {
     default:
       break;
   }
-  return mqtt_decode_error(codec, reason_invalid_reason_code, MQTT_REASON_CODE_PROTOCOL_ERROR);
+  return mqtt_decode_error(codec, MQTT_REASON_BAD_REASON_CODE, MQTT_REASON_CODE_PROTOCOL_ERROR);
 }
 
 mqtt_result mqtt_auth_decode_properties_length(mqtt_codec *codec, mqtt_byte byte) {
@@ -34,10 +25,10 @@ mqtt_result mqtt_auth_decode_properties_length(mqtt_codec *codec, mqtt_byte byte
       mqtt_intv_emit(codec, byte, codec->settings->on_auth_properties_begin, MQTT_INTV_TYPE_PROPERTIES_LENGTH);
   if (result == MQTT_RESULT_DONE) {
     if (codec->decoder.intv_value == 0) {
-      return mqtt_decode_error(codec, reason_required_properties, MQTT_REASON_CODE_PROTOCOL_ERROR);
+      return mqtt_decode_error(codec, MQTT_REASON_MISSING_PROPERTIES, MQTT_REASON_CODE_PROTOCOL_ERROR);
     }
     codec->decoder.properties_length = codec->decoder.intv_value;
-    codec->decoder.allowed_properties = auth_allowed_properties;
+    codec->decoder.allowed_properties = MQTT_AUTH_PROPERTIES;
     codec->decoder.state = mqtt_auth_decode_properties;
   }
   return result;
