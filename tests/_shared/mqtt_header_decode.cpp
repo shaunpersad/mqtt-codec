@@ -2,6 +2,7 @@
 
 #include "../../src/mqtt_codec.h"
 #include "../../src/packets/connect/mqtt_connect_decode.h"
+#include "../_behaves_like/behaves_like_failure.h"
 #include "../_catch/catch.hpp"
 
 TEST_CASE("mqtt_header_decode_first_byte", "[unit][shared][header][decode]") {
@@ -34,10 +35,10 @@ TEST_CASE("mqtt_header_decode_first_byte", "[unit][shared][header][decode]") {
       case MQTT_PACKET_TYPE_CONNECT:
         break;
       case MQTT_PACKET_TYPE_CONNACK:
-        codec.state = MQTT_CODEC_STATE_CLIENT_SENT_CONNECT;
+        codec.state = MQTT_CODEC_STATE_CLIENT_SENT_BASIC_CONNECT;
         break;
       default:
-        codec.state = MQTT_CODEC_STATE_SERVER_RECEIVED_CONNECT;
+        codec.state = MQTT_CODEC_STATE_SERVER_RECEIVED_BASIC_CONNECT;
         break;
     }
 
@@ -48,14 +49,40 @@ TEST_CASE("mqtt_header_decode_first_byte", "[unit][shared][header][decode]") {
 
   SECTION("aborts with an error if the packet type is reserved") {
     codec.protocol_version = (uint8_t)GENERATE(5, 4);
+    codec.state = MQTT_CODEC_STATE_SERVER_SENT_CONNACK;
     REQUIRE(mqtt_header_decode_first_byte(&codec, 0x00) == MQTT_RESULT_ERROR);
-    REQUIRE(codec.decoder.reason_code == MQTT_REASON_CODE_MALFORMED_PACKET);
+    fails_with(&codec, MQTT_REASON_CODE_MALFORMED_PACKET, MQTT_REASON_BAD_PACKET_TYPE);
   }
 
   SECTION("aborts with an error if the packet type is forbidden") {
     codec.protocol_version = 4;
+    codec.state = MQTT_CODEC_STATE_SERVER_SENT_CONNACK;
     REQUIRE(mqtt_header_decode_first_byte(&codec, 0xF0) == MQTT_RESULT_ERROR); // Auth packet
-    REQUIRE(codec.decoder.reason_code == MQTT_REASON_CODE_MALFORMED_PACKET);
+    fails_with(&codec, MQTT_REASON_CODE_MALFORMED_PACKET, MQTT_REASON_BAD_PACKET_TYPE);
+  }
+
+  SECTION("recognizes publish flags correctly") {
+    codec.state = MQTT_CODEC_STATE_SERVER_RECEIVED_BASIC_CONNECT;
+    auto [byte, dup, qos, retain] = GENERATE(table<mqtt_byte, int, int, int>({
+                                                                                 { 0x30, 0, 0, 0 }, // 00110000
+                                                                                 { 0x31, 0, 0, 1 }, // 00110001
+                                                                                 { 0x32, 0, 1, 0 }, // 00110010
+                                                                                 { 0x33, 0, 1, 1 }, // 00110011
+                                                                                 { 0x34, 0, 2, 0 }, // 00110100
+                                                                                 { 0x35, 0, 2, 1 }, // 00110101
+                                                                                 { 0x38, 1, 0, 0 }, // 00111000
+                                                                                 { 0x39, 1, 0, 1 }, // 00111001
+                                                                                 { 0x3A, 1, 1, 0 }, // 00111010
+                                                                                 { 0x3B, 1, 1, 1 }, // 00111011
+                                                                                 { 0x3C, 1, 2, 0 }, // 00111100
+                                                                                 { 0x3D, 1, 2, 1 }  // 00111101
+                                                                             }));
+
+    REQUIRE(mqtt_header_decode_first_byte(&codec, byte) == MQTT_RESULT_DONE);
+    REQUIRE(codec.decoder.packet.header.type == MQTT_PACKET_TYPE_PUBLISH);
+    REQUIRE(codec.decoder.packet.body.publish.flags.dup == dup);
+    REQUIRE(codec.decoder.packet.body.publish.flags.qos == qos);
+    REQUIRE(codec.decoder.packet.body.publish.flags.retain == retain);
   }
 
   SECTION("Spec: Where a flag bit is marked as \"Reserved\", it MUST be set to the value listed [MQTT-2.1.3-1]") {
@@ -81,10 +108,10 @@ TEST_CASE("mqtt_header_decode_first_byte", "[unit][shared][header][decode]") {
         case MQTT_PACKET_TYPE_CONNECT:
           break;
         case MQTT_PACKET_TYPE_CONNACK:
-          codec.state = MQTT_CODEC_STATE_CLIENT_SENT_CONNECT;
+          codec.state = MQTT_CODEC_STATE_CLIENT_SENT_BASIC_CONNECT;
           break;
         default:
-          codec.state = MQTT_CODEC_STATE_SERVER_RECEIVED_CONNECT;
+          codec.state = MQTT_CODEC_STATE_SERVER_RECEIVED_BASIC_CONNECT;
           break;
       }
 
@@ -92,7 +119,7 @@ TEST_CASE("mqtt_header_decode_first_byte", "[unit][shared][header][decode]") {
       result = mqtt_header_decode_first_byte(&codec, byte);
       if (flags != 0) {
         REQUIRE(result == MQTT_RESULT_ERROR);
-        REQUIRE(codec.decoder.reason_code == MQTT_REASON_CODE_MALFORMED_PACKET);
+        fails_with(&codec, MQTT_REASON_CODE_MALFORMED_PACKET, MQTT_REASON_BAD_HEADER_FLAGS);
       } else {
         REQUIRE(result == MQTT_RESULT_DONE);
       }
@@ -101,17 +128,24 @@ TEST_CASE("mqtt_header_decode_first_byte", "[unit][shared][header][decode]") {
     SECTION("packets with reserved flags 0010") {
       packet_type = GENERATE(MQTT_PACKET_TYPE_PUBREL, MQTT_PACKET_TYPE_SUBSCRIBE, MQTT_PACKET_TYPE_UNSUBSCRIBE);
       if (packet_type != MQTT_PACKET_TYPE_CONNECT) {
-        codec.state = MQTT_CODEC_STATE_SERVER_RECEIVED_CONNECT;
+        codec.state = MQTT_CODEC_STATE_SERVER_RECEIVED_BASIC_CONNECT;
       }
       byte = ((mqtt_byte)(packet_type << 4u)) | flags;
       result = mqtt_header_decode_first_byte(&codec, byte);
       if (flags != 0x2u) {
         REQUIRE(result == MQTT_RESULT_ERROR);
-        REQUIRE(codec.decoder.reason_code == MQTT_REASON_CODE_MALFORMED_PACKET);
+        fails_with(&codec, MQTT_REASON_CODE_MALFORMED_PACKET, MQTT_REASON_BAD_HEADER_FLAGS);
       } else {
         REQUIRE(result == MQTT_RESULT_DONE);
       }
     }
+  }
+
+  SECTION("Spec: A PUBLISH Packet MUST NOT have both QoS bits set to 1 [MQTT-3.3.1-4]") {
+    codec.state = MQTT_CODEC_STATE_SERVER_RECEIVED_BASIC_CONNECT;
+    mqtt_byte byte = (mqtt_byte)GENERATE(0x36, 0x37, 0x3E, 0x3F); // 00110110, 00110111, 00111110, 00111111
+    REQUIRE(mqtt_header_decode_first_byte(&codec, byte) == MQTT_RESULT_ERROR);
+    fails_with(&codec, MQTT_REASON_CODE_MALFORMED_PACKET, MQTT_REASON_BAD_HEADER_FLAGS);
   }
 
   SECTION("Spec: The first packet sent from the Client to the Server MUST be a CONNECT packet [MQTT-3.1.0-1]") {
@@ -134,11 +168,11 @@ TEST_CASE("mqtt_header_decode_first_byte", "[unit][shared][header][decode]") {
           MQTT_PACKET_TYPE_AUTH);
       byte = (mqtt_byte)(packet_type << 4u);
       result = mqtt_header_decode_first_byte(&codec, byte);
-      if (packet_type == MQTT_PACKET_TYPE_CONNECT || packet_type == MQTT_PACKET_TYPE_CONNACK) {
+      if (packet_type == MQTT_PACKET_TYPE_CONNECT) {
         REQUIRE(result == MQTT_RESULT_DONE);
       } else {
         REQUIRE(result == MQTT_RESULT_ERROR);
-        REQUIRE(codec.decoder.reason_code == MQTT_REASON_CODE_PROTOCOL_ERROR);
+        fails_with(&codec, MQTT_REASON_CODE_PROTOCOL_ERROR, MQTT_REASON_CONNECT_NOT_SENT);
       }
     }
 
@@ -147,44 +181,54 @@ TEST_CASE("mqtt_header_decode_first_byte", "[unit][shared][header][decode]") {
       byte = ((mqtt_byte)(packet_type << 4u)) | 0x2u;
       result = mqtt_header_decode_first_byte(&codec, byte);
       REQUIRE(result == MQTT_RESULT_ERROR);
-      REQUIRE(codec.decoder.reason_code == MQTT_REASON_CODE_PROTOCOL_ERROR);
+      fails_with(&codec, MQTT_REASON_CODE_PROTOCOL_ERROR, MQTT_REASON_CONNECT_NOT_SENT);
     }
   }
 
   SECTION("Spec: The Server MUST process a second CONNECT packet sent from a Client as a Protocol Error [MQTT-3.1.0-2]") {
     REQUIRE(mqtt_header_decode_first_byte(&codec, 0x10) == MQTT_RESULT_DONE);
     REQUIRE(mqtt_header_decode_first_byte(&codec, 0x10) == MQTT_RESULT_ERROR);
-    REQUIRE(codec.decoder.reason_code == MQTT_REASON_CODE_PROTOCOL_ERROR);
+    fails_with(&codec, MQTT_REASON_CODE_PROTOCOL_ERROR, MQTT_REASON_CONNECT_ALREADY_RECEIVED);
   }
 
-  SECTION("recognizes publish flags correctly") {
-    codec.state = MQTT_CODEC_STATE_SERVER_RECEIVED_CONNECT;
-    auto [byte, dup, qos, retain] = GENERATE(table<mqtt_byte, int, int, int>({
-        { 0x30, 0, 0, 0 }, // 00110000
-        { 0x31, 0, 0, 1 }, // 00110001
-        { 0x32, 0, 1, 0 }, // 00110010
-        { 0x33, 0, 1, 1 }, // 00110011
-        { 0x34, 0, 2, 0 }, // 00110100
-        { 0x35, 0, 2, 1 }, // 00110101
-        { 0x38, 1, 0, 0 }, // 00111000
-        { 0x39, 1, 0, 1 }, // 00111001
-        { 0x3A, 1, 1, 0 }, // 00111010
-        { 0x3B, 1, 1, 1 }, // 00111011
-        { 0x3C, 1, 2, 0 }, // 00111100
-        { 0x3D, 1, 2, 1 }  // 00111101
-    }));
+  SECTION("both basic and enhanced auth") {
+    SECTION("Spec: The Server MUST acknowledge the CONNECT packet with a CONNACK packet containing a 0x00 (Success) Reason Code [MQTT-3.1.4-5]") {
 
-    REQUIRE(mqtt_header_decode_first_byte(&codec, byte) == MQTT_RESULT_DONE);
-    REQUIRE(codec.decoder.packet.header.type == MQTT_PACKET_TYPE_PUBLISH);
-    REQUIRE(codec.decoder.packet.body.publish.flags.dup == dup);
-    REQUIRE(codec.decoder.packet.body.publish.flags.qos == qos);
-    REQUIRE(codec.decoder.packet.body.publish.flags.retain == retain);
+    }
+
+    SECTION("Spec: The Server MUST NOT send more than one CONNACK in a Network Connection [MQTT-3.2.0-2]") {
+
+    }
   }
 
-  SECTION("Spec: A PUBLISH Packet MUST NOT have both QoS bits set to 1 [MQTT-3.3.1-4]") {
-    mqtt_byte byte = (mqtt_byte)GENERATE(0x36, 0x37, 0x3E, 0x3F); // 00110110, 00110111, 00111110, 00111111
-    REQUIRE(mqtt_header_decode_first_byte(&codec, byte) == MQTT_RESULT_ERROR);
-    REQUIRE(codec.decoder.reason_code == MQTT_REASON_CODE_MALFORMED_PACKET);
+  SECTION("enhanced auth only") {
+    SECTION("Spec: If the Server does not support the Authentication Method supplied by the Client, it MAY send a CONNACK with a Reason Code of 0x8C (Bad authentication method) or 0x87 (Not Authorized) as described in section 4.13 and MUST close the Network Connection [MQTT-4.12.0-1]") {
+
+    }
+
+    SECTION("Spec: If the Server requires additional information to complete the authentication, it can send an AUTH packet to the Client. This packet MUST contain a Reason Code of 0x18 (Continue authentication) [MQTT-4.12.0-2]") {
+
+    }
+
+    SECTION("Spec: The Client responds to an AUTH packet from the Server by sending a further AUTH packet. This packet MUST contain a Reason Code of 0x18 (Continue authentication) [MQTT-4.12.0-3]") {
+
+    }
+
+    SECTION("Spec: If the Client does not include an Authentication Method in the CONNECT, the Server MUST NOT send an AUTH packet, and it MUST NOT send an Authentication Method in the CONNACK packet [MQTT-4.12.0-6]") {
+
+    }
+
+    SECTION("Spec: If the Client does not include an Authentication Method in the CONNECT, the Client MUST NOT send an AUTH packet to the Server [MQTT-4.12.0-7]") {
+
+    }
+
+    SECTION("Spec: If the Client supplied an Authentication Method in the CONNECT packet it can initiate a re-authentication at any time after receiving a CONNACK. It does this by sending an AUTH packet with a Reason Code of 0x19 (Re-authentication). The Client MUST set the Authentication Method to the same value as the Authentication Method originally used to authenticate the Network Connection [MQTT-4.12.1-1]") {
+
+    }
+
+    SECTION("Spec: If the re-authentication fails, the Client or Server SHOULD send DISCONNECT with an appropriate Reason Code as described in section 4.13, and MUST close the Network Connection [MQTT-4.12.1-2]") {
+
+    }
   }
 }
 

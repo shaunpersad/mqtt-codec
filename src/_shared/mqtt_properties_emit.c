@@ -78,6 +78,9 @@ mqtt_result mqtt_properties_emit(mqtt_codec *codec, mqtt_byte byte) {
       result = mqtt_int2_emit(codec, byte, codec->settings->on_property_server_keep_alive, MQTT_INT2_TYPE_ANY);
       break;
     case MQTT_PROPERTY_IDENTIFIER_AUTHENTICATION_METHOD:
+      if (codec->mode == MQTT_CODEC_MODE_SERVER && codec->auth_state == MQTT_CODEC_AUTH_STATE_SERVER_RECEIVED_BASIC_CONNECT) {
+        codec->auth_state = MQTT_CODEC_AUTH_STATE_SERVER_RECEIVED_ENHANCED_CONNECT;
+      }
       result = mqtt_utf8_string_emit(
           codec, byte, codec->settings->on_property_authentication_method, MQTT_UTF8_STRING_TYPE_ANY);
       break;

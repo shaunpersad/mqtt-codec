@@ -421,17 +421,24 @@ struct mqtt_codec_settings {
   mqtt_cb on_auth_end;
 };
 
-typedef enum mqtt_codec_state {
-  MQTT_CODEC_STATE_NONE,
-  MQTT_CODEC_STATE_CLIENT_SENT_CONNECT,
-  MQTT_CODEC_STATE_SERVER_RECEIVED_CONNECT,
-  MQTT_CODEC_STATE_SERVER_SENT_CONNACK,
-  MQTT_CODEC_STATE_CLIENT_RECEIVED_CONNACK,
+typedef enum mqtt_codec_mode {
+  MQTT_CODEC_MODE_SERVER,
+  MQTT_CODEC_MODE_CLIENT
+} mqtt_codec_mode;
 
-} mqtt_codec_state;
+typedef enum mqtt_codec_auth_state {
+  MQTT_CODEC_AUTH_STATE_DISCONNECTED,
+  MQTT_CODEC_AUTH_STATE_CLIENT_SENT_BASIC_CONNECT,
+  MQTT_CODEC_AUTH_STATE_CLIENT_SENT_ENHANCED_CONNECT,
+  MQTT_CODEC_AUTH_STATE_CLIENT_CONNECTED,
+  MQTT_CODEC_AUTH_STATE_SERVER_RECEIVED_BASIC_CONNECT,
+  MQTT_CODEC_AUTH_STATE_SERVER_RECEIVED_ENHANCED_CONNECT,
+  MQTT_CODEC_AUTH_STATE_SERVER_CONNECTED,
+} mqtt_codec_auth_state;
 
 struct mqtt_codec {
-  mqtt_codec_state state;
+  mqtt_codec_mode mode;
+  mqtt_codec_auth_state auth_state;
   uint8_t protocol_version : 4;
   mqtt_codec_settings *settings;
   void *context;
@@ -486,6 +493,7 @@ struct mqtt_codec {
     unsigned int shared_subscription : 1;
 
   } decoder;
+
   struct {
     mqtt_int2 send_quota;
     mqtt_int2 send_maximum;
@@ -595,6 +603,9 @@ static const uint64_t MQTT_UNSUBACK_PROPERTIES =
 static const uint64_t MQTT_UNSUBSCRIBE_PROPERTIES = MQTT_PROPERTIES_FLAG
                                                     << (uint64_t)MQTT_PROPERTY_IDENTIFIER_USER_PROPERTY;
 
+static const char *MQTT_REASON_BAD_HEADER_FLAGS = "Invalid header flags found.";
+static const char *MQTT_REASON_BAD_PACKET_TYPE = "Unrecognized packet type.";
+static const char *MQTT_REASON_BAD_PACKET_LENGTH = "Invalid or incorrect packet length.";
 static const char *MQTT_REASON_BAD_PROTOCOL_NAME = "Unsupported protocol name found.";
 static const char *MQTT_REASON_BAD_PROTOCOL_VERSION = "Unsupported protocol version found.";
 static const char *MQTT_REASON_BAD_REASON_CODE = "Invalid reason code found.";
@@ -610,6 +621,14 @@ static const char *MQTT_REASON_MISSING_REASON_CODE = "At least one reason code i
 static const char *MQTT_REASON_PROPERTY_NOT_ALLOWED = "A property was found that is not allowed in this packet type.";
 static const char *MQTT_REASON_PROPERTY_NOT_REPEATABLE = "An illegally repeating property was found.";
 static const char *MQTT_REASON_TOO_MANY_PACKETS = "The Receive Maximum was exceeded.";
+static const char *MQTT_REASON_PACKET_TOO_LARGE = "Packet is too large.";
+static const char *MQTT_REASON_CONNECT_ALREADY_RECEIVED = "Already received a connect packet.";
+static const char *MQTT_REASON_CONNECT_NOT_ALLOWED = "Clients cannot receive connect packets.";
+static const char *MQTT_REASON_CONNACK_ALREADY_RECEIVED = "Already received a connack packet.";
+static const char *MQTT_REASON_CONNACK_NOT_ALLOWED = "Servers cannot receive connack packets.";
+static const char *MQTT_REASON_CONNECT_NOT_SENT = "Connect packet must be sent first.";
+static const char *MQTT_REASON_CONNACK_NOT_SENT = "Connack packet must be sent first.";
+static const char *MQTT_REASON_DISCONNECT_WITHOUT_CONNECT = "A disconnect packet was received without a successful connection.";
 static const char *MQTT_REASON_RESERVED_FLAG_SET = "Reserved flags cannot be set.";
 static const char *MQTT_REASON_NO_AUTHENTICATION_METHOD = "No Authentication Method property was found.";
 static const char *MQTT_REASON_CALLBACK_ERROR = "The server encountered an error while parsing.";
