@@ -1,15 +1,26 @@
-#include <catch_amalgamated.hpp>
 #include "../../_support/harness.h"
+
+#include <catch_amalgamated.hpp>
 
 using Events = std::vector<std::string>;
 
 namespace {
 
-const Factory a_new_server = [] { return new_server(); };
-const Factory a_connecting_client = [] { return client_after(connect_message(4)); };
-const Factory a_connected_server = [] { return connected_server(4); };
-const Factory a_connected_client = [] { return connected_client(4); };
-const Factory a_connecting_server = [] { return server_after(connect_v311()); };
+const Factory a_new_server = [] {
+  return new_server();
+};
+const Factory a_connecting_client = [] {
+  return client_after(connect_message(4));
+};
+const Factory a_connected_server = [] {
+  return connected_server(4);
+};
+const Factory a_connected_client = [] {
+  return connected_client(4);
+};
+const Factory a_connecting_server = [] {
+  return server_after(connect_v311());
+};
 
 enum Receiver { NEW_SERVER, CONNECTING_CLIENT, CONNECTED_SERVER, CONNECTED_CLIENT, CONNECTING_SERVER };
 
@@ -49,8 +60,8 @@ auto valid_packets() {
 
 } // namespace
 
-TEST_CASE("v3.1.1 fixed header: the decoder accepts the flags that Table 2.2 lists [MQTT-2.2.2-1]",
-    "[v311][fixed_header][decoder]") {
+TEST_CASE(
+    "v3.1.1 fixed header: the decoder accepts the flags that Table 2.2 lists [MQTT-2.2.2-1]", "[v311][fixed_header][decoder]") {
   auto row = GENERATE(valid_packets());
   Bytes bytes = hex(std::get<0>(row));
 
@@ -93,8 +104,7 @@ TEST_CASE("v3.1.1 fixed header: the decoder rejects packet type 0", "[v311][fixe
   REQUIRE(result.state == MQTT_CODEC_CONNECTION_STATE_CLOSED);
 }
 
-TEST_CASE("v3.1.1 fixed header: the decoder rejects packet type 15, which MQTT 3.1.1 reserves",
-    "[v311][fixed_header][decoder]") {
+TEST_CASE("v3.1.1 fixed header: the decoder rejects packet type 15, which MQTT 3.1.1 reserves", "[v311][fixed_header][decoder]") {
   int which = GENERATE(CONNECTING_SERVER, CONNECTING_CLIENT, CONNECTED_SERVER, CONNECTED_CLIENT);
   std::string bytes = GENERATE("f0 00", "f0 02 18 00");
 
@@ -141,8 +151,7 @@ TEST_CASE("v3.1.1 fixed header: after an error the codec processes nothing more 
 TEST_CASE("v3.1.1 fixed header: the decoder gives the same events for every split of a stream of packets "
           "[MQTT-6.0.0-2]",
     "[v311][fixed_header][decoder]") {
-  Bytes bytes = connect_v311() + hex("82 06 00 01 00 01 61 01") + hex("32 06 00 01 61 00 02 7a") + hex("c0 00") +
-                hex("e0 00");
+  Bytes bytes = connect_v311() + hex("82 06 00 01 00 01 61 01") + hex("32 06 00 01 61 00 02 7a") + hex("c0 00") + hex("e0 00");
 
   Decoded result = decode_checked(a_new_server, bytes);
 
@@ -166,10 +175,12 @@ TEST_CASE("v3.1.1 fixed header: the decoder gives the same events for every spli
   REQUIRE(result.state == MQTT_CODEC_CONNECTION_STATE_CLOSED);
 }
 
-TEST_CASE("v3.1.1 fixed header: the decoder rejects a packet larger than its maximum packet size",
-    "[v311][fixed_header][decoder]") {
+TEST_CASE(
+    "v3.1.1 fixed header: the decoder rejects a packet larger than its maximum packet size", "[v311][fixed_header][decoder]") {
   Factory small_server = [] {
-    return connected_server(4, [](mqtt_codec_settings &s) { s.maximum_packet_size = 20; });
+    return connected_server(4, [](mqtt_codec_settings &s) {
+      s.maximum_packet_size = 20;
+    });
   };
   Bytes fits = packet(0x30, str("a") + repeat('x', 15));
   Bytes too_large = packet(0x30, str("a") + repeat('x', 16));

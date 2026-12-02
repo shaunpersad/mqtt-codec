@@ -1,7 +1,7 @@
-#include <catch_amalgamated.hpp>
 #include "../../_support/harness.h"
 
 #include <algorithm>
+#include <catch_amalgamated.hpp>
 #include <tuple>
 
 using Events = std::vector<std::string>;
@@ -21,8 +21,12 @@ const Ack PUBREC{ MQTT_PACKET_TYPE_PUBREC, 0x50, "pubrec", 0x80 };
 const Ack PUBREL{ MQTT_PACKET_TYPE_PUBREL, 0x62, "pubrel", 0x92 };
 const Ack PUBCOMP{ MQTT_PACKET_TYPE_PUBCOMP, 0x70, "pubcomp", 0x92 };
 
-const Factory a_connected_server = [] { return connected_server(5); };
-const Factory a_connected_client = [] { return connected_client(5); };
+const Factory a_connected_server = [] {
+  return connected_server(5);
+};
+const Factory a_connected_client = [] {
+  return connected_client(5);
+};
 
 /* The receiver in a decoder test: a server receives client packets, and a client receives server ones. */
 Factory receiver(mqtt_codec_mode mode) {
@@ -61,14 +65,13 @@ std::vector<int> codes_except(std::initializer_list<int> valid) {
 }
 
 /* Table 3-4 (PUBACK) and Table 3-5 (PUBREC). 0x10 is for the server only. */
-const std::vector<int> PUBACK_PUBREC_INVALID_CODES =
-    codes_except({ 0x00, 0x10, 0x80, 0x83, 0x87, 0x90, 0x91, 0x97, 0x99 });
+const std::vector<int> PUBACK_PUBREC_INVALID_CODES = codes_except({ 0x00, 0x10, 0x80, 0x83, 0x87, 0x90, 0x91, 0x97, 0x99 });
 
 /* Table 3-6 (PUBREL) and Table 3-7 (PUBCOMP). */
 const std::vector<int> PUBREL_PUBCOMP_INVALID_CODES = codes_except({ 0x00, 0x92 });
 
-mqtt_ack_message ack_message(mqtt_int2 packet_identifier, mqtt_byte reason_code = 0,
-    const mqtt_properties *properties = nullptr) {
+mqtt_ack_message ack_message(
+    mqtt_int2 packet_identifier, mqtt_byte reason_code = 0, const mqtt_properties *properties = nullptr) {
   mqtt_ack_message message{};
   message.packet_identifier = packet_identifier;
   message.reason_code = reason_code;
@@ -119,8 +122,8 @@ EndpointPtr told_small(mqtt_codec_mode mode) {
  * DECODER
  */
 
-TEST_CASE("v5 PUBACK to PUBCOMP: the receiver reads Remaining Length 2 as Reason Code 0x00 with no properties",
-    "[v5][acks][decoder]") {
+TEST_CASE(
+    "v5 PUBACK to PUBCOMP: the receiver reads Remaining Length 2 as Reason Code 0x00 with no properties", "[v5][acks][decoder]") {
   mqtt_codec_mode mode = GENERATE(MQTT_CODEC_MODE_SERVER, MQTT_CODEC_MODE_CLIENT);
   Ack ack = GENERATE(PUBACK, PUBREC, PUBREL, PUBCOMP);
   Bytes bytes = u8(ack.first_byte) + hex("02 00 01");
@@ -149,8 +152,8 @@ TEST_CASE("v5 PUBACK to PUBCOMP: the receiver reads Remaining Length 3 as a Reas
   REQUIRE(result.events == Events{ begin_event(ack), end_event(ack, 0x1234, code) });
 }
 
-TEST_CASE("v5 PUBACK to PUBCOMP: the receiver reads a Property Length when the Remaining Length is 4 or more",
-    "[v5][acks][decoder]") {
+TEST_CASE(
+    "v5 PUBACK to PUBCOMP: the receiver reads a Property Length when the Remaining Length is 4 or more", "[v5][acks][decoder]") {
   mqtt_codec_mode mode = GENERATE(MQTT_CODEC_MODE_SERVER, MQTT_CODEC_MODE_CLIENT);
   Ack ack = GENERATE(PUBACK, PUBREC, PUBREL, PUBCOMP);
 
@@ -162,8 +165,7 @@ TEST_CASE("v5 PUBACK to PUBCOMP: the receiver reads a Property Length when the R
   REQUIRE(result.events == Events{ begin_event(ack), properties_event(ack, 0), end_event(ack, 65535, 0x00) });
 }
 
-TEST_CASE("v5 PUBACK to PUBCOMP: the receiver decodes a Reason String and repeated User Properties",
-    "[v5][acks][decoder]") {
+TEST_CASE("v5 PUBACK to PUBCOMP: the receiver decodes a Reason String and repeated User Properties", "[v5][acks][decoder]") {
   mqtt_codec_mode mode = GENERATE(MQTT_CODEC_MODE_SERVER, MQTT_CODEC_MODE_CLIENT);
   Ack ack = GENERATE(PUBACK, PUBREC, PUBREL, PUBCOMP);
   Bytes properties = prop_str(0x1F, "why") + prop_user("a", "1") + prop_user("a", "2");
@@ -282,8 +284,8 @@ TEST_CASE("v5 PUBREL: the receiver rejects fixed header flags other than 0010 as
   REQUIRE(result.state == MQTT_CODEC_CONNECTION_STATE_CLOSED);
 }
 
-TEST_CASE("v5 PUBACK, PUBREC, and PUBCOMP: the receiver rejects set fixed header flags as a Malformed Packet",
-    "[v5][acks][decoder]") {
+TEST_CASE(
+    "v5 PUBACK, PUBREC, and PUBCOMP: the receiver rejects set fixed header flags as a Malformed Packet", "[v5][acks][decoder]") {
   mqtt_codec_mode mode = GENERATE(MQTT_CODEC_MODE_SERVER, MQTT_CODEC_MODE_CLIENT);
   Ack ack = GENERATE(PUBACK, PUBREC, PUBCOMP);
   uint8_t flags = GENERATE(0x01, 0x02, 0x04, 0x08, 0x0F);
@@ -338,8 +340,7 @@ TEST_CASE("v5 PUBACK to PUBCOMP: the receiver rejects lengths that do not match 
   REQUIRE(result.reason_code == MQTT_REASON_CODE_MALFORMED_PACKET);
 }
 
-TEST_CASE("v5 PUBACK to PUBCOMP: the receiver rejects a property that the packet does not allow",
-    "[v5][acks][decoder]") {
+TEST_CASE("v5 PUBACK to PUBCOMP: the receiver rejects a property that the packet does not allow", "[v5][acks][decoder]") {
   mqtt_codec_mode mode = GENERATE(MQTT_CODEC_MODE_SERVER, MQTT_CODEC_MODE_CLIENT);
   Ack ack = GENERATE(PUBACK, PUBREC, PUBREL, PUBCOMP);
   Bytes property = GENERATE(prop_byte(0x01, 0),
@@ -386,8 +387,7 @@ TEST_CASE("v5 PUBACK to PUBCOMP: the receiver rejects a Reason String repeated",
   INFO("receiver " << role(mode) << ", packet " << ack.name);
   REQUIRE(result.result == MQTT_RESULT_ERROR);
   REQUIRE(result.reason_code == MQTT_REASON_CODE_PROTOCOL_ERROR);
-  REQUIRE(result.events ==
-          Events{ begin_event(ack), properties_event(ack, properties.size()), "property reason_string=\"a\"" });
+  REQUIRE(result.events == Events{ begin_event(ack), properties_event(ack, properties.size()), "property reason_string=\"a\"" });
 }
 
 TEST_CASE("v5 PUBACK to PUBCOMP: the receiver rejects a Reason String that is not valid UTF-8", "[v5][acks][decoder]") {
@@ -405,7 +405,9 @@ TEST_CASE("v5 PUBACK to PUBCOMP: the receiver rejects a Reason String that is no
 TEST_CASE("v5 PUBACK to PUBCOMP: a client that sent Request Problem Information 0 rejects a Reason String or User "
           "Property",
     "[v5][acks][decoder]") {
-  Factory no_problems = [] { return client_without_problem_information(); };
+  Factory no_problems = [] {
+    return client_without_problem_information();
+  };
   Ack ack = GENERATE(PUBACK, PUBREC, PUBREL, PUBCOMP);
   Bytes property = GENERATE(prop_str(0x1F, "why"), prop_user("k", "v"));
 
@@ -421,7 +423,9 @@ TEST_CASE("v5 PUBACK to PUBCOMP: a client that sent Request Problem Information 
 TEST_CASE("v5 PUBACK to PUBCOMP: a client that sent Request Problem Information 0 accepts acknowledgements without "
           "a Reason String or User Property",
     "[v5][acks][decoder]") {
-  Factory no_problems = [] { return client_without_problem_information(); };
+  Factory no_problems = [] {
+    return client_without_problem_information();
+  };
   Ack ack = GENERATE(PUBACK, PUBREC, PUBREL, PUBCOMP);
   Bytes bytes = packet(ack.first_byte, u16(1) + u8(ack.error_code) + props());
 
@@ -435,7 +439,9 @@ TEST_CASE("v5 PUBACK to PUBCOMP: a client that sent Request Problem Information 
 TEST_CASE("v5 PUBACK to PUBCOMP: a server that received Request Problem Information 0 accepts a Reason String from "
           "the client",
     "[v5][acks][decoder]") {
-  Factory no_problems = [] { return server_without_problem_information(); };
+  Factory no_problems = [] {
+    return server_without_problem_information();
+  };
   Ack ack = GENERATE(PUBACK, PUBREC, PUBREL, PUBCOMP);
   Bytes properties = prop_str(0x1F, "why") + prop_user("k", "v");
 
@@ -453,8 +459,12 @@ TEST_CASE("v5 PUBACK to PUBCOMP: a server that received Request Problem Informat
 TEST_CASE("v5 PUBACK to PUBCOMP: the receiver rejects an acknowledgement larger than the Maximum Packet Size it sent",
     "[v5][acks][decoder]") {
   mqtt_codec_mode mode = GENERATE(MQTT_CODEC_MODE_SERVER, MQTT_CODEC_MODE_CLIENT);
-  Factory small = mode == MQTT_CODEC_MODE_SERVER ? Factory([] { return announcing_small(MQTT_CODEC_MODE_SERVER); })
-                                                 : Factory([] { return announcing_small(MQTT_CODEC_MODE_CLIENT); });
+  Factory small = mode == MQTT_CODEC_MODE_SERVER ? Factory([] {
+    return announcing_small(MQTT_CODEC_MODE_SERVER);
+  })
+                                                 : Factory([] {
+                                                     return announcing_small(MQTT_CODEC_MODE_CLIENT);
+                                                   });
   Ack ack = GENERATE(PUBACK, PUBREC, PUBREL, PUBCOMP);
   std::string reason;
   mqtt_result expected;
@@ -471,7 +481,9 @@ TEST_CASE("v5 PUBACK to PUBCOMP: the receiver rejects an acknowledgement larger 
 }
 
 TEST_CASE("v5 PUBACK to PUBCOMP: the client rejects an acknowledgement before the CONNACK", "[v5][acks][decoder]") {
-  Factory connecting = [] { return client_after(connect_message(5)); };
+  Factory connecting = [] {
+    return client_after(connect_message(5));
+  };
   Ack ack = GENERATE(PUBACK, PUBREC, PUBREL, PUBCOMP);
 
   Decoded result = decode_checked(connecting, packet(ack.first_byte, u16(1)));
@@ -487,8 +499,8 @@ TEST_CASE("v5 PUBACK to PUBCOMP: the client rejects an acknowledgement before th
  * ENCODER
  */
 
-TEST_CASE("v5 PUBACK to PUBCOMP: the sender writes Remaining Length 2 for Reason Code 0x00 with no properties",
-    "[v5][acks][encoder]") {
+TEST_CASE(
+    "v5 PUBACK to PUBCOMP: the sender writes Remaining Length 2 for Reason Code 0x00 with no properties", "[v5][acks][encoder]") {
   mqtt_codec_mode mode = GENERATE(MQTT_CODEC_MODE_SERVER, MQTT_CODEC_MODE_CLIENT);
   Ack ack = GENERATE(PUBACK, PUBREC, PUBREL, PUBCOMP);
   static const mqtt_properties empty{};
@@ -517,8 +529,8 @@ TEST_CASE("v5 PUBACK to PUBCOMP: the sender writes Remaining Length 3 for anothe
   REQUIRE(encoded.bytes == packet(ack.first_byte, u16(1) + u8(ack.error_code)));
 }
 
-TEST_CASE("v5 PUBACK to PUBCOMP: the sender writes the Reason Code and properties when there are properties",
-    "[v5][acks][encoder]") {
+TEST_CASE(
+    "v5 PUBACK to PUBCOMP: the sender writes the Reason Code and properties when there are properties", "[v5][acks][encoder]") {
   mqtt_codec_mode mode = GENERATE(MQTT_CODEC_MODE_SERVER, MQTT_CODEC_MODE_CLIENT);
   Ack ack = GENERATE(PUBACK, PUBREC, PUBREL, PUBCOMP);
   int reason_code = GENERATE(0, 1);
@@ -536,8 +548,7 @@ TEST_CASE("v5 PUBACK to PUBCOMP: the sender writes the Reason Code and propertie
   INFO("sender " << role(mode) << ", packet " << ack.name << ", reason code " << int(code));
   REQUIRE(encoded.result == MQTT_RESULT_DONE);
   REQUIRE(encoded.bytes ==
-          packet(ack.first_byte,
-              u16(9) + u8(code) + props(prop_str(0x1F, "why") + prop_user("a", "1") + prop_user("a", "2"))));
+          packet(ack.first_byte, u16(9) + u8(code) + props(prop_str(0x1F, "why") + prop_user("a", "1") + prop_user("a", "2"))));
 }
 
 TEST_CASE("v5 PUBREL: the sender writes fixed header flags 0010 [MQTT-3.6.1-1]", "[v5][acks][encoder]") {
@@ -559,8 +570,7 @@ TEST_CASE("v5 PUBACK and PUBREC: the sender encodes every Reason Code that both 
   int code = GENERATE(0x80, 0x83, 0x87, 0x90, 0x91, 0x97, 0x99);
   EndpointPtr endpoint = sender(mode);
 
-  Encoded encoded =
-      encode(*endpoint, message_of(ack.type, ack_message(1, static_cast<mqtt_byte>(code))));
+  Encoded encoded = encode(*endpoint, message_of(ack.type, ack_message(1, static_cast<mqtt_byte>(code))));
 
   INFO("sender " << role(mode) << ", packet " << ack.name << ", reason code " << code);
   REQUIRE(encoded.result == MQTT_RESULT_DONE);
@@ -649,12 +659,13 @@ TEST_CASE("v5 PUBACK to PUBCOMP: the sender cannot encode Packet Identifier 0", 
   REQUIRE(encoded.reason_code == MQTT_REASON_CODE_PROTOCOL_ERROR);
 }
 
-TEST_CASE("v5 PUBACK to PUBCOMP: the sender cannot encode a property that the packet does not allow",
-    "[v5][acks][encoder]") {
+TEST_CASE("v5 PUBACK to PUBCOMP: the sender cannot encode a property that the packet does not allow", "[v5][acks][encoder]") {
   mqtt_codec_mode mode = GENERATE(MQTT_CODEC_MODE_SERVER, MQTT_CODEC_MODE_CLIENT);
   Ack ack = GENERATE(PUBACK, PUBREC, PUBREL, PUBCOMP);
+  /* clang-format off */
   int identifier = GENERATE(0x01, 0x02, 0x03, 0x08, 0x09, 0x11, 0x12, 0x13, 0x15, 0x16, 0x17, 0x18, 0x19, 0x1A, 0x1C,
       0x21, 0x22, 0x23, 0x24, 0x25, 0x27, 0x28, 0x29, 0x2A);
+  /* clang-format on */
   mqtt_properties properties{};
   properties.present = MQTT_PROPERTY(identifier);
   properties.payload_format_indicator = 1;
@@ -816,8 +827,8 @@ TEST_CASE("v5 PUBACK to PUBCOMP: a client that sent Request Problem Information 
   REQUIRE(encoded.bytes == packet(ack.first_byte, u16(1) + u8(ack.error_code) + props(prop_str(0x1F, "why"))));
 }
 
-TEST_CASE("v5 PUBACK to PUBCOMP: the server cannot encode an acknowledgement before it sends the CONNACK",
-    "[v5][acks][encoder]") {
+TEST_CASE(
+    "v5 PUBACK to PUBCOMP: the server cannot encode an acknowledgement before it sends the CONNACK", "[v5][acks][encoder]") {
   Ack ack = GENERATE(PUBACK, PUBREC, PUBREL, PUBCOMP);
   EndpointPtr server = server_after(connect_v5());
 

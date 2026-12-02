@@ -1,12 +1,17 @@
-#include <catch_amalgamated.hpp>
 #include "../../_support/harness.h"
+
+#include <catch_amalgamated.hpp>
 
 using Events = std::vector<std::string>;
 
 namespace {
 
-const Factory a_connected_server = [] { return connected_server(5); };
-const Factory a_connected_client = [] { return connected_client(5); };
+const Factory a_connected_server = [] {
+  return connected_server(5);
+};
+const Factory a_connected_client = [] {
+  return connected_client(5);
+};
 
 /* A SUBSCRIBE with the given Packet Identifier, properties, and payload. */
 Bytes subscribe(uint16_t packet_identifier, const Bytes &properties, const Bytes &payload) {
@@ -20,8 +25,7 @@ Bytes pair(const std::string &filter, uint8_t options) {
 
 std::string options_event(int qos, int no_local, int retain_as_published, int retain_handling) {
   return "subscription_options qos=" + std::to_string(qos) + " no_local=" + std::to_string(no_local) +
-         " retain_as_published=" + std::to_string(retain_as_published) +
-         " retain_handling=" + std::to_string(retain_handling);
+         " retain_as_published=" + std::to_string(retain_as_published) + " retain_handling=" + std::to_string(retain_handling);
 }
 
 std::string end_event(uint16_t packet_identifier) {
@@ -42,11 +46,8 @@ EndpointPtr client_told(const Bytes &connack_properties) {
   return connected_client(connect_message(5), connack_v5(props(connack_properties)));
 }
 
-mqtt_subscription subscription(const char *filter,
-    unsigned qos = 0,
-    unsigned no_local = 0,
-    unsigned retain_as_published = 0,
-    unsigned retain_handling = 0) {
+mqtt_subscription subscription(
+    const char *filter, unsigned qos = 0, unsigned no_local = 0, unsigned retain_as_published = 0, unsigned retain_handling = 0) {
   mqtt_subscription s{};
   s.topic_filter = utf8(filter);
   s.options.qos = qos & 3u;
@@ -189,8 +190,7 @@ TEST_CASE("v5 SUBSCRIBE: the server decodes every valid Subscription Options val
   INFO("options " << to_hex(u8(row.byte)));
   REQUIRE(result.result == MQTT_RESULT_DONE);
   REQUIRE(result.events ==
-          Events{ "subscribe_begin", "subscribe_properties_begin length=0", "topic_filter=\"a\"", row.event,
-              end_event(1) });
+          Events{ "subscribe_begin", "subscribe_properties_begin length=0", "topic_filter=\"a\"", row.event, end_event(1) });
 }
 
 TEST_CASE("v5 SUBSCRIBE: the server rejects a Maximum QoS of 3", "[v5][subscribe][decoder]") {
@@ -218,8 +218,8 @@ TEST_CASE("v5 SUBSCRIBE: the server rejects a Retain Handling of 3", "[v5][subsc
   REQUIRE(result.events == Events{ "subscribe_begin", "subscribe_properties_begin length=0", "topic_filter=\"a\"" });
 }
 
-TEST_CASE("v5 SUBSCRIBE: the server rejects set reserved bits in the Subscription Options [MQTT-3.8.3-5]",
-    "[v5][subscribe][decoder]") {
+TEST_CASE(
+    "v5 SUBSCRIBE: the server rejects set reserved bits in the Subscription Options [MQTT-3.8.3-5]", "[v5][subscribe][decoder]") {
   uint8_t options = GENERATE(0x40, 0x80, 0xC0, 0x41, 0x6E);
 
   Decoded result = decode_checked(a_connected_server, subscribe(1, props(), pair("a", options)));
@@ -232,8 +232,7 @@ TEST_CASE("v5 SUBSCRIBE: the server rejects set reserved bits in the Subscriptio
   REQUIRE(result.state == MQTT_CODEC_CONNECTION_STATE_CLOSED);
 }
 
-TEST_CASE("v5 SUBSCRIBE: the server rejects set reserved bits in a later pair [MQTT-3.8.3-5]",
-    "[v5][subscribe][decoder]") {
+TEST_CASE("v5 SUBSCRIBE: the server rejects set reserved bits in a later pair [MQTT-3.8.3-5]", "[v5][subscribe][decoder]") {
   Decoded result = decode_checked(a_connected_server, subscribe(1, props(), pair("a", 0x01) + pair("b", 0x80)));
 
   REQUIRE(result.result == MQTT_RESULT_ERROR);
@@ -246,8 +245,7 @@ TEST_CASE("v5 SUBSCRIBE: the server rejects set reserved bits in a later pair [M
                                "topic_filter=\"b\"" });
 }
 
-TEST_CASE("v5 SUBSCRIBE: the server rejects No Local on a Shared Subscription [MQTT-3.8.3-4]",
-    "[v5][subscribe][decoder]") {
+TEST_CASE("v5 SUBSCRIBE: the server rejects No Local on a Shared Subscription [MQTT-3.8.3-4]", "[v5][subscribe][decoder]") {
   uint8_t options = GENERATE(0x04, 0x06, 0x2C);
 
   Decoded result = decode_checked(a_connected_server, subscribe(1, props(), pair("$share/g/a", options)));
@@ -256,8 +254,7 @@ TEST_CASE("v5 SUBSCRIBE: the server rejects No Local on a Shared Subscription [M
   REQUIRE(result.result == MQTT_RESULT_ERROR);
   REQUIRE(result.reason_code == MQTT_REASON_CODE_PROTOCOL_ERROR);
   REQUIRE(result.consumed == 17);
-  REQUIRE(result.events ==
-          Events{ "subscribe_begin", "subscribe_properties_begin length=0", "topic_filter=\"$share/g/a\"" });
+  REQUIRE(result.events == Events{ "subscribe_begin", "subscribe_properties_begin length=0", "topic_filter=\"$share/g/a\"" });
 }
 
 TEST_CASE("v5 SUBSCRIBE: the server accepts No Local on a Non-shared Subscription", "[v5][subscribe][decoder]") {
@@ -321,8 +318,8 @@ TEST_CASE("v5 SUBSCRIBE: the server rejects a Topic Filter longer than the packe
 TEST_CASE("v5 SUBSCRIBE: the server rejects a Topic Filter that is not valid UTF-8 [MQTT-3.8.3-1] [MQTT-1.5.4-1] "
           "[MQTT-1.5.4-2]",
     "[v5][subscribe][decoder]") {
-  Bytes filter = GENERATE(hex("00 01 ff"), hex("00 02 c3 28"), hex("00 03 ed a0 80"), hex("00 02 c0 80"),
-      hex("00 01 00"), hex("00 01 c3"));
+  Bytes filter =
+      GENERATE(hex("00 01 ff"), hex("00 02 c3 28"), hex("00 03 ed a0 80"), hex("00 02 c0 80"), hex("00 01 00"), hex("00 01 c3"));
 
   Decoded result = decode_checked(a_connected_server, subscribe(1, props(), filter + u8(0)));
 
@@ -344,8 +341,7 @@ TEST_CASE("v5 SUBSCRIBE: the server rejects an invalid Topic Filter [MQTT-4.7.1-
   REQUIRE(result.events == Events{ "subscribe_begin", "subscribe_properties_begin length=0" });
 }
 
-TEST_CASE("v5 SUBSCRIBE: the server decodes a Subscription Identifier from 1 to 268435455",
-    "[v5][subscribe][decoder]") {
+TEST_CASE("v5 SUBSCRIBE: the server decodes a Subscription Identifier from 1 to 268435455", "[v5][subscribe][decoder]") {
   uint32_t identifier = GENERATE(1u, 127u, 128u, 16383u, 16384u, 268435455u);
   Bytes properties = prop_vbi(0x0B, identifier);
 
@@ -379,13 +375,12 @@ TEST_CASE("v5 SUBSCRIBE: the server rejects a Subscription Identifier that appea
   INFO("second property " << to_hex(second));
   REQUIRE(result.result == MQTT_RESULT_ERROR);
   REQUIRE(result.reason_code == MQTT_REASON_CODE_PROTOCOL_ERROR);
-  REQUIRE(result.events == Events{ "subscribe_begin",
-                               "subscribe_properties_begin length=4",
-                               "property subscription_identifier=1" });
+  REQUIRE(
+      result.events == Events{ "subscribe_begin", "subscribe_properties_begin length=4", "property subscription_identifier=1" });
 }
 
-TEST_CASE("v5 SUBSCRIBE: the server decodes User Properties in order, with a Subscription Identifier",
-    "[v5][subscribe][decoder]") {
+TEST_CASE(
+    "v5 SUBSCRIBE: the server decodes User Properties in order, with a Subscription Identifier", "[v5][subscribe][decoder]") {
   Bytes properties = prop_user("a", "1") + prop_vbi(0x0B, 300) + prop_user("a", "2") + prop_user("", "");
 
   Decoded result = decode_checked(a_connected_server, subscribe(9, props(properties), pair("x/y", 2)));
@@ -435,8 +430,7 @@ TEST_CASE("v5 SUBSCRIBE: the server rejects a property that SUBSCRIBE does not a
   REQUIRE(result.result == MQTT_RESULT_ERROR);
   REQUIRE(result.reason_code == MQTT_REASON_CODE_MALFORMED_PACKET);
   REQUIRE(result.consumed == 5);
-  REQUIRE(result.events ==
-          Events{ "subscribe_begin", "subscribe_properties_begin length=" + std::to_string(property.size()) });
+  REQUIRE(result.events == Events{ "subscribe_begin", "subscribe_properties_begin length=" + std::to_string(property.size()) });
 }
 
 TEST_CASE("v5 SUBSCRIBE: the client rejects a SUBSCRIBE from the server", "[v5][subscribe][decoder]") {
@@ -450,7 +444,9 @@ TEST_CASE("v5 SUBSCRIBE: the client rejects a SUBSCRIBE from the server", "[v5][
 }
 
 TEST_CASE("v5 SUBSCRIBE: the server rejects a SUBSCRIBE before CONNECT [MQTT-3.1.0-1]", "[v5][subscribe][decoder]") {
-  Factory a_new_server = [] { return new_server(); };
+  Factory a_new_server = [] {
+    return new_server();
+  };
 
   Decoded result = decode_checked(a_new_server, subscribe(1, props(), pair("a", 0)));
 
@@ -461,7 +457,9 @@ TEST_CASE("v5 SUBSCRIBE: the server rejects a SUBSCRIBE before CONNECT [MQTT-3.1
 }
 
 TEST_CASE("v5 SUBSCRIBE: the server accepts a SUBSCRIBE before it sends CONNACK", "[v5][subscribe][decoder]") {
-  Factory connecting = [] { return server_after(connect_v5()); };
+  Factory connecting = [] {
+    return server_after(connect_v5());
+  };
 
   Decoded result = decode_checked(connecting, subscribe(1, props(), pair("a", 0)));
 
@@ -470,9 +468,11 @@ TEST_CASE("v5 SUBSCRIBE: the server accepts a SUBSCRIBE before it sends CONNACK"
   REQUIRE(result.state == MQTT_CODEC_CONNECTION_STATE_CONNECTING);
 }
 
-TEST_CASE("v5 SUBSCRIBE: the server rejects a SUBSCRIBE during enhanced authentication [MQTT-3.1.2-30]",
-    "[v5][subscribe][decoder]") {
-  Factory enhanced = [] { return server_after(connect_v5(props(prop_str(0x15, "SCRAM")))); };
+TEST_CASE(
+    "v5 SUBSCRIBE: the server rejects a SUBSCRIBE during enhanced authentication [MQTT-3.1.2-30]", "[v5][subscribe][decoder]") {
+  Factory enhanced = [] {
+    return server_after(connect_v5(props(prop_str(0x15, "SCRAM"))));
+  };
 
   Decoded result = decode_checked(enhanced, subscribe(1, props(), pair("a", 0)));
 
@@ -483,7 +483,9 @@ TEST_CASE("v5 SUBSCRIBE: the server rejects a SUBSCRIBE during enhanced authenti
 
 TEST_CASE("v5 SUBSCRIBE: a server that announced Wildcard Subscription Available 0 rejects a wildcard Topic Filter",
     "[v5][subscribe][decoder]") {
-  Factory no_wildcards = [] { return server_announcing(MQTT_PROPERTY(0x28)); };
+  Factory no_wildcards = [] {
+    return server_announcing(MQTT_PROPERTY(0x28));
+  };
   std::string filter = GENERATE("+", "#", "a/+", "a/#", "$share/g/a/+");
 
   Decoded result = decode_checked(no_wildcards, subscribe(1, props(), pair(filter, 0)));
@@ -499,7 +501,9 @@ TEST_CASE("v5 SUBSCRIBE: a server that announced Wildcard Subscription Available
 TEST_CASE("v5 SUBSCRIBE: a server that announced Wildcard Subscription Available 0 accepts a Topic Filter with no "
           "wildcard",
     "[v5][subscribe][decoder]") {
-  Factory no_wildcards = [] { return server_announcing(MQTT_PROPERTY(0x28)); };
+  Factory no_wildcards = [] {
+    return server_announcing(MQTT_PROPERTY(0x28));
+  };
 
   Decoded result = decode_checked(no_wildcards, subscribe(1, props(), pair("a/b", 0) + pair("$share/g/c", 1)));
 
@@ -516,23 +520,25 @@ TEST_CASE("v5 SUBSCRIBE: a server that announced Wildcard Subscription Available
 TEST_CASE("v5 SUBSCRIBE: a server that announced Wildcard Subscription Available 0 rejects a wildcard in a later "
           "pair",
     "[v5][subscribe][decoder]") {
-  Factory no_wildcards = [] { return server_announcing(MQTT_PROPERTY(0x28)); };
+  Factory no_wildcards = [] {
+    return server_announcing(MQTT_PROPERTY(0x28));
+  };
 
   Decoded result = decode_checked(no_wildcards, subscribe(1, props(), pair("a", 0) + pair("b/#", 0)));
 
   REQUIRE(result.result == MQTT_RESULT_ERROR);
   REQUIRE(result.reason_code == MQTT_REASON_CODE_WILDCARD_SUBSCRIPTIONS_NOT_SUPPORTED);
   REQUIRE(result.consumed == 13);
-  REQUIRE(result.events == Events{ "subscribe_begin",
-                               "subscribe_properties_begin length=0",
-                               "topic_filter=\"a\"",
-                               options_event(0, 0, 0, 0) });
+  REQUIRE(result.events ==
+          Events{ "subscribe_begin", "subscribe_properties_begin length=0", "topic_filter=\"a\"", options_event(0, 0, 0, 0) });
 }
 
 TEST_CASE("v5 SUBSCRIBE: a server that announced Subscription Identifier Available 0 rejects a Subscription "
           "Identifier",
     "[v5][subscribe][decoder]") {
-  Factory no_identifiers = [] { return server_announcing(MQTT_PROPERTY(0x29)); };
+  Factory no_identifiers = [] {
+    return server_announcing(MQTT_PROPERTY(0x29));
+  };
 
   Decoded result = decode_checked(no_identifiers, subscribe(1, props(prop_vbi(0x0B, 1)), pair("a", 0)));
 
@@ -545,7 +551,9 @@ TEST_CASE("v5 SUBSCRIBE: a server that announced Subscription Identifier Availab
 TEST_CASE("v5 SUBSCRIBE: a server that announced Subscription Identifier Available 0 accepts a SUBSCRIBE without "
           "one",
     "[v5][subscribe][decoder]") {
-  Factory no_identifiers = [] { return server_announcing(MQTT_PROPERTY(0x29)); };
+  Factory no_identifiers = [] {
+    return server_announcing(MQTT_PROPERTY(0x29));
+  };
 
   Decoded result = decode_checked(no_identifiers, subscribe(1, props(prop_user("k", "v")), pair("a", 0)));
 
@@ -555,21 +563,21 @@ TEST_CASE("v5 SUBSCRIBE: a server that announced Subscription Identifier Availab
 
 TEST_CASE("v5 SUBSCRIBE: a server that announced Shared Subscription Available 0 rejects a Shared Subscription",
     "[v5][subscribe][decoder]") {
-  Factory no_shared = [] { return server_announcing(MQTT_PROPERTY(0x2A)); };
+  Factory no_shared = [] {
+    return server_announcing(MQTT_PROPERTY(0x2A));
+  };
 
   Decoded result = decode_checked(no_shared, subscribe(1, props(), pair("a", 0) + pair("$share/g/a/b", 0)));
 
   REQUIRE(result.result == MQTT_RESULT_ERROR);
   REQUIRE(result.reason_code == MQTT_REASON_CODE_SHARED_SUBSCRIPTIONS_NOT_SUPPORTED);
-  REQUIRE(result.events == Events{ "subscribe_begin",
-                               "subscribe_properties_begin length=0",
-                               "topic_filter=\"a\"",
-                               options_event(0, 0, 0, 0) });
+  REQUIRE(result.events ==
+          Events{ "subscribe_begin", "subscribe_properties_begin length=0", "topic_filter=\"a\"", options_event(0, 0, 0, 0) });
   REQUIRE(result.state == MQTT_CODEC_CONNECTION_STATE_CLOSED);
 }
 
-TEST_CASE("v5 SUBSCRIBE: a server that announced all capabilities as 1 accepts each kind of subscription",
-    "[v5][subscribe][decoder]") {
+TEST_CASE(
+    "v5 SUBSCRIBE: a server that announced all capabilities as 1 accepts each kind of subscription", "[v5][subscribe][decoder]") {
   Factory all_available = [] {
     mqtt_properties properties{};
     properties.present = MQTT_PROPERTY(0x28) | MQTT_PROPERTY(0x29) | MQTT_PROPERTY(0x2A);
@@ -581,8 +589,7 @@ TEST_CASE("v5 SUBSCRIBE: a server that announced all capabilities as 1 accepts e
     return connected_server(connect_v5(), connack);
   };
 
-  Decoded result =
-      decode_checked(all_available, subscribe(1, props(prop_vbi(0x0B, 4)), pair("a/+", 0) + pair("$share/g/#", 0)));
+  Decoded result = decode_checked(all_available, subscribe(1, props(prop_vbi(0x0B, 4)), pair("a/+", 0) + pair("$share/g/#", 0)));
 
   REQUIRE(result.result == MQTT_RESULT_DONE);
   REQUIRE(result.events == Events{ "subscribe_begin",
@@ -595,8 +602,8 @@ TEST_CASE("v5 SUBSCRIBE: a server that announced all capabilities as 1 accepts e
                                end_event(1) });
 }
 
-TEST_CASE("v5 SUBSCRIBE: the server rejects a SUBSCRIBE larger than the Maximum Packet Size it announced",
-    "[v5][subscribe][decoder]") {
+TEST_CASE(
+    "v5 SUBSCRIBE: the server rejects a SUBSCRIBE larger than the Maximum Packet Size it announced", "[v5][subscribe][decoder]") {
   Factory small = [] {
     mqtt_properties properties{};
     properties.present = MQTT_PROPERTY(0x27);
@@ -630,8 +637,7 @@ TEST_CASE("v5 SUBSCRIBE: the client encodes a SUBSCRIBE with one Topic Filter [M
   REQUIRE(client->codec.connection_state == MQTT_CODEC_CONNECTION_STATE_CONNECTED);
 }
 
-TEST_CASE("v5 SUBSCRIBE: the client encodes pairs in array order [MQTT-3.8.3-1] [MQTT-3.8.3-2]",
-    "[v5][subscribe][encoder]") {
+TEST_CASE("v5 SUBSCRIBE: the client encodes pairs in array order [MQTT-3.8.3-1] [MQTT-3.8.3-2]", "[v5][subscribe][encoder]") {
   EndpointPtr client = connected_client(5);
   mqtt_subscription subscriptions[] = { subscription("a/b", 1), subscription("c/d", 2) };
 
@@ -679,8 +685,7 @@ TEST_CASE("v5 SUBSCRIBE: the client encodes every valid Subscription Options val
     "[v5][subscribe][encoder]") {
   EncodeOptionsRow row = GENERATE(from_range(ENCODE_OPTIONS));
   EndpointPtr client = connected_client(5);
-  mqtt_subscription subscriptions[] = { subscription(
-      "a", row.qos, row.no_local, row.retain_as_published, row.retain_handling) };
+  mqtt_subscription subscriptions[] = { subscription("a", row.qos, row.no_local, row.retain_as_published, row.retain_handling) };
 
   Encoded encoded = encode(*client, message_of(subscribe_message(1, subscriptions, 1)));
 
@@ -689,8 +694,7 @@ TEST_CASE("v5 SUBSCRIBE: the client encodes every valid Subscription Options val
   REQUIRE(encoded.bytes == hex("82 07 00 01 00 00 01 61") + u8(row.byte));
 }
 
-TEST_CASE("v5 SUBSCRIBE: the client encodes a Subscription Identifier and User Properties in order",
-    "[v5][subscribe][encoder]") {
+TEST_CASE("v5 SUBSCRIBE: the client encodes a Subscription Identifier and User Properties in order", "[v5][subscribe][encoder]") {
   uint32_t identifier = GENERATE(1u, 268435455u);
   const mqtt_intv identifiers[] = { identifier };
   const mqtt_user_property users[] = { { utf8("a"), utf8("1") }, { utf8("a"), utf8("2") } };
@@ -718,8 +722,7 @@ TEST_CASE("v5 SUBSCRIBE: a server decodes what a client encodes", "[v5][subscrib
   properties.subscription_identifiers_count = 1;
   mqtt_subscription subscriptions[] = { subscription("a/+", 1, 1, 0, 2), subscription("$share/g/b", 2, 0, 1, 1) };
 
-  Decoded result = send(*pair_of.client, *pair_of.server, message_of(subscribe_message(500, subscriptions, 2,
-                                                                           &properties)));
+  Decoded result = send(*pair_of.client, *pair_of.server, message_of(subscribe_message(500, subscriptions, 2, &properties)));
 
   REQUIRE(result.result == MQTT_RESULT_DONE);
   REQUIRE(result.events == Events{ "subscribe_begin",
@@ -732,8 +735,7 @@ TEST_CASE("v5 SUBSCRIBE: a server decodes what a client encodes", "[v5][subscrib
                                end_event(500) });
 }
 
-TEST_CASE("v5 SUBSCRIBE: the client cannot encode a Packet Identifier of 0 [MQTT-2.2.1-3]",
-    "[v5][subscribe][encoder]") {
+TEST_CASE("v5 SUBSCRIBE: the client cannot encode a Packet Identifier of 0 [MQTT-2.2.1-3]", "[v5][subscribe][encoder]") {
   EndpointPtr client = connected_client(5);
   mqtt_subscription subscriptions[] = { subscription("a") };
 
@@ -744,8 +746,7 @@ TEST_CASE("v5 SUBSCRIBE: the client cannot encode a Packet Identifier of 0 [MQTT
   REQUIRE(client->codec.connection_state == MQTT_CODEC_CONNECTION_STATE_CONNECTED);
 }
 
-TEST_CASE("v5 SUBSCRIBE: the client cannot encode a SUBSCRIBE with no Topic Filters [MQTT-3.8.3-2]",
-    "[v5][subscribe][encoder]") {
+TEST_CASE("v5 SUBSCRIBE: the client cannot encode a SUBSCRIBE with no Topic Filters [MQTT-3.8.3-2]", "[v5][subscribe][encoder]") {
   EndpointPtr client = connected_client(5);
 
   Encoded encoded = encode(*client, message_of(subscribe_message(1, nullptr, 0)));
@@ -754,8 +755,7 @@ TEST_CASE("v5 SUBSCRIBE: the client cannot encode a SUBSCRIBE with no Topic Filt
   REQUIRE(encoded.reason_code == MQTT_REASON_CODE_PROTOCOL_ERROR);
 }
 
-TEST_CASE("v5 SUBSCRIBE: the client cannot encode a Maximum QoS of 3 or a Retain Handling of 3",
-    "[v5][subscribe][encoder]") {
+TEST_CASE("v5 SUBSCRIBE: the client cannot encode a Maximum QoS of 3 or a Retain Handling of 3", "[v5][subscribe][encoder]") {
   EndpointPtr client = connected_client(5);
   mqtt_subscription bad = GENERATE(subscription("a", 3), subscription("a", 0, 0, 0, 3));
   mqtt_subscription subscriptions[] = { subscription("b"), bad };
@@ -767,8 +767,7 @@ TEST_CASE("v5 SUBSCRIBE: the client cannot encode a Maximum QoS of 3 or a Retain
   REQUIRE(encoded.reason_code == MQTT_REASON_CODE_PROTOCOL_ERROR);
 }
 
-TEST_CASE("v5 SUBSCRIBE: the client cannot encode No Local on a Shared Subscription [MQTT-3.8.3-4]",
-    "[v5][subscribe][encoder]") {
+TEST_CASE("v5 SUBSCRIBE: the client cannot encode No Local on a Shared Subscription [MQTT-3.8.3-4]", "[v5][subscribe][encoder]") {
   EndpointPtr client = connected_client(5);
   mqtt_subscription subscriptions[] = { subscription("$share/g/a", 1, 1) };
 
@@ -829,8 +828,7 @@ TEST_CASE("v5 SUBSCRIBE: the client cannot encode a Subscription Identifier of 0
   REQUIRE(encoded.reason_code == MQTT_REASON_CODE_PROTOCOL_ERROR);
 }
 
-TEST_CASE("v5 SUBSCRIBE: the client cannot encode a Subscription Identifier above 268435455",
-    "[v5][subscribe][encoder]") {
+TEST_CASE("v5 SUBSCRIBE: the client cannot encode a Subscription Identifier above 268435455", "[v5][subscribe][encoder]") {
   const mqtt_intv identifiers[] = { 268435456u };
   mqtt_properties properties{};
   properties.subscription_identifiers = identifiers;
@@ -844,10 +842,13 @@ TEST_CASE("v5 SUBSCRIBE: the client cannot encode a Subscription Identifier abov
   REQUIRE(encoded.reason_code == MQTT_REASON_CODE_MALFORMED_PACKET);
 }
 
-TEST_CASE("v5 SUBSCRIBE: the client cannot encode a property that SUBSCRIBE does not allow",
-    "[v5][subscribe][encoder]") {
-  uint64_t present = GENERATE(MQTT_PROPERTY(0x01), MQTT_PROPERTY(0x11), MQTT_PROPERTY(0x1F), MQTT_PROPERTY(0x23),
-      MQTT_PROPERTY(0x27), MQTT_PROPERTY(0x2A));
+TEST_CASE("v5 SUBSCRIBE: the client cannot encode a property that SUBSCRIBE does not allow", "[v5][subscribe][encoder]") {
+  uint64_t present = GENERATE(MQTT_PROPERTY(0x01),
+      MQTT_PROPERTY(0x11),
+      MQTT_PROPERTY(0x1F),
+      MQTT_PROPERTY(0x23),
+      MQTT_PROPERTY(0x27),
+      MQTT_PROPERTY(0x2A));
   mqtt_properties properties{};
   properties.present = present;
   properties.maximum_packet_size = 100;
@@ -874,8 +875,7 @@ TEST_CASE("v5 SUBSCRIBE: the server cannot encode a SUBSCRIBE", "[v5][subscribe]
   REQUIRE(server->codec.connection_state == MQTT_CODEC_CONNECTION_STATE_CONNECTED);
 }
 
-TEST_CASE("v5 SUBSCRIBE: the client cannot encode a SUBSCRIBE before CONNECT [MQTT-3.1.0-1]",
-    "[v5][subscribe][encoder]") {
+TEST_CASE("v5 SUBSCRIBE: the client cannot encode a SUBSCRIBE before CONNECT [MQTT-3.1.0-1]", "[v5][subscribe][encoder]") {
   EndpointPtr client = new_client();
   mqtt_subscription subscriptions[] = { subscription("a") };
 

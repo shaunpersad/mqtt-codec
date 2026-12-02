@@ -1,11 +1,14 @@
-#include <catch_amalgamated.hpp>
 #include "../../_support/harness.h"
+
+#include <catch_amalgamated.hpp>
 
 using Events = std::vector<std::string>;
 
 namespace {
 
-const Factory a_new_server = [] { return new_server(); };
+const Factory a_new_server = [] {
+  return new_server();
+};
 
 const std::string MINIMAL_END = "connect_end protocol_version=4 clean_start=1 will=0 will_qos=0 will_retain=0 "
                                 "username=0 password=0 keep_alive=60";
@@ -80,8 +83,7 @@ TEST_CASE("v3.1.1 CONNECT: the server reads no Property Length", "[v311][connect
   REQUIRE(result.state == MQTT_CODEC_CONNECTION_STATE_CLOSED);
 }
 
-TEST_CASE("v3.1.1 CONNECT: the server decodes the Keep Alive as a big-endian Two Byte Integer",
-    "[v311][connect][decoder]") {
+TEST_CASE("v3.1.1 CONNECT: the server decodes the Keep Alive as a big-endian Two Byte Integer", "[v311][connect][decoder]") {
   auto row = GENERATE(table<uint16_t, const char *>({ { 0x1234, "4660" }, { 0, "0" }, { 0xFFFF, "65535" } }));
   Bytes bytes = packet(0x10, connect_head(0x02) + u16(std::get<0>(row)) + str("c"));
 
@@ -103,8 +105,7 @@ TEST_CASE("v3.1.1 CONNECT: the server decodes Clean Session 0", "[v311][connect]
                                "username=0 password=0 keep_alive=60" });
 }
 
-TEST_CASE("v3.1.1 CONNECT: the server accepts a zero-length Client Identifier with Clean Session 1",
-    "[v311][connect][decoder]") {
+TEST_CASE("v3.1.1 CONNECT: the server accepts a zero-length Client Identifier with Clean Session 1", "[v311][connect][decoder]") {
   Decoded result = decode_checked(a_new_server, connect_v311(0x02, str("")));
 
   REQUIRE(result.result == MQTT_RESULT_DONE);
@@ -136,8 +137,7 @@ TEST_CASE("v3.1.1 CONNECT: the server accepts a Client Identifier of 1 to 23 alp
   REQUIRE(result.events == Events{ "connect_begin", "client_identifier=\"" + client_identifier + "\"", MINIMAL_END });
 }
 
-TEST_CASE("v3.1.1 CONNECT: the server accepts a longer Client Identifier with other characters",
-    "[v311][connect][decoder]") {
+TEST_CASE("v3.1.1 CONNECT: the server accepts a longer Client Identifier with other characters", "[v311][connect][decoder]") {
   std::string client_identifier = GENERATE("abcdefghijklmnopqrstuvwxyz0123456789", "a-b_c/d e", "$client");
 
   Decoded result = decode_checked(a_new_server, connect_v311(0x02, str(client_identifier)));
@@ -147,8 +147,8 @@ TEST_CASE("v3.1.1 CONNECT: the server accepts a longer Client Identifier with ot
   REQUIRE(result.events == Events{ "connect_begin", "client_identifier=\"" + client_identifier + "\"", MINIMAL_END });
 }
 
-TEST_CASE("v3.1.1 CONNECT: the server keeps a byte order mark in the Client Identifier [MQTT-1.5.3-3]",
-    "[v311][connect][decoder]") {
+TEST_CASE(
+    "v3.1.1 CONNECT: the server keeps a byte order mark in the Client Identifier [MQTT-1.5.3-3]", "[v311][connect][decoder]") {
   Bytes client_identifier = u16(4) + hex("ef bb bf") + raw("c");
 
   Decoded result = decode_checked(a_new_server, connect_v311(0x02, client_identifier));
@@ -210,8 +210,8 @@ TEST_CASE("v3.1.1 CONNECT: the server decodes Will QoS 0, 1, and 2, and Will Ret
                                "client_identifier=\"c\"",
                                "will_topic=\"w\"",
                                "will_payload=\"\\x00\\xff\\x01\"",
-                               std::string("connect_end protocol_version=4 clean_start=1 will=1 ") +
-                                   std::get<1>(row) + " username=0 password=0 keep_alive=60" });
+                               std::string("connect_end protocol_version=4 clean_start=1 will=1 ") + std::get<1>(row) +
+                                   " username=0 password=0 keep_alive=60" });
 }
 
 TEST_CASE("v3.1.1 CONNECT: the server rejects a packet other than CONNECT as the first packet [MQTT-3.1.0-1]",
@@ -235,9 +235,11 @@ TEST_CASE("v3.1.1 CONNECT: the server rejects a packet other than CONNECT as the
   REQUIRE(result.state == MQTT_CODEC_CONNECTION_STATE_CLOSED);
 }
 
-TEST_CASE("v3.1.1 CONNECT: the server rejects a second CONNECT before it sends CONNACK [MQTT-3.1.0-2]",
-    "[v311][connect][decoder]") {
-  Factory after_connect = [] { return server_after(connect_v311()); };
+TEST_CASE(
+    "v3.1.1 CONNECT: the server rejects a second CONNECT before it sends CONNACK [MQTT-3.1.0-2]", "[v311][connect][decoder]") {
+  Factory after_connect = [] {
+    return server_after(connect_v311());
+  };
 
   Decoded result = decode_checked(after_connect, connect_v311());
 
@@ -248,9 +250,11 @@ TEST_CASE("v3.1.1 CONNECT: the server rejects a second CONNECT before it sends C
   REQUIRE(result.state == MQTT_CODEC_CONNECTION_STATE_CLOSED);
 }
 
-TEST_CASE("v3.1.1 CONNECT: the server rejects a second CONNECT after the connection is up [MQTT-3.1.0-2]",
-    "[v311][connect][decoder]") {
-  Factory connected = [] { return connected_server(4); };
+TEST_CASE(
+    "v3.1.1 CONNECT: the server rejects a second CONNECT after the connection is up [MQTT-3.1.0-2]", "[v311][connect][decoder]") {
+  Factory connected = [] {
+    return connected_server(4);
+  };
 
   Decoded result = decode_checked(connected, connect_v311());
 
@@ -262,8 +266,12 @@ TEST_CASE("v3.1.1 CONNECT: the server rejects a second CONNECT after the connect
 }
 
 TEST_CASE("v3.1.1 CONNECT: the client rejects a CONNECT from the server", "[v311][connect][decoder]") {
-  Factory client = GENERATE(Factory([] { return client_after(connect_message(4)); }),
-      Factory([] { return connected_client(4); }));
+  Factory client = GENERATE(Factory([] {
+    return client_after(connect_message(4));
+  }),
+      Factory([] {
+        return connected_client(4);
+      }));
 
   Decoded result = decode_checked(client, connect_v311());
 
@@ -273,8 +281,7 @@ TEST_CASE("v3.1.1 CONNECT: the client rejects a CONNECT from the server", "[v311
   REQUIRE(result.events.empty());
 }
 
-TEST_CASE("v3.1.1 CONNECT: the server rejects set fixed header flags [MQTT-2.2.2-1] [MQTT-2.2.2-2]",
-    "[v311][connect][decoder]") {
+TEST_CASE("v3.1.1 CONNECT: the server rejects set fixed header flags [MQTT-2.2.2-1] [MQTT-2.2.2-2]", "[v311][connect][decoder]") {
   uint8_t first_byte = GENERATE(0x11, 0x12, 0x14, 0x18, 0x1F);
   Bytes bytes = connect_v311();
   bytes[0] = first_byte;
@@ -288,8 +295,7 @@ TEST_CASE("v3.1.1 CONNECT: the server rejects set fixed header flags [MQTT-2.2.2
   REQUIRE(result.events.empty());
 }
 
-TEST_CASE("v3.1.1 CONNECT: the server rejects a Protocol Name other than MQTT [MQTT-3.1.2-1]",
-    "[v311][connect][decoder]") {
+TEST_CASE("v3.1.1 CONNECT: the server rejects a Protocol Name other than MQTT [MQTT-3.1.2-1]", "[v311][connect][decoder]") {
   Bytes name = GENERATE(str("MQTX"), str("mqtt"), str("MQT"), str("MQTTT"), str(""));
   Bytes bytes = packet(0x10, name + u8(4) + u8(0x02) + u16(60) + str("c"));
 
@@ -302,8 +308,7 @@ TEST_CASE("v3.1.1 CONNECT: the server rejects a Protocol Name other than MQTT [M
   REQUIRE(result.state == MQTT_CODEC_CONNECTION_STATE_CLOSED);
 }
 
-TEST_CASE("v3.1.1 CONNECT: the server rejects the MQTT 3.1 Protocol Name MQIsdp [MQTT-3.1.2-1]",
-    "[v311][connect][decoder]") {
+TEST_CASE("v3.1.1 CONNECT: the server rejects the MQTT 3.1 Protocol Name MQIsdp [MQTT-3.1.2-1]", "[v311][connect][decoder]") {
   Bytes bytes = packet(0x10, str("MQIsdp") + u8(3) + u8(0x02) + u16(60) + str("c"));
 
   Decoded result = decode_checked(a_new_server, bytes);
@@ -377,8 +382,8 @@ TEST_CASE("v3.1.1 CONNECT: the server rejects Will Retain without the Will Flag 
   REQUIRE(result.events == Events{ "connect_begin" });
 }
 
-TEST_CASE("v3.1.1 CONNECT: the server rejects a Password Flag without the User Name Flag [MQTT-3.1.2-22]",
-    "[v311][connect][decoder]") {
+TEST_CASE(
+    "v3.1.1 CONNECT: the server rejects a Password Flag without the User Name Flag [MQTT-3.1.2-22]", "[v311][connect][decoder]") {
   Decoded result = decode_checked(a_new_server, connect_v311(0x42, str("c") + bin(raw("secret"))));
 
   REQUIRE(result.result == MQTT_RESULT_ERROR);
@@ -388,8 +393,7 @@ TEST_CASE("v3.1.1 CONNECT: the server rejects a Password Flag without the User N
   REQUIRE(result.state == MQTT_CODEC_CONNECTION_STATE_CLOSED);
 }
 
-TEST_CASE("v3.1.1 CONNECT: the server rejects a Will Flag without the Will fields [MQTT-3.1.2-9]",
-    "[v311][connect][decoder]") {
+TEST_CASE("v3.1.1 CONNECT: the server rejects a Will Flag without the Will fields [MQTT-3.1.2-9]", "[v311][connect][decoder]") {
   auto row = GENERATE(table<Bytes, Events>({
       { str("c"), Events{ "connect_begin", "client_identifier=\"c\"" } },
       { str("c") + str("w"), Events{ "connect_begin", "client_identifier=\"c\"", "will_topic=\"w\"" } },
@@ -402,8 +406,7 @@ TEST_CASE("v3.1.1 CONNECT: the server rejects a Will Flag without the Will field
   REQUIRE(result.events == std::get<1>(row));
 }
 
-TEST_CASE("v3.1.1 CONNECT: the server rejects Will fields without the Will Flag [MQTT-3.1.2-11]",
-    "[v311][connect][decoder]") {
+TEST_CASE("v3.1.1 CONNECT: the server rejects Will fields without the Will Flag [MQTT-3.1.2-11]", "[v311][connect][decoder]") {
   Decoded result = decode_checked(a_new_server, connect_v311(0x02, str("c") + str("w") + bin(raw("x"))));
 
   REQUIRE(result.result == MQTT_RESULT_ERROR);
@@ -411,8 +414,7 @@ TEST_CASE("v3.1.1 CONNECT: the server rejects Will fields without the Will Flag 
   REQUIRE(result.events == Events{ "connect_begin", "client_identifier=\"c\"" });
 }
 
-TEST_CASE("v3.1.1 CONNECT: the server rejects a User Name Flag without a User Name [MQTT-3.1.2-19]",
-    "[v311][connect][decoder]") {
+TEST_CASE("v3.1.1 CONNECT: the server rejects a User Name Flag without a User Name [MQTT-3.1.2-19]", "[v311][connect][decoder]") {
   Decoded result = decode_checked(a_new_server, connect_v311(0x82, str("c")));
 
   REQUIRE(result.result == MQTT_RESULT_ERROR);
@@ -420,8 +422,8 @@ TEST_CASE("v3.1.1 CONNECT: the server rejects a User Name Flag without a User Na
   REQUIRE(result.events == Events{ "connect_begin", "client_identifier=\"c\"" });
 }
 
-TEST_CASE("v3.1.1 CONNECT: the server rejects a User Name without the User Name Flag [MQTT-3.1.2-18]",
-    "[v311][connect][decoder]") {
+TEST_CASE(
+    "v3.1.1 CONNECT: the server rejects a User Name without the User Name Flag [MQTT-3.1.2-18]", "[v311][connect][decoder]") {
   Decoded result = decode_checked(a_new_server, connect_v311(0x02, str("c") + str("user")));
 
   REQUIRE(result.result == MQTT_RESULT_ERROR);
@@ -429,8 +431,7 @@ TEST_CASE("v3.1.1 CONNECT: the server rejects a User Name without the User Name 
   REQUIRE(result.events == Events{ "connect_begin", "client_identifier=\"c\"" });
 }
 
-TEST_CASE("v3.1.1 CONNECT: the server rejects a Password Flag without a Password [MQTT-3.1.2-21]",
-    "[v311][connect][decoder]") {
+TEST_CASE("v3.1.1 CONNECT: the server rejects a Password Flag without a Password [MQTT-3.1.2-21]", "[v311][connect][decoder]") {
   Decoded result = decode_checked(a_new_server, connect_v311(0xC2, str("c") + str("user")));
 
   REQUIRE(result.result == MQTT_RESULT_ERROR);
@@ -438,8 +439,7 @@ TEST_CASE("v3.1.1 CONNECT: the server rejects a Password Flag without a Password
   REQUIRE(result.events == Events{ "connect_begin", "client_identifier=\"c\"", "username=\"user\"" });
 }
 
-TEST_CASE("v3.1.1 CONNECT: the server rejects a Password without the Password Flag [MQTT-3.1.2-20]",
-    "[v311][connect][decoder]") {
+TEST_CASE("v3.1.1 CONNECT: the server rejects a Password without the Password Flag [MQTT-3.1.2-20]", "[v311][connect][decoder]") {
   Decoded result = decode_checked(a_new_server, connect_v311(0x82, str("c") + str("user") + bin(raw("p"))));
 
   REQUIRE(result.result == MQTT_RESULT_ERROR);
@@ -447,8 +447,7 @@ TEST_CASE("v3.1.1 CONNECT: the server rejects a Password without the Password Fl
   REQUIRE(result.events == Events{ "connect_begin", "client_identifier=\"c\"", "username=\"user\"" });
 }
 
-TEST_CASE("v3.1.1 CONNECT: the server rejects a CONNECT with no Client Identifier [MQTT-3.1.3-3]",
-    "[v311][connect][decoder]") {
+TEST_CASE("v3.1.1 CONNECT: the server rejects a CONNECT with no Client Identifier [MQTT-3.1.3-3]", "[v311][connect][decoder]") {
   Decoded result = decode_checked(a_new_server, packet(0x10, connect_head(0x02) + u16(60)));
 
   REQUIRE(result.result == MQTT_RESULT_ERROR);
@@ -476,8 +475,7 @@ TEST_CASE("v3.1.1 CONNECT: the server rejects ill-formed UTF-8 in the Client Ide
   REQUIRE(result.state == MQTT_CODEC_CONNECTION_STATE_CLOSED);
 }
 
-TEST_CASE("v3.1.1 CONNECT: the server rejects ill-formed UTF-8 in the Will Topic [MQTT-3.1.3-10]",
-    "[v311][connect][decoder]") {
+TEST_CASE("v3.1.1 CONNECT: the server rejects ill-formed UTF-8 in the Will Topic [MQTT-3.1.3-10]", "[v311][connect][decoder]") {
   Bytes will_topic = GENERATE(hex("00 01 fe"), hex("00 03 ed bf bf"), hex("00 02 61 00"));
 
   Decoded result = decode_checked(a_new_server, connect_v311(0x06, str("c") + will_topic + bin(raw("x"))));
@@ -488,8 +486,7 @@ TEST_CASE("v3.1.1 CONNECT: the server rejects ill-formed UTF-8 in the Will Topic
   REQUIRE(result.events == Events{ "connect_begin", "client_identifier=\"c\"" });
 }
 
-TEST_CASE("v3.1.1 CONNECT: the server rejects ill-formed UTF-8 in the User Name [MQTT-3.1.3-11]",
-    "[v311][connect][decoder]") {
+TEST_CASE("v3.1.1 CONNECT: the server rejects ill-formed UTF-8 in the User Name [MQTT-3.1.3-11]", "[v311][connect][decoder]") {
   Bytes username = GENERATE(hex("00 02 e2 82"), hex("00 01 00"), hex("00 04 f4 90 80 80"));
 
   Decoded result = decode_checked(a_new_server, connect_v311(0x82, str("c") + username));
@@ -500,8 +497,7 @@ TEST_CASE("v3.1.1 CONNECT: the server rejects ill-formed UTF-8 in the User Name 
   REQUIRE(result.events == Events{ "connect_begin", "client_identifier=\"c\"" });
 }
 
-TEST_CASE("v3.1.1 CONNECT: the server rejects a wildcard in the Will Topic [MQTT-4.7.1-1]",
-    "[v311][connect][decoder]") {
+TEST_CASE("v3.1.1 CONNECT: the server rejects a wildcard in the Will Topic [MQTT-4.7.1-1]", "[v311][connect][decoder]") {
   /* The Will Topic starts at byte 17. The table gives the offset of the wildcard. */
   auto row = GENERATE(table<std::string, size_t>({ { "a/+", 19 }, { "#", 17 }, { "a/#", 19 }, { "+", 17 } }));
 
@@ -546,7 +542,11 @@ TEST_CASE("v3.1.1 CONNECT: the server rejects a Remaining Length longer than the
 }
 
 TEST_CASE("v3.1.1 CONNECT: the server rejects a CONNECT larger than its maximum packet size", "[v311][connect][decoder]") {
-  Factory small_server = [] { return new_server([](mqtt_codec_settings &s) { s.maximum_packet_size = 19; }); };
+  Factory small_server = [] {
+    return new_server([](mqtt_codec_settings &s) {
+      s.maximum_packet_size = 19;
+    });
+  };
 
   Decoded result = decode_checked(small_server, connect_v311());
 
@@ -557,7 +557,11 @@ TEST_CASE("v3.1.1 CONNECT: the server rejects a CONNECT larger than its maximum 
 }
 
 TEST_CASE("v3.1.1 CONNECT: the server accepts a CONNECT equal to its maximum packet size", "[v311][connect][decoder]") {
-  Factory small_server = [] { return new_server([](mqtt_codec_settings &s) { s.maximum_packet_size = 20; }); };
+  Factory small_server = [] {
+    return new_server([](mqtt_codec_settings &s) {
+      s.maximum_packet_size = 20;
+    });
+  };
 
   Decoded result = decode_checked(small_server, connect_v311());
 
@@ -565,8 +569,8 @@ TEST_CASE("v3.1.1 CONNECT: the server accepts a CONNECT equal to its maximum pac
   REQUIRE(result.events == Events{ "connect_begin", "client_identifier=\"client\"", MINIMAL_END });
 }
 
-TEST_CASE("v3.1.1 CONNECT: the server accepts packets that follow the CONNECT before it sends CONNACK",
-    "[v311][connect][decoder]") {
+TEST_CASE(
+    "v3.1.1 CONNECT: the server accepts packets that follow the CONNECT before it sends CONNACK", "[v311][connect][decoder]") {
   Decoded result = decode_checked(a_new_server, connect_v311() + hex("32 05 00 01 61 00 07") + hex("c0 00"));
 
   REQUIRE(result.result == MQTT_RESULT_DONE);
@@ -617,8 +621,7 @@ TEST_CASE("v3.1.1 CONNECT: the client encodes every field in order [MQTT-3.1.3-1
   REQUIRE(encoded.bytes == FULL_CONNECT);
 }
 
-TEST_CASE("v3.1.1 CONNECT: the client encodes Will QoS 2 with Clean Session 0 [MQTT-3.1.2-14]",
-    "[v311][connect][encoder]") {
+TEST_CASE("v3.1.1 CONNECT: the client encodes Will QoS 2 with Clean Session 0 [MQTT-3.1.2-14]", "[v311][connect][encoder]") {
   mqtt_connect_message connect = connect_message(4);
   connect.clean_start = 0;
   connect.will = 1;
@@ -634,8 +637,7 @@ TEST_CASE("v3.1.1 CONNECT: the client encodes Will QoS 2 with Clean Session 0 [M
   REQUIRE(encoded.bytes == connect_v311(0x14, str("client") + str("w") + bin(hex("00 ff"))));
 }
 
-TEST_CASE("v3.1.1 CONNECT: the client encodes the Keep Alive as a big-endian Two Byte Integer",
-    "[v311][connect][encoder]") {
+TEST_CASE("v3.1.1 CONNECT: the client encodes the Keep Alive as a big-endian Two Byte Integer", "[v311][connect][encoder]") {
   uint16_t keep_alive = GENERATE(0, 0x1234, 0xFFFF);
   mqtt_connect_message connect = connect_message(4);
   connect.keep_alive = keep_alive;
@@ -741,13 +743,11 @@ TEST_CASE("v3.1.1 CONNECT: the client cannot encode a second CONNECT after the c
   REQUIRE(client->codec.connection_state == MQTT_CODEC_CONNECTION_STATE_CONNECTED);
 }
 
-TEST_CASE("v3.1.1 CONNECT: the client cannot encode another packet before CONNECT [MQTT-3.1.0-1]",
-    "[v311][connect][encoder]") {
+TEST_CASE("v3.1.1 CONNECT: the client cannot encode another packet before CONNECT [MQTT-3.1.0-1]", "[v311][connect][encoder]") {
   mqtt_publish_message publish{};
   publish.topic_name = utf8("a");
-  mqtt_message message = GENERATE_COPY(message_of(MQTT_PACKET_TYPE_PINGREQ),
-      message_of(publish),
-      message_of(MQTT_PACKET_TYPE_DISCONNECT, mqtt_reason_message{}));
+  mqtt_message message = GENERATE_COPY(
+      message_of(MQTT_PACKET_TYPE_PINGREQ), message_of(publish), message_of(MQTT_PACKET_TYPE_DISCONNECT, mqtt_reason_message{}));
   EndpointPtr client = new_client();
 
   Encoded encoded = encode(*client, message);
@@ -779,8 +779,7 @@ TEST_CASE("v3.1.1 CONNECT: the client cannot encode an unsupported protocol vers
   REQUIRE(encoded.reason_code == MQTT_REASON_CODE_UNSUPPORTED_PROTOCOL_VERSION);
 }
 
-TEST_CASE("v3.1.1 CONNECT: the client cannot encode CONNECT properties or Will properties",
-    "[v311][connect][encoder]") {
+TEST_CASE("v3.1.1 CONNECT: the client cannot encode CONNECT properties or Will properties", "[v311][connect][encoder]") {
   static const mqtt_properties empty{};
   mqtt_connect_message connect = connect_message(4);
   int field = GENERATE(0, 1);
@@ -801,8 +800,7 @@ TEST_CASE("v3.1.1 CONNECT: the client cannot encode CONNECT properties or Will p
   REQUIRE(client->codec.connection_state == MQTT_CODEC_CONNECTION_STATE_NEW);
 }
 
-TEST_CASE("v3.1.1 CONNECT: the client cannot encode a Password without a User Name [MQTT-3.1.2-22]",
-    "[v311][connect][encoder]") {
+TEST_CASE("v3.1.1 CONNECT: the client cannot encode a Password without a User Name [MQTT-3.1.2-22]", "[v311][connect][encoder]") {
   mqtt_connect_message connect = connect_message(4);
   connect.password_present = 1;
   connect.password = binary("secret");
@@ -929,8 +927,7 @@ TEST_CASE("v3.1.1 CONNECT: the server cannot send a DISCONNECT after an error", 
   EndpointPtr server = connected_server(4);
   Decoded rejected = decode(*server, hex("32 07 00 01 74 00 00 00 78"));
 
-  Encoded encoded =
-      encode(*server, message_of(MQTT_PACKET_TYPE_DISCONNECT, mqtt_reason_message{ 0x00, nullptr }));
+  Encoded encoded = encode(*server, message_of(MQTT_PACKET_TYPE_DISCONNECT, mqtt_reason_message{ 0x00, nullptr }));
 
   REQUIRE(rejected.result == MQTT_RESULT_ERROR);
   REQUIRE(encoded.result == MQTT_RESULT_ERROR);

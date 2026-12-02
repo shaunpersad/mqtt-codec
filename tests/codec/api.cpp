@@ -1,5 +1,6 @@
-#include <catch_amalgamated.hpp>
 #include "../_support/harness.h"
+
+#include <catch_amalgamated.hpp>
 
 using Events = std::vector<std::string>;
 
@@ -9,8 +10,12 @@ using Events = std::vector<std::string>;
 
 namespace {
 
-const Factory a_new_server = [] { return new_server(); };
-const Factory a_connected_server = [] { return connected_server(5); };
+const Factory a_new_server = [] {
+  return new_server();
+};
+const Factory a_connected_server = [] {
+  return connected_server(5);
+};
 
 const std::string PUBLISH_END = "publish_end dup=0 qos=0 retain=0 packet_identifier=0";
 
@@ -129,8 +134,8 @@ TEST_CASE("codec: after MQTT_RESULT_ERROR, every later call returns it and consu
   REQUIRE(server->codec.connection_state == MQTT_CODEC_CONNECTION_STATE_CLOSED);
 }
 
-TEST_CASE("codec: after MQTT_RESULT_CLOSE_CONNECTION, every later call returns it and consumes nothing",
-    "[codec][api][decoder]") {
+TEST_CASE(
+    "codec: after MQTT_RESULT_CLOSE_CONNECTION, every later call returns it and consumes nothing", "[codec][api][decoder]") {
   EndpointPtr server = connected_server(5);
   Bytes bytes = hex("e0 00 c0 00");
   Bytes more = hex("c0 00");
@@ -170,8 +175,7 @@ TEST_CASE("codec: data_parsed is the offset of the failing byte within the curre
   REQUIRE(parsed_2 == std::get<2>(c));
 }
 
-TEST_CASE("codec: data_parsed after MQTT_RESULT_CLOSE_CONNECTION is the offset after the packet",
-    "[codec][api][decoder]") {
+TEST_CASE("codec: data_parsed after MQTT_RESULT_CLOSE_CONNECTION is the offset after the packet", "[codec][api][decoder]") {
   EndpointPtr server = connected_server(5);
   Bytes bytes = hex("c0 00 e0 01 04 c0 00 ff ff");
 
@@ -226,10 +230,19 @@ TEST_CASE("codec: the client moves from NEW to CONNECTING to CONNECTED, then to 
 TEST_CASE("codec: a decoder error closes the connection in every state", "[codec][api][decoder]") {
   auto c = GENERATE_COPY(values<std::pair<const char *, Factory>>({
       { "a new server", a_new_server },
-      { "a connecting server", [] { return server_after(connect_v5()); } },
-      { "a connecting client", [] { return client_after(connect_message(5)); } },
+      { "a connecting server",
+          [] {
+            return server_after(connect_v5());
+          } },
+      { "a connecting client",
+          [] {
+            return client_after(connect_message(5));
+          } },
       { "a connected server", a_connected_server },
-      { "a connected client", [] { return connected_client(5); } },
+      { "a connected client",
+          [] {
+            return connected_client(5);
+          } },
   }));
 
   Decoded result = decode_checked(c.second, hex("00 00"));
@@ -288,8 +301,7 @@ TEST_CASE("codec: mqtt_codec_settings_init sets every setting to 0 and every cal
  * CALLBACKS
  */
 
-TEST_CASE("codec: a callback that returns MQTT_RESULT_ERROR stops the decoder with Reason Code 0x83",
-    "[codec][api][decoder]") {
+TEST_CASE("codec: a callback that returns MQTT_RESULT_ERROR stops the decoder with Reason Code 0x83", "[codec][api][decoder]") {
   auto c = GENERATE(values<std::tuple<const char *, Bytes, size_t, Events>>({
       { "pingreq", hex("c0 00 c0 00"), 1, { "pingreq" } },
       { "publish_begin", hex("30 05 00 01 74 00 78"), 1, { "publish_begin" } },
@@ -316,9 +328,10 @@ TEST_CASE("codec: a callback that returns MQTT_RESULT_ERROR stops the decoder wi
 
 TEST_CASE("codec: a callback that returns a result other than DONE or ERROR stops the decoder with Reason Code 0x83",
     "[codec][api][decoder]") {
-  g_return_value = GENERATE(MQTT_RESULT_CONTINUE, MQTT_RESULT_IGNORE, MQTT_RESULT_CLOSE_CONNECTION,
-      MQTT_RESULT_BUFFER_TOO_SMALL);
-  EndpointPtr server = connected_server(5, [](mqtt_codec_settings &s) { s.on_pingreq = return_configured_value; });
+  g_return_value = GENERATE(MQTT_RESULT_CONTINUE, MQTT_RESULT_IGNORE, MQTT_RESULT_CLOSE_CONNECTION, MQTT_RESULT_BUFFER_TOO_SMALL);
+  EndpointPtr server = connected_server(5, [](mqtt_codec_settings &s) {
+    s.on_pingreq = return_configured_value;
+  });
   Bytes bytes = hex("c0 00");
 
   mqtt_result result = mqtt_codec_decode(&server->codec, bytes.data(), bytes.size());
@@ -333,10 +346,7 @@ TEST_CASE("codec: a callback that returns a result other than DONE or ERROR stop
 TEST_CASE("codec: mqtt_codec_fail in a callback sets the Reason Code and reason string", "[codec][api][decoder]") {
   auto c = GENERATE(values<std::tuple<const char *, Bytes, int, size_t>>({
       { "pingreq", hex("c0 00"), MQTT_REASON_CODE_QUOTA_EXCEEDED, 1 },
-      { "property user_property",
-          hex("30 0c 00 01 74 07 26 00 01 61 00 01 62 78"),
-          MQTT_REASON_CODE_NOT_AUTHORIZED,
-          12 },
+      { "property user_property", hex("30 0c 00 01 74 07 26 00 01 61 00 01 62 78"), MQTT_REASON_CODE_NOT_AUTHORIZED, 12 },
       { "topic_name", hex("30 05 00 01 74 00 78"), MQTT_REASON_CODE_TOPIC_NAME_INVALID, 4 },
   }));
 
@@ -350,11 +360,11 @@ TEST_CASE("codec: mqtt_codec_fail in a callback sets the Reason Code and reason 
   REQUIRE(result.state == MQTT_CODEC_CONNECTION_STATE_CLOSED);
 }
 
-TEST_CASE("codec: mqtt_codec_fail returns MQTT_RESULT_ERROR, so a callback can return its result",
-    "[codec][api][decoder]") {
+TEST_CASE("codec: mqtt_codec_fail returns MQTT_RESULT_ERROR, so a callback can return its result", "[codec][api][decoder]") {
   g_fail_result = MQTT_RESULT_DONE;
-  EndpointPtr server =
-      connected_server(5, [](mqtt_codec_settings &s) { s.on_pingreq = fail_with_administrative_action; });
+  EndpointPtr server = connected_server(5, [](mqtt_codec_settings &s) {
+    s.on_pingreq = fail_with_administrative_action;
+  });
   Bytes bytes = hex("c0 00");
 
   mqtt_result result = mqtt_codec_decode(&server->codec, bytes.data(), bytes.size());
@@ -365,12 +375,13 @@ TEST_CASE("codec: mqtt_codec_fail returns MQTT_RESULT_ERROR, so a callback can r
   REQUIRE(reason_string(server->codec.decoder.reason_string) == "stop");
 }
 
-TEST_CASE("codec: a callback that fails on the first chunk of a string stops the decoder at that chunk",
-    "[codec][api][decoder]") {
+TEST_CASE(
+    "codec: a callback that fails on the first chunk of a string stops the decoder at that chunk", "[codec][api][decoder]") {
   g_chunks.clear();
   g_totals.clear();
-  EndpointPtr server =
-      new_server([](mqtt_codec_settings &s) { s.on_connect_client_identifier = fail_on_first_chunk; });
+  EndpointPtr server = new_server([](mqtt_codec_settings &s) {
+    s.on_connect_client_identifier = fail_on_first_chunk;
+  });
   Bytes bytes = connect_v5();
   /* The Client Identifier "client" starts at offset 15. The first call ends after "cl". */
   Bytes first(bytes.begin(), bytes.begin() + 17);
@@ -389,8 +400,7 @@ TEST_CASE("codec: a callback that fails on the first chunk of a string stops the
   REQUIRE(g_chunks.size() == 1);
 }
 
-TEST_CASE("codec: a callback that fails on a whole string reports the last byte of the string",
-    "[codec][api][decoder]") {
+TEST_CASE("codec: a callback that fails on a whole string reports the last byte of the string", "[codec][api][decoder]") {
   Factory failing = [] {
     EndpointPtr server = new_server();
     server->recorder.fail_on = "client_identifier";
@@ -402,12 +412,13 @@ TEST_CASE("codec: a callback that fails on a whole string reports the last byte 
   REQUIRE(result.result == MQTT_RESULT_ERROR);
   REQUIRE(result.reason_code == MQTT_REASON_CODE_IMPLEMENTATION_SPECIFIC_ERROR);
   REQUIRE(result.consumed == 20);
-  REQUIRE(result.events ==
-          Events{ "connect_begin", "connect_properties_begin length=0", "client_identifier=\"client\"" });
+  REQUIRE(result.events == Events{ "connect_begin", "connect_properties_begin length=0", "client_identifier=\"client\"" });
 }
 
 TEST_CASE("codec: a server with no callbacks decodes every client packet", "[codec][api][decoder]") {
-  Factory quiet = [] { return connected_server(5, no_callbacks); };
+  Factory quiet = [] {
+    return connected_server(5, no_callbacks);
+  };
   Bytes bytes = packet(0x30, str("t") + props(prop_byte(0x01, 1) + prop_user("a", "b")) + raw("x")) +
                 packet(0x32, str("t") + u16(1) + props() + raw("payload")) +
                 packet(0x82, u16(2) + props(prop_vbi(0x0B, 3)) + str("a/+") + u8(1)) +
@@ -422,11 +433,13 @@ TEST_CASE("codec: a server with no callbacks decodes every client packet", "[cod
 }
 
 TEST_CASE("codec: a server with no callbacks decodes a CONNECT with every field", "[codec][api][decoder]") {
-  Factory quiet = [] { return new_server(no_callbacks); };
+  Factory quiet = [] {
+    return new_server(no_callbacks);
+  };
   Bytes bytes = connect_v5(props(prop_u32(0x11, 30) + prop_u16(0x21, 10) + prop_user("k", "v")),
       0xEE,
-      str("client") + props(prop_byte(0x01, 1) + prop_u32(0x18, 5)) + str("will/topic") + bin(raw("bye")) +
-          str("user") + bin(raw("pass")));
+      str("client") + props(prop_byte(0x01, 1) + prop_u32(0x18, 5)) + str("will/topic") + bin(raw("bye")) + str("user") +
+          bin(raw("pass")));
 
   Decoded result = decode_checked(quiet, bytes);
 
@@ -460,7 +473,9 @@ TEST_CASE("codec: a client with no callbacks decodes every server packet", "[cod
 TEST_CASE("codec: settings.maximum_packet_size 0 allows the largest packet MQTT allows", "[codec][api][decoder]") {
   mqtt_int4 maximum = GENERATE(0u, MQTT_MAX_PACKET_SIZE);
   Factory server = [maximum] {
-    return connected_server(5, [maximum](mqtt_codec_settings &s) { s.maximum_packet_size = maximum; });
+    return connected_server(5, [maximum](mqtt_codec_settings &s) {
+      s.maximum_packet_size = maximum;
+    });
   };
   /* Only the start of a packet with Remaining Length 268,435,455. */
   Bytes bytes = hex("30 ff ff ff 7f 00 01 74 00 78");
@@ -473,10 +488,12 @@ TEST_CASE("codec: settings.maximum_packet_size 0 allows the largest packet MQTT 
   REQUIRE(result.events == Events{ "publish_begin", "topic_name=\"t\"", "publish_properties_begin length=0" });
 }
 
-TEST_CASE("codec: settings.maximum_packet_size one below the largest packet rejects the largest packet",
-    "[codec][api][decoder]") {
+TEST_CASE(
+    "codec: settings.maximum_packet_size one below the largest packet rejects the largest packet", "[codec][api][decoder]") {
   Factory server = [] {
-    return connected_server(5, [](mqtt_codec_settings &s) { s.maximum_packet_size = MQTT_MAX_PACKET_SIZE - 1; });
+    return connected_server(5, [](mqtt_codec_settings &s) {
+      s.maximum_packet_size = MQTT_MAX_PACKET_SIZE - 1;
+    });
   };
 
   Decoded result = decode_checked(server, hex("30 ff ff ff 7f 00 01 74 00 78"));
@@ -563,8 +580,7 @@ TEST_CASE("codec: an encoder error takes precedence over a buffer that is too sm
   mqtt_byte small[1] = { 0xAA };
   size_t length = 0;
 
-  mqtt_result result =
-      mqtt_codec_encode(&client->codec, &message, null_buffer ? nullptr : small, null_buffer ? 0 : 1, &length);
+  mqtt_result result = mqtt_codec_encode(&client->codec, &message, null_buffer ? nullptr : small, null_buffer ? 0 : 1, &length);
 
   INFO((null_buffer ? "NULL buffer" : "1-byte buffer"));
   REQUIRE(result == MQTT_RESULT_ERROR);

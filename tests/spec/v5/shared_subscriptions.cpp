@@ -1,11 +1,14 @@
-#include <catch_amalgamated.hpp>
 #include "../../_support/harness.h"
+
+#include <catch_amalgamated.hpp>
 
 using Events = std::vector<std::string>;
 
 namespace {
 
-const Factory a_connected_server = [] { return connected_server(5); };
+const Factory a_connected_server = [] {
+  return connected_server(5);
+};
 
 /* A server that sent a CONNACK with Shared Subscription Available 0. */
 const Factory a_server_without_shared = [] {
@@ -32,8 +35,7 @@ Bytes unsubscribe_with(const std::string &filter) {
 }
 
 std::string options_event(int no_local) {
-  return "subscription_options qos=0 no_local=" + std::to_string(no_local) +
-         " retain_as_published=0 retain_handling=0";
+  return "subscription_options qos=0 no_local=" + std::to_string(no_local) + " retain_as_published=0 retain_handling=0";
 }
 
 mqtt_message subscribe_message(const std::string &filter, unsigned no_local, mqtt_subscription *storage) {
@@ -84,8 +86,9 @@ const std::vector<std::string> INVALID_SHARED = { "$share/",
   "$share/g/+a" };
 
 /* Filters that do not start with "$share/", so they are Non-shared Subscriptions. */
-const std::vector<std::string> NOT_SHARED = { "$share", "$sharex/a", "$SHARE/g/a", "$Share/g/a", "$shar/g/a",
-  "a/$share/g/b", "/$share/g/a" };
+const std::vector<std::string> NOT_SHARED = {
+  "$share", "$sharex/a", "$SHARE/g/a", "$Share/g/a", "$shar/g/a", "a/$share/g/b", "/$share/g/a"
+};
 
 } // namespace
 
@@ -162,8 +165,7 @@ TEST_CASE("v5 Shared Subscription: the server rejects No Local on every Shared S
   REQUIRE(result.result == MQTT_RESULT_ERROR);
   REQUIRE(result.reason_code == MQTT_REASON_CODE_PROTOCOL_ERROR);
   REQUIRE(result.consumed == 7 + filter.size());
-  REQUIRE(result.events ==
-          Events{ "subscribe_begin", "subscribe_properties_begin length=0", "topic_filter=" + quote(filter) });
+  REQUIRE(result.events == Events{ "subscribe_begin", "subscribe_properties_begin length=0", "topic_filter=" + quote(filter) });
 }
 
 TEST_CASE("v5 Shared Subscription: the server treats a filter that does not start with $share/ as Non-shared, so it "
@@ -172,8 +174,7 @@ TEST_CASE("v5 Shared Subscription: the server treats a filter that does not star
   std::string filter = GENERATE(from_range(NOT_SHARED));
   bool shared_available = GENERATE(true, false);
 
-  Decoded result =
-      decode_checked(shared_available ? a_connected_server : a_server_without_shared, subscribe_with(filter, 0x04));
+  Decoded result = decode_checked(shared_available ? a_connected_server : a_server_without_shared, subscribe_with(filter, 0x04));
 
   INFO("topic filter " << quote(filter) << " shared available " << shared_available);
   REQUIRE(result.result == MQTT_RESULT_DONE);

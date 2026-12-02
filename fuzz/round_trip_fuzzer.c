@@ -79,8 +79,10 @@ static mqtt_int4 take_int4(reader *r) {
 }
 
 static mqtt_byte take_reason_code(reader *r) {
+  /* clang-format off */
   static const mqtt_byte common[] = { 0x00, 0x01, 0x02, 0x04, 0x10, 0x11, 0x18, 0x19, 0x80, 0x81, 0x82, 0x83, 0x87,
     0x8B, 0x8C, 0x8E, 0x8F, 0x90, 0x91, 0x92, 0x93, 0x94, 0x95, 0x97, 0x99, 0x9E, 0xA2 };
+  /* clang-format on */
   uint8_t v = take(r);
   return v < 0xF0 ? common[v % sizeof(common)] : take(r);
 }
@@ -159,8 +161,10 @@ typedef struct {
   mqtt_byte reason_codes[MAX_ITEMS];
 } built_message;
 
+/* clang-format off */
 static const mqtt_byte PROPERTY_IDENTIFIERS[] = { 0x01, 0x02, 0x03, 0x08, 0x09, 0x0B, 0x11, 0x12, 0x13, 0x15, 0x16,
   0x17, 0x18, 0x19, 0x1A, 0x1C, 0x1F, 0x21, 0x22, 0x23, 0x24, 0x25, 0x26, 0x27, 0x28, 0x29, 0x2A };
+/* clang-format on */
 
 /* Adds a few random properties. Returns NULL for none, so that v3.1.1 messages have none. */
 static const mqtt_properties *take_properties(reader *r, property_storage *storage, int v5) {
@@ -179,32 +183,74 @@ static const mqtt_properties *take_properties(reader *r, property_storage *stora
       p->present |= MQTT_PROPERTY(id);
     }
     switch (id) {
-      case 0x01: p->payload_format_indicator = take_byte(r); break;
-      case 0x02: p->message_expiry_interval = take_int4(r); break;
-      case 0x03: p->content_type = take_string(r); break;
-      case 0x08: p->response_topic = take_string(r); break;
-      case 0x09: p->correlation_data = take_binary(r); break;
+      case 0x01:
+        p->payload_format_indicator = take_byte(r);
+        break;
+      case 0x02:
+        p->message_expiry_interval = take_int4(r);
+        break;
+      case 0x03:
+        p->content_type = take_string(r);
+        break;
+      case 0x08:
+        p->response_topic = take_string(r);
+        break;
+      case 0x09:
+        p->correlation_data = take_binary(r);
+        break;
       case 0x0B:
         if (p->subscription_identifiers_count < MAX_ITEMS) {
           storage->subscription_identifiers[p->subscription_identifiers_count++] = take_int4(r);
         }
         break;
-      case 0x11: p->session_expiry_interval = take_int4(r); break;
-      case 0x12: p->assigned_client_identifier = take_string(r); break;
-      case 0x13: p->server_keep_alive = take_int2(r); break;
-      case 0x15: p->authentication_method = take_string(r); break;
-      case 0x16: p->authentication_data = take_binary(r); break;
-      case 0x17: p->request_problem_information = take_byte(r); break;
-      case 0x18: p->will_delay_interval = take_int4(r); break;
-      case 0x19: p->request_response_information = take_byte(r); break;
-      case 0x1A: p->response_information = take_string(r); break;
-      case 0x1C: p->server_reference = take_string(r); break;
-      case 0x1F: p->reason_string = take_string(r); break;
-      case 0x21: p->receive_maximum = take_int2(r); break;
-      case 0x22: p->topic_alias_maximum = take_int2(r); break;
-      case 0x23: p->topic_alias = take_int2(r); break;
-      case 0x24: p->maximum_qos = take_byte(r); break;
-      case 0x25: p->retain_available = take_byte(r); break;
+      case 0x11:
+        p->session_expiry_interval = take_int4(r);
+        break;
+      case 0x12:
+        p->assigned_client_identifier = take_string(r);
+        break;
+      case 0x13:
+        p->server_keep_alive = take_int2(r);
+        break;
+      case 0x15:
+        p->authentication_method = take_string(r);
+        break;
+      case 0x16:
+        p->authentication_data = take_binary(r);
+        break;
+      case 0x17:
+        p->request_problem_information = take_byte(r);
+        break;
+      case 0x18:
+        p->will_delay_interval = take_int4(r);
+        break;
+      case 0x19:
+        p->request_response_information = take_byte(r);
+        break;
+      case 0x1A:
+        p->response_information = take_string(r);
+        break;
+      case 0x1C:
+        p->server_reference = take_string(r);
+        break;
+      case 0x1F:
+        p->reason_string = take_string(r);
+        break;
+      case 0x21:
+        p->receive_maximum = take_int2(r);
+        break;
+      case 0x22:
+        p->topic_alias_maximum = take_int2(r);
+        break;
+      case 0x23:
+        p->topic_alias = take_int2(r);
+        break;
+      case 0x24:
+        p->maximum_qos = take_byte(r);
+        break;
+      case 0x25:
+        p->retain_available = take_byte(r);
+        break;
       case 0x26:
         if (p->user_properties_count < MAX_ITEMS) {
           mqtt_user_property *u = &storage->user_properties[p->user_properties_count++];
@@ -212,10 +258,18 @@ static const mqtt_properties *take_properties(reader *r, property_storage *stora
           u->value = take_string(r);
         }
         break;
-      case 0x27: p->maximum_packet_size = take_int4(r); break;
-      case 0x28: p->wildcard_subscription_available = take_byte(r); break;
-      case 0x29: p->subscription_identifier_available = take_byte(r); break;
-      default: p->shared_subscription_available = take_byte(r); break;
+      case 0x27:
+        p->maximum_packet_size = take_int4(r);
+        break;
+      case 0x28:
+        p->wildcard_subscription_available = take_byte(r);
+        break;
+      case 0x29:
+        p->subscription_identifier_available = take_byte(r);
+        break;
+      default:
+        p->shared_subscription_available = take_byte(r);
+        break;
     }
   }
   return p;
@@ -398,36 +452,62 @@ static uint64_t properties_items(const mqtt_properties *p) {
     return 0;
   }
 #define HAS(id) (p->present & MQTT_PROPERTY(id))
-  if (HAS(0x01)) sum += item(0x01, p->payload_format_indicator);
-  if (HAS(0x02)) sum += item(0x02, p->message_expiry_interval);
-  if (HAS(0x03)) sum += string_item(0x03, p->content_type);
-  if (HAS(0x08)) sum += string_item(0x08, p->response_topic);
-  if (HAS(0x09)) sum += item(0x09, bytes_hash(p->correlation_data.data, p->correlation_data.length));
-  for (i = 0; i < p->subscription_identifiers_count; i++) sum += item(0x0B, p->subscription_identifiers[i]);
-  if (HAS(0x11)) sum += item(0x11, p->session_expiry_interval);
-  if (HAS(0x12)) sum += string_item(0x12, p->assigned_client_identifier);
-  if (HAS(0x13)) sum += item(0x13, p->server_keep_alive);
-  if (HAS(0x15)) sum += string_item(0x15, p->authentication_method);
-  if (HAS(0x16)) sum += item(0x16, bytes_hash(p->authentication_data.data, p->authentication_data.length));
-  if (HAS(0x17)) sum += item(0x17, p->request_problem_information);
-  if (HAS(0x18)) sum += item(0x18, p->will_delay_interval);
-  if (HAS(0x19)) sum += item(0x19, p->request_response_information);
-  if (HAS(0x1A)) sum += string_item(0x1A, p->response_information);
-  if (HAS(0x1C)) sum += string_item(0x1C, p->server_reference);
-  if (HAS(0x1F)) sum += string_item(0x1F, p->reason_string);
-  if (HAS(0x21)) sum += item(0x21, p->receive_maximum);
-  if (HAS(0x22)) sum += item(0x22, p->topic_alias_maximum);
-  if (HAS(0x23)) sum += item(0x23, p->topic_alias);
-  if (HAS(0x24)) sum += item(0x24, p->maximum_qos);
-  if (HAS(0x25)) sum += item(0x25, p->retain_available);
+  if (HAS(0x01))
+    sum += item(0x01, p->payload_format_indicator);
+  if (HAS(0x02))
+    sum += item(0x02, p->message_expiry_interval);
+  if (HAS(0x03))
+    sum += string_item(0x03, p->content_type);
+  if (HAS(0x08))
+    sum += string_item(0x08, p->response_topic);
+  if (HAS(0x09))
+    sum += item(0x09, bytes_hash(p->correlation_data.data, p->correlation_data.length));
+  for (i = 0; i < p->subscription_identifiers_count; i++)
+    sum += item(0x0B, p->subscription_identifiers[i]);
+  if (HAS(0x11))
+    sum += item(0x11, p->session_expiry_interval);
+  if (HAS(0x12))
+    sum += string_item(0x12, p->assigned_client_identifier);
+  if (HAS(0x13))
+    sum += item(0x13, p->server_keep_alive);
+  if (HAS(0x15))
+    sum += string_item(0x15, p->authentication_method);
+  if (HAS(0x16))
+    sum += item(0x16, bytes_hash(p->authentication_data.data, p->authentication_data.length));
+  if (HAS(0x17))
+    sum += item(0x17, p->request_problem_information);
+  if (HAS(0x18))
+    sum += item(0x18, p->will_delay_interval);
+  if (HAS(0x19))
+    sum += item(0x19, p->request_response_information);
+  if (HAS(0x1A))
+    sum += string_item(0x1A, p->response_information);
+  if (HAS(0x1C))
+    sum += string_item(0x1C, p->server_reference);
+  if (HAS(0x1F))
+    sum += string_item(0x1F, p->reason_string);
+  if (HAS(0x21))
+    sum += item(0x21, p->receive_maximum);
+  if (HAS(0x22))
+    sum += item(0x22, p->topic_alias_maximum);
+  if (HAS(0x23))
+    sum += item(0x23, p->topic_alias);
+  if (HAS(0x24))
+    sum += item(0x24, p->maximum_qos);
+  if (HAS(0x25))
+    sum += item(0x25, p->retain_available);
   for (i = 0; i < p->user_properties_count; i++) {
     sum += string_item(0x26, p->user_properties[i].name);
     sum += string_item(TAG_USER_PROPERTY_VALUE, p->user_properties[i].value);
   }
-  if (HAS(0x27)) sum += item(0x27, p->maximum_packet_size);
-  if (HAS(0x28)) sum += item(0x28, p->wildcard_subscription_available);
-  if (HAS(0x29)) sum += item(0x29, p->subscription_identifier_available);
-  if (HAS(0x2A)) sum += item(0x2A, p->shared_subscription_available);
+  if (HAS(0x27))
+    sum += item(0x27, p->maximum_packet_size);
+  if (HAS(0x28))
+    sum += item(0x28, p->wildcard_subscription_available);
+  if (HAS(0x29))
+    sum += item(0x29, p->subscription_identifier_available);
+  if (HAS(0x2A))
+    sum += item(0x2A, p->shared_subscription_available);
 #undef HAS
   return sum;
 }
@@ -561,7 +641,7 @@ static mqtt_result chunk(mqtt_codec *codec, unsigned tag, const mqtt_byte *at, s
 }
 
 #define STRING_CB(name, tag)                                                                                           \
-  static mqtt_result name(mqtt_codec *codec, const mqtt_byte *at, mqtt_int2 length, mqtt_int2 total) {               \
+  static mqtt_result name(mqtt_codec *codec, const mqtt_byte *at, mqtt_int2 length, mqtt_int2 total) {                 \
     return chunk(codec, tag, at, length, total);                                                                       \
   }
 #define NUMBER_CB(name, type, tag)                                                                                     \
@@ -799,8 +879,11 @@ static int send_message(endpoint *from, endpoint *to, const mqtt_message *m, int
     consumed += to->codec.decoder.data_parsed;
   }
   if (decoded == MQTT_RESULT_ERROR) {
-    fprintf(stderr, "type %d: the peer rejected what the encoder accepted: 0x%02x %.*s\n", (int)m->type,
-        (unsigned)to->codec.decoder.reason_code, (int)to->codec.decoder.reason_string.length,
+    fprintf(stderr,
+        "type %d: the peer rejected what the encoder accepted: 0x%02x %.*s\n",
+        (int)m->type,
+        (unsigned)to->codec.decoder.reason_code,
+        (int)to->codec.decoder.reason_string.length,
         (const char *)to->codec.decoder.reason_string.data);
   }
   FUZZ_CHECK(decoded == (closes_connection(m) ? MQTT_RESULT_CLOSE_CONNECTION : MQTT_RESULT_DONE));

@@ -11,7 +11,7 @@
 #define FUZZ_CHECK(condition)                                                                                          \
   do {                                                                                                                 \
     if (!(condition)) {                                                                                                \
-      fprintf(stderr, "%s:%d: check failed: %s\n", __FILE__, __LINE__, #condition);                                   \
+      fprintf(stderr, "%s:%d: check failed: %s\n", __FILE__, __LINE__, #condition);                                    \
       abort();                                                                                                         \
     }                                                                                                                  \
   } while (0)

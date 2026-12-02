@@ -1,7 +1,6 @@
 #include "harness.h"
 
 #include <catch_amalgamated.hpp>
-
 #include <cstdio>
 
 Endpoint::Endpoint(mqtt_codec_mode mode, const std::function<void(mqtt_codec_settings &)> &configure) {
@@ -14,9 +13,8 @@ Endpoint::Endpoint(mqtt_codec_mode mode, const std::function<void(mqtt_codec_set
 }
 
 bool operator==(const Decoded &left, const Decoded &right) {
-  return left.result == right.result && left.reason_code == right.reason_code &&
-         left.reason_string == right.reason_string && left.events == right.events &&
-         left.consumed == right.consumed && left.state == right.state;
+  return left.result == right.result && left.reason_code == right.reason_code && left.reason_string == right.reason_string &&
+         left.events == right.events && left.consumed == right.consumed && left.state == right.state;
 }
 
 std::string reason_hex(int reason_code) {
@@ -26,8 +24,8 @@ std::string reason_hex(int reason_code) {
 }
 
 std::ostream &operator<<(std::ostream &stream, const Decoded &d) {
-  stream << "{ result=" << d.result << " reason_code=" << reason_hex(d.reason_code) << " reason_string=\""
-         << d.reason_string << "\" consumed=" << d.consumed << " state=" << d.state << " events=[";
+  stream << "{ result=" << d.result << " reason_code=" << reason_hex(d.reason_code) << " reason_string=\"" << d.reason_string
+         << "\" consumed=" << d.consumed << " state=" << d.state << " events=[";
   for (size_t i = 0; i < d.events.size(); i++) {
     stream << (i ? ", " : "") << d.events[i];
   }
@@ -35,8 +33,8 @@ std::ostream &operator<<(std::ostream &stream, const Decoded &d) {
 }
 
 std::ostream &operator<<(std::ostream &stream, const Encoded &e) {
-  return stream << "{ result=" << e.result << " reason_code=" << reason_hex(e.reason_code) << " bytes=["
-                << to_hex(e.bytes) << "] }";
+  return stream << "{ result=" << e.result << " reason_code=" << reason_hex(e.reason_code) << " bytes=[" << to_hex(e.bytes)
+                << "] }";
 }
 
 namespace {

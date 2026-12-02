@@ -1,22 +1,29 @@
-#include <catch_amalgamated.hpp>
 #include "../../_support/harness.h"
+
+#include <catch_amalgamated.hpp>
 
 using Events = std::vector<std::string>;
 
 namespace {
 
-const Factory a_connected_client = [] { return connected_client(5); };
-const Factory a_connected_server = [] { return connected_server(5); };
+const Factory a_connected_client = [] {
+  return connected_client(5);
+};
+const Factory a_connected_server = [] {
+  return connected_server(5);
+};
 
 /* Every Unsubscribe Reason Code in the specification. */
 const std::vector<uint8_t> UNSUBSCRIBE_REASON_CODES = { 0x00, 0x11, 0x80, 0x83, 0x87, 0x8F, 0x91 };
 
 /* Values outside the Unsubscribe Reason Codes: other MQTT 5.0 Reason Codes and unassigned values. */
+/* clang-format off */
 const std::vector<uint8_t> OTHER_REASON_CODES = {
   0x01, 0x02, 0x04, 0x10, 0x18, 0x19, 0x7F, 0x81, 0x82, 0x84, 0x85, 0x86, 0x88, 0x89, 0x8A, 0x8B, 0x8C, 0x8D,
   0x8E, 0x90, 0x92, 0x93, 0x94, 0x95, 0x96, 0x97, 0x98, 0x99, 0x9A, 0x9B, 0x9C, 0x9D, 0x9E, 0x9F, 0xA0, 0xA1,
   0xA2, 0xFF
 };
+/* clang-format on */
 
 Bytes unsuback(uint16_t packet_identifier, const Bytes &properties, const Bytes &reason_codes) {
   return packet(0xB0, u16(packet_identifier) + properties + reason_codes);
@@ -30,10 +37,8 @@ std::string code_event(uint8_t code) {
   return "reason_code=" + reason_hex(code);
 }
 
-mqtt_suback_message unsuback_message(uint16_t packet_identifier,
-    const mqtt_byte *codes,
-    size_t count,
-    const mqtt_properties *properties = nullptr) {
+mqtt_suback_message unsuback_message(
+    uint16_t packet_identifier, const mqtt_byte *codes, size_t count, const mqtt_properties *properties = nullptr) {
   mqtt_suback_message m{};
   m.packet_identifier = packet_identifier;
   m.properties = properties;
@@ -80,13 +85,11 @@ TEST_CASE("v5 UNSUBACK: the client decodes the Reason Codes after a Property Len
 
   REQUIRE(result.result == MQTT_RESULT_DONE);
   REQUIRE(result.consumed == 6);
-  REQUIRE(result.events == Events{ "unsuback_begin", "unsuback_properties_begin length=0", "reason_code=0x00",
-                               end_event(1) });
+  REQUIRE(result.events == Events{ "unsuback_begin", "unsuback_properties_begin length=0", "reason_code=0x00", end_event(1) });
   REQUIRE(result.state == MQTT_CODEC_CONNECTION_STATE_CONNECTED);
 }
 
-TEST_CASE("v5 UNSUBACK: the client decodes the Reason Codes in wire order [MQTT-3.11.3-1]",
-    "[v5][unsuback][decoder]") {
+TEST_CASE("v5 UNSUBACK: the client decodes the Reason Codes in wire order [MQTT-3.11.3-1]", "[v5][unsuback][decoder]") {
   Decoded result = decode_checked(a_connected_client, hex("b0 06 00 0a 00 11 00 8f"));
 
   REQUIRE(result.result == MQTT_RESULT_DONE);
@@ -99,16 +102,14 @@ TEST_CASE("v5 UNSUBACK: the client decodes the Reason Codes in wire order [MQTT-
                                end_event(10) });
 }
 
-TEST_CASE("v5 UNSUBACK: the client accepts every Unsubscribe Reason Code [MQTT-3.11.3-2]",
-    "[v5][unsuback][decoder]") {
+TEST_CASE("v5 UNSUBACK: the client accepts every Unsubscribe Reason Code [MQTT-3.11.3-2]", "[v5][unsuback][decoder]") {
   uint8_t code = GENERATE(from_range(UNSUBSCRIBE_REASON_CODES));
 
   Decoded result = decode_checked(a_connected_client, unsuback(1, props(), u8(code)));
 
   INFO("reason code " << reason_hex(code));
   REQUIRE(result.result == MQTT_RESULT_DONE);
-  REQUIRE(result.events == Events{ "unsuback_begin", "unsuback_properties_begin length=0", code_event(code),
-                               end_event(1) });
+  REQUIRE(result.events == Events{ "unsuback_begin", "unsuback_properties_begin length=0", code_event(code), end_event(1) });
 }
 
 TEST_CASE("v5 UNSUBACK: the client rejects a Reason Code that is not an Unsubscribe Reason Code [MQTT-3.11.3-2]",
@@ -134,8 +135,8 @@ TEST_CASE("v5 UNSUBACK: the client rejects an UNSUBACK with no Reason Codes", "[
   REQUIRE(result.state == MQTT_CODEC_CONNECTION_STATE_CLOSED);
 }
 
-TEST_CASE("v5 UNSUBACK: the client rejects an UNSUBACK in the MQTT 3.1.1 form, with no Property Length",
-    "[v5][unsuback][decoder]") {
+TEST_CASE(
+    "v5 UNSUBACK: the client rejects an UNSUBACK in the MQTT 3.1.1 form, with no Property Length", "[v5][unsuback][decoder]") {
   Decoded result = decode_checked(a_connected_client, hex("b0 02 00 01"));
 
   REQUIRE(result.result == MQTT_RESULT_ERROR);
@@ -161,8 +162,7 @@ TEST_CASE("v5 UNSUBACK: the client rejects a Packet Identifier of 0", "[v5][unsu
   REQUIRE(result.events == Events{ "unsuback_begin" });
 }
 
-TEST_CASE("v5 UNSUBACK: the client rejects fixed header flags other than 0000 [MQTT-2.1.3-1]",
-    "[v5][unsuback][decoder]") {
+TEST_CASE("v5 UNSUBACK: the client rejects fixed header flags other than 0000 [MQTT-2.1.3-1]", "[v5][unsuback][decoder]") {
   uint8_t first_byte = GENERATE(0xB1, 0xB2, 0xB4, 0xB8, 0xBF);
   Bytes bytes = unsuback(1, props(), u8(0x00));
   bytes[0] = first_byte;
@@ -177,8 +177,7 @@ TEST_CASE("v5 UNSUBACK: the client rejects fixed header flags other than 0000 [M
   REQUIRE(result.state == MQTT_CODEC_CONNECTION_STATE_CLOSED);
 }
 
-TEST_CASE("v5 UNSUBACK: the client decodes a Reason String and User Properties in order",
-    "[v5][unsuback][decoder]") {
+TEST_CASE("v5 UNSUBACK: the client decodes a Reason String and User Properties in order", "[v5][unsuback][decoder]") {
   Bytes properties = prop_str(0x1F, "why") + prop_user("a", "1") + prop_user("a", "2");
 
   Decoded result = decode_checked(a_connected_client, unsuback(3, props(properties), hex("00 87")));
@@ -239,14 +238,15 @@ TEST_CASE("v5 UNSUBACK: the client rejects a property that UNSUBACK does not all
   REQUIRE(result.result == MQTT_RESULT_ERROR);
   REQUIRE(result.reason_code == MQTT_REASON_CODE_MALFORMED_PACKET);
   REQUIRE(result.consumed == 5);
-  REQUIRE(result.events ==
-          Events{ "unsuback_begin", "unsuback_properties_begin length=" + std::to_string(property.size()) });
+  REQUIRE(result.events == Events{ "unsuback_begin", "unsuback_properties_begin length=" + std::to_string(property.size()) });
 }
 
 TEST_CASE("v5 UNSUBACK: a client that sent Request Problem Information 0 rejects a Reason String or User Property "
           "[MQTT-3.1.2-29]",
     "[v5][unsuback][decoder]") {
-  Factory no_problem_information = [] { return client_without_problem_information(); };
+  Factory no_problem_information = [] {
+    return client_without_problem_information();
+  };
   Bytes property = GENERATE(prop_str(0x1F, "why"), prop_user("k", "v"));
 
   Decoded result = decode_checked(no_problem_information, unsuback(1, props(property), u8(0x00)));
@@ -254,15 +254,16 @@ TEST_CASE("v5 UNSUBACK: a client that sent Request Problem Information 0 rejects
   INFO("property " << to_hex(property));
   REQUIRE(result.result == MQTT_RESULT_ERROR);
   REQUIRE(result.reason_code == MQTT_REASON_CODE_PROTOCOL_ERROR);
-  REQUIRE(result.events ==
-          Events{ "unsuback_begin", "unsuback_properties_begin length=" + std::to_string(property.size()) });
+  REQUIRE(result.events == Events{ "unsuback_begin", "unsuback_properties_begin length=" + std::to_string(property.size()) });
   REQUIRE(result.state == MQTT_CODEC_CONNECTION_STATE_CLOSED);
 }
 
 TEST_CASE("v5 UNSUBACK: the client rejects an UNSUBACK larger than the Maximum Packet Size it announced "
           "[MQTT-3.1.2-24]",
     "[v5][unsuback][decoder]") {
-  Factory small = [] { return client_with_maximum_packet_size(12); };
+  Factory small = [] {
+    return client_with_maximum_packet_size(12);
+  };
   Bytes bytes = unsuback(1, props(prop_str(0x1F, "abcd")), u8(0x00));
   REQUIRE(bytes.size() == 13);
 
@@ -285,7 +286,9 @@ TEST_CASE("v5 UNSUBACK: the server rejects an UNSUBACK from the client", "[v5][u
 }
 
 TEST_CASE("v5 UNSUBACK: the client rejects an UNSUBACK before CONNACK", "[v5][unsuback][decoder]") {
-  Factory connecting = [] { return client_after(connect_message(5)); };
+  Factory connecting = [] {
+    return client_after(connect_message(5));
+  };
 
   Decoded result = decode_checked(connecting, unsuback(1, props(), u8(0x00)));
 
@@ -324,8 +327,7 @@ TEST_CASE("v5 UNSUBACK: the server encodes an empty properties struct as a Prope
   REQUIRE(encoded.bytes == hex("b0 04 00 01 00 11"));
 }
 
-TEST_CASE("v5 UNSUBACK: the server encodes the Reason Codes in array order [MQTT-3.11.3-1]",
-    "[v5][unsuback][encoder]") {
+TEST_CASE("v5 UNSUBACK: the server encodes the Reason Codes in array order [MQTT-3.11.3-1]", "[v5][unsuback][encoder]") {
   EndpointPtr server = connected_server(5);
   const mqtt_byte codes[] = { 0x11, 0x00, 0x8F };
 
@@ -335,8 +337,7 @@ TEST_CASE("v5 UNSUBACK: the server encodes the Reason Codes in array order [MQTT
   REQUIRE(encoded.bytes == hex("b0 06 00 0a 00 11 00 8f"));
 }
 
-TEST_CASE("v5 UNSUBACK: the server encodes every Unsubscribe Reason Code [MQTT-3.11.3-2]",
-    "[v5][unsuback][encoder]") {
+TEST_CASE("v5 UNSUBACK: the server encodes every Unsubscribe Reason Code [MQTT-3.11.3-2]", "[v5][unsuback][encoder]") {
   uint8_t code = GENERATE(from_range(UNSUBSCRIBE_REASON_CODES));
   EndpointPtr server = connected_server(5);
   const mqtt_byte codes[] = { code };
@@ -413,10 +414,13 @@ TEST_CASE("v5 UNSUBACK: a client decodes what a server encodes", "[v5][unsuback]
                                end_event(65535) });
 }
 
-TEST_CASE("v5 UNSUBACK: the server cannot encode a property that UNSUBACK does not allow",
-    "[v5][unsuback][encoder]") {
-  uint64_t present = GENERATE(MQTT_PROPERTY(0x01), MQTT_PROPERTY(0x11), MQTT_PROPERTY(0x15), MQTT_PROPERTY(0x23),
-      MQTT_PROPERTY(0x27), MQTT_PROPERTY(0x29));
+TEST_CASE("v5 UNSUBACK: the server cannot encode a property that UNSUBACK does not allow", "[v5][unsuback][encoder]") {
+  uint64_t present = GENERATE(MQTT_PROPERTY(0x01),
+      MQTT_PROPERTY(0x11),
+      MQTT_PROPERTY(0x15),
+      MQTT_PROPERTY(0x23),
+      MQTT_PROPERTY(0x27),
+      MQTT_PROPERTY(0x29));
   mqtt_properties properties{};
   properties.present = present;
   properties.maximum_packet_size = 100;

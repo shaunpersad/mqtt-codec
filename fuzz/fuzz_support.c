@@ -2,6 +2,7 @@
 
 #include <string.h>
 
+/* clang-format off */
 static const mqtt_byte CONNECT_V5_SCRAM[] = { 0x10, 0x16, 0x00, 0x04, 'M', 'Q', 'T', 'T', 0x05, 0x02, 0x00, 0x3c, 0x08,
   0x15, 0x00, 0x05, 'S', 'C', 'R', 'A', 'M', 0x00, 0x01, 'c' };
 static const mqtt_byte CONNECT_V5[] = { 0x10, 0x0e, 0x00, 0x04, 'M', 'Q', 'T', 'T', 0x05, 0x02, 0x00, 0x3c, 0x00,
@@ -10,6 +11,7 @@ static const mqtt_byte CONNECT_V311[] = { 0x10, 0x0d, 0x00, 0x04, 'M', 'Q', 'T',
   0x01, 'c' };
 static const mqtt_byte CONNACK_V5[] = { 0x20, 0x03, 0x00, 0x00, 0x00 };
 static const mqtt_byte CONNACK_V311[] = { 0x20, 0x02, 0x00, 0x00 };
+/* clang-format on */
 
 static void setup_decode(mqtt_codec *codec, const mqtt_byte *bytes, size_t length) {
   FUZZ_CHECK(mqtt_codec_decode(codec, bytes, length) == MQTT_RESULT_DONE);

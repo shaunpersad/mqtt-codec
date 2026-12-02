@@ -9,28 +9,28 @@
  * line number is the step. An AWAIT must not sit inside a switch statement, and no local variable keeps its value
  * across one.
  */
-#define BEGIN(step)                                                                                                   \
-  switch (step) {                                                                                                     \
+#define BEGIN(step)                                                                                                    \
+  switch (step) {                                                                                                      \
     case 0:
-#define AWAIT(step, read)                                                                                             \
-  do {                                                                                                                \
-    (step) = __LINE__;                                                                                                \
-    case __LINE__: {                                                                                                  \
-      mqtt_result await_result = (read);                                                                              \
-      if (await_result != MQTT_RESULT_DONE) {                                                                         \
-        return await_result;                                                                                          \
-      }                                                                                                               \
-    }                                                                                                                 \
+#define AWAIT(step, read)                                                                                              \
+  do {                                                                                                                 \
+    (step) = __LINE__;                                                                                                 \
+    case __LINE__: {                                                                                                   \
+      mqtt_result await_result = (read);                                                                               \
+      if (await_result != MQTT_RESULT_DONE) {                                                                          \
+        return await_result;                                                                                           \
+      }                                                                                                                \
+    }                                                                                                                  \
   } while (0)
-#define END(step)                                                                                                     \
-  }                                                                                                                   \
+#define END(step)                                                                                                      \
+  }                                                                                                                    \
   (step) = 0
 
 /* What read_field checks as it reads a field. */
-#define FIELD_UTF8 1u          /* A UTF-8 Encoded String. */
-#define FIELD_TOPIC 2u         /* A Topic Name or Topic Filter, with the kind in decoder.topic. */
-#define FIELD_HASH 4u          /* Hash the bytes into decoder.hash. */
-#define FIELD_PAYLOAD_UTF8 8u  /* A payload with Payload Format Indicator 1. */
+#define FIELD_UTF8 1u         /* A UTF-8 Encoded String. */
+#define FIELD_TOPIC 2u        /* A Topic Name or Topic Filter, with the kind in decoder.topic. */
+#define FIELD_HASH 4u         /* Hash the bytes into decoder.hash. */
+#define FIELD_PAYLOAD_UTF8 8u /* A payload with Payload Format Indicator 1. */
 
 #define D (&codec->decoder)
 
@@ -73,12 +73,12 @@ static mqtt_result callback_result(mqtt_codec *codec, mqtt_result result) {
 /* Runs an optional callback. CALL0 is for callbacks with no arguments. */
 #define CALL0(cb) ((cb) ? callback_result(codec, (cb)(codec)) : MQTT_RESULT_DONE)
 #define CALL(cb, ...) ((cb) ? callback_result(codec, (cb)(codec, __VA_ARGS__)) : MQTT_RESULT_DONE)
-#define TRY(expression)                                                                                               \
-  do {                                                                                                                \
-    mqtt_result try_result = (expression);                                                                            \
-    if (try_result != MQTT_RESULT_DONE) {                                                                             \
-      return try_result;                                                                                              \
-    }                                                                                                                 \
+#define TRY(expression)                                                                                                \
+  do {                                                                                                                 \
+    mqtt_result try_result = (expression);                                                                             \
+    if (try_result != MQTT_RESULT_DONE) {                                                                              \
+      return try_result;                                                                                               \
+    }                                                                                                                  \
   } while (0)
 
 /**
@@ -549,8 +549,8 @@ static mqtt_result read_properties(mqtt_codec *codec, mqtt_properties_context co
     } else if (type == MQTT_PROPERTY_TYPE_UTF8_STRING || type == MQTT_PROPERTY_TYPE_BINARY) {
       D->topic.kind = MQTT_TOPIC_NAME;
       AWAIT(D->properties_step,
-          read_field(codec, string_property_flags(D->current_property),
-              string_property_callback(s, D->current_property)));
+          read_field(
+              codec, string_property_flags(D->current_property), string_property_callback(s, D->current_property)));
       TRY(string_property(codec, context));
     } else {
       AWAIT(D->properties_step, read_number(codec, number_size(mqtt_property_type_of(D->current_property))));
@@ -647,9 +647,9 @@ static mqtt_result decode_connect(mqtt_codec *codec) {
     AWAIT(D->step, read_properties(codec, MQTT_PROPERTIES_CONNECT, s->on_connect_properties_begin));
   }
   AWAIT(D->step, read_field(codec, FIELD_UTF8, s->on_connect_client_identifier));
-  if (connect->protocol_version == MQTT_PROTOCOL_VERSION_3_1_1 && D->field_length == 0 &&
-      !connect->flags.clean_start) {
-    return fail_last(codec, MQTT_REASON_CODE_CLIENT_IDENTIFIER_NOT_VALID, "an empty Client Identifier needs Clean Session 1");
+  if (connect->protocol_version == MQTT_PROTOCOL_VERSION_3_1_1 && D->field_length == 0 && !connect->flags.clean_start) {
+    return fail_last(
+        codec, MQTT_REASON_CODE_CLIENT_IDENTIFIER_NOT_VALID, "an empty Client Identifier needs Clean Session 1");
   }
   TRY(field_done(codec, s->on_connect_client_identifier));
   if (connect->flags.will) {
@@ -697,8 +697,8 @@ static mqtt_result decode_connack(mqtt_codec *codec) {
   connack->session_present = D->number & 1u;
   AWAIT(D->step, read_number(codec, 1));
   connack->reason_code = (mqtt_byte)D->number;
-  if (!mqtt_reason_code_valid(MQTT_PACKET_TYPE_CONNACK, connack->reason_code, codec->protocol_version,
-          MQTT_SENDER_SERVER)) {
+  if (!mqtt_reason_code_valid(
+          MQTT_PACKET_TYPE_CONNACK, connack->reason_code, codec->protocol_version, MQTT_SENDER_SERVER)) {
     return fail_last(codec, MQTT_REASON_CODE_PROTOCOL_ERROR, "the CONNACK Reason Code is not valid");
   }
   if (connack->session_present && (connack->reason_code != 0 || (is_v5(codec) && codec->session.clean_start))) {
@@ -743,7 +743,8 @@ static mqtt_result decode_publish(mqtt_codec *codec) {
     }
   }
   AWAIT(D->step,
-      read_payload(codec, s->validate_utf8_payloads && D->payload_format_indicator == 1 ? FIELD_PAYLOAD_UTF8 : 0u,
+      read_payload(codec,
+          s->validate_utf8_payloads && D->payload_format_indicator == 1 ? FIELD_PAYLOAD_UTF8 : 0u,
           s->on_publish_payload));
   END(D->step);
   return finish(codec, s->on_publish_end);
@@ -886,7 +887,8 @@ static mqtt_result decode_suback(mqtt_codec *codec) {
   D->packet.body.suback.packet_identifier = (mqtt_int2)D->number;
   if (is_v5(codec)) {
     AWAIT(D->step,
-        read_properties(codec, suback ? MQTT_PROPERTIES_SUBACK : MQTT_PROPERTIES_UNSUBACK,
+        read_properties(codec,
+            suback ? MQTT_PROPERTIES_SUBACK : MQTT_PROPERTIES_UNSUBACK,
             suback ? s->on_suback_properties_begin : s->on_unsuback_properties_begin));
   }
   if (suback || is_v5(codec)) {
@@ -921,7 +923,8 @@ static mqtt_result decode_reason_packet(mqtt_codec *codec) {
     }
     if (D->bytes_remaining > 0) {
       AWAIT(D->step,
-          read_properties(codec, auth ? MQTT_PROPERTIES_AUTH : MQTT_PROPERTIES_DISCONNECT,
+          read_properties(codec,
+              auth ? MQTT_PROPERTIES_AUTH : MQTT_PROPERTIES_DISCONNECT,
               auth ? s->on_auth_properties_begin : s->on_disconnect_properties_begin));
     }
   }
@@ -1077,7 +1080,8 @@ static void prepare_error_reply(mqtt_codec *codec) {
   if (codec->mode == MQTT_CODEC_MODE_SERVER &&
       (state == MQTT_CODEC_CONNECTION_STATE_NEW || state == MQTT_CODEC_CONNECTION_STATE_CONNECTING)) {
     if (codec->protocol_version == 0) {
-      mqtt_byte version = D->packet.header.type == MQTT_PACKET_TYPE_CONNECT ? D->packet.body.connect.protocol_version : 0;
+      mqtt_byte version =
+          D->packet.header.type == MQTT_PACKET_TYPE_CONNECT ? D->packet.body.connect.protocol_version : 0;
       codec->protocol_version = version == MQTT_PROTOCOL_VERSION_5 ? version : MQTT_PROTOCOL_VERSION_3_1_1;
     }
     codec->session.error_reply = MQTT_ERROR_REPLY_CONNACK;

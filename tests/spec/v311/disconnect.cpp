@@ -1,11 +1,14 @@
-#include <catch_amalgamated.hpp>
 #include "../../_support/harness.h"
+
+#include <catch_amalgamated.hpp>
 
 using Events = std::vector<std::string>;
 
 namespace {
 
-const Factory a_connected_server = [] { return connected_server(4); };
+const Factory a_connected_server = [] {
+  return connected_server(4);
+};
 
 const Events DISCONNECT_EVENTS = { "disconnect_begin", "disconnect_end reason_code=0x00" };
 
@@ -39,8 +42,7 @@ TEST_CASE("v3.1.1 DISCONNECT: the server ignores the bytes after a DISCONNECT", 
   REQUIRE(result.events == DISCONNECT_EVENTS);
 }
 
-TEST_CASE("v3.1.1 DISCONNECT: the server decodes nothing and encodes nothing after a DISCONNECT",
-    "[v311][disconnect][decoder]") {
+TEST_CASE("v3.1.1 DISCONNECT: the server decodes nothing and encodes nothing after a DISCONNECT", "[v311][disconnect][decoder]") {
   EndpointPtr server = connected_server(4);
   Decoded disconnected = decode(*server, hex("e0 00"));
 
@@ -56,7 +58,9 @@ TEST_CASE("v3.1.1 DISCONNECT: the server decodes nothing and encodes nothing aft
 }
 
 TEST_CASE("v3.1.1 DISCONNECT: the server decodes a DISCONNECT before it sends CONNACK", "[v311][disconnect][decoder]") {
-  Factory connecting = [] { return server_after(connect_v311()); };
+  Factory connecting = [] {
+    return server_after(connect_v311());
+  };
 
   Decoded result = decode_checked(connecting, hex("e0 00"));
 
@@ -66,8 +70,8 @@ TEST_CASE("v3.1.1 DISCONNECT: the server decodes a DISCONNECT before it sends CO
   REQUIRE(result.state == MQTT_CODEC_CONNECTION_STATE_CLOSED);
 }
 
-TEST_CASE("v3.1.1 DISCONNECT: the server rejects set reserved bits [MQTT-3.14.1-1] [MQTT-2.2.2-2]",
-    "[v311][disconnect][decoder]") {
+TEST_CASE(
+    "v3.1.1 DISCONNECT: the server rejects set reserved bits [MQTT-3.14.1-1] [MQTT-2.2.2-2]", "[v311][disconnect][decoder]") {
   uint8_t first_byte = GENERATE(0xE1, 0xE2, 0xE4, 0xE8, 0xEF);
 
   Decoded result = decode_checked(a_connected_server, u8(first_byte) + hex("00"));
@@ -94,8 +98,12 @@ TEST_CASE("v3.1.1 DISCONNECT: the server rejects a Remaining Length other than 0
 }
 
 TEST_CASE("v3.1.1 DISCONNECT: the client rejects a DISCONNECT from the server", "[v311][disconnect][decoder]") {
-  Factory client = GENERATE(Factory([] { return connected_client(4); }),
-      Factory([] { return client_after(connect_message(4)); }));
+  Factory client = GENERATE(Factory([] {
+    return connected_client(4);
+  }),
+      Factory([] {
+        return client_after(connect_message(4));
+      }));
 
   Decoded result = decode_checked(client, hex("e0 00"));
 
@@ -131,13 +139,12 @@ TEST_CASE("v3.1.1 DISCONNECT: the client encodes a DISCONNECT before CONNACK", "
   REQUIRE(client->codec.connection_state == MQTT_CODEC_CONNECTION_STATE_CLOSED);
 }
 
-TEST_CASE("v3.1.1 DISCONNECT: the client cannot encode any packet after a DISCONNECT [MQTT-3.14.4-2]",
-    "[v311][disconnect][encoder]") {
+TEST_CASE(
+    "v3.1.1 DISCONNECT: the client cannot encode any packet after a DISCONNECT [MQTT-3.14.4-2]", "[v311][disconnect][encoder]") {
   mqtt_publish_message publish{};
   publish.topic_name = utf8("a");
-  mqtt_message message = GENERATE_COPY(message_of(MQTT_PACKET_TYPE_PINGREQ),
-      message_of(publish),
-      message_of(MQTT_PACKET_TYPE_DISCONNECT, disconnect_of()));
+  mqtt_message message = GENERATE_COPY(
+      message_of(MQTT_PACKET_TYPE_PINGREQ), message_of(publish), message_of(MQTT_PACKET_TYPE_DISCONNECT, disconnect_of()));
   EndpointPtr client = connected_client(4);
   Encoded disconnected = encode(*client, message_of(MQTT_PACKET_TYPE_DISCONNECT, disconnect_of()));
 

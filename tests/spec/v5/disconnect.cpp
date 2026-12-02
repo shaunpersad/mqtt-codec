@@ -1,20 +1,22 @@
-#include <catch_amalgamated.hpp>
 #include "../../_support/harness.h"
+
+#include <catch_amalgamated.hpp>
 
 using Events = std::vector<std::string>;
 
 namespace {
 
 /* Disconnect Reason Codes by the "Sent by" column of the Disconnect Reason Code table. */
-const std::vector<int> SENT_BY_BOTH = { 0x00, 0x80, 0x81, 0x82, 0x83, 0x90, 0x93, 0x94, 0x95, 0x96, 0x97, 0x98,
-  0x99 };
+const std::vector<int> SENT_BY_BOTH = { 0x00, 0x80, 0x81, 0x82, 0x83, 0x90, 0x93, 0x94, 0x95, 0x96, 0x97, 0x98, 0x99 };
 const std::vector<int> SENT_BY_CLIENT_ONLY = { 0x04 };
-const std::vector<int> SENT_BY_SERVER_ONLY = { 0x87, 0x89, 0x8B, 0x8D, 0x8E, 0x8F, 0x9A, 0x9B, 0x9C, 0x9D, 0x9E,
-  0x9F, 0xA0, 0xA1, 0xA2 };
+const std::vector<int> SENT_BY_SERVER_ONLY = {
+  0x87, 0x89, 0x8B, 0x8D, 0x8E, 0x8F, 0x9A, 0x9B, 0x9C, 0x9D, 0x9E, 0x9F, 0xA0, 0xA1, 0xA2
+};
 
 /* Values that the Disconnect Reason Code table does not list. */
-const std::vector<int> INVALID_CODES = { 0x01, 0x02, 0x05, 0x10, 0x11, 0x18, 0x19, 0x7F, 0x84, 0x85, 0x86, 0x88,
-  0x8A, 0x8C, 0x91, 0x92, 0xA3, 0xFF };
+const std::vector<int> INVALID_CODES = {
+  0x01, 0x02, 0x05, 0x10, 0x11, 0x18, 0x19, 0x7F, 0x84, 0x85, 0x86, 0x88, 0x8A, 0x8C, 0x91, 0x92, 0xA3, 0xFF
+};
 
 std::vector<int> joined(std::vector<int> left, const std::vector<int> &right) {
   left.insert(left.end(), right.begin(), right.end());
@@ -25,8 +27,12 @@ std::string disconnect_end(int reason_code) {
   return "disconnect_end reason_code=" + reason_hex(reason_code);
 }
 
-const Factory a_connected_server = [] { return connected_server(5); };
-const Factory a_connected_client = [] { return connected_client(5); };
+const Factory a_connected_server = [] {
+  return connected_server(5);
+};
+const Factory a_connected_client = [] {
+  return connected_client(5);
+};
 
 /* A side of a connection that receives DISCONNECT. The client receives it from the server. */
 Factory receiver(bool client) {
@@ -62,8 +68,8 @@ EndpointPtr sender(bool client) {
  * DECODER
  */
 
-TEST_CASE("v5 DISCONNECT: the server decodes a DISCONNECT with Remaining Length 0 as Reason Code 0x00",
-    "[v5][disconnect][decoder]") {
+TEST_CASE(
+    "v5 DISCONNECT: the server decodes a DISCONNECT with Remaining Length 0 as Reason Code 0x00", "[v5][disconnect][decoder]") {
   Decoded result = decode_checked(a_connected_server, hex("e0 00"));
 
   REQUIRE(result.result == MQTT_RESULT_CLOSE_CONNECTION);
@@ -72,8 +78,8 @@ TEST_CASE("v5 DISCONNECT: the server decodes a DISCONNECT with Remaining Length 
   REQUIRE(result.state == MQTT_CODEC_CONNECTION_STATE_CLOSED);
 }
 
-TEST_CASE("v5 DISCONNECT: the client decodes a DISCONNECT with Remaining Length 0 as Reason Code 0x00",
-    "[v5][disconnect][decoder]") {
+TEST_CASE(
+    "v5 DISCONNECT: the client decodes a DISCONNECT with Remaining Length 0 as Reason Code 0x00", "[v5][disconnect][decoder]") {
   Decoded result = decode_checked(a_connected_client, hex("e0 00"));
 
   REQUIRE(result.result == MQTT_RESULT_CLOSE_CONNECTION);
@@ -82,8 +88,8 @@ TEST_CASE("v5 DISCONNECT: the client decodes a DISCONNECT with Remaining Length 
   REQUIRE(result.state == MQTT_CODEC_CONNECTION_STATE_CLOSED);
 }
 
-TEST_CASE("v5 DISCONNECT: the server decodes each Reason Code that a client can send [MQTT-3.14.2-1]",
-    "[v5][disconnect][decoder]") {
+TEST_CASE(
+    "v5 DISCONNECT: the server decodes each Reason Code that a client can send [MQTT-3.14.2-1]", "[v5][disconnect][decoder]") {
   int code = GENERATE(from_range(joined(SENT_BY_BOTH, SENT_BY_CLIENT_ONLY)));
 
   Decoded result = decode_checked(a_connected_server, packet(0xE0, u8(code)));
@@ -95,8 +101,8 @@ TEST_CASE("v5 DISCONNECT: the server decodes each Reason Code that a client can 
   REQUIRE(result.state == MQTT_CODEC_CONNECTION_STATE_CLOSED);
 }
 
-TEST_CASE("v5 DISCONNECT: the client decodes each Reason Code that a server can send [MQTT-3.14.2-1]",
-    "[v5][disconnect][decoder]") {
+TEST_CASE(
+    "v5 DISCONNECT: the client decodes each Reason Code that a server can send [MQTT-3.14.2-1]", "[v5][disconnect][decoder]") {
   int code = GENERATE(from_range(joined(SENT_BY_BOTH, SENT_BY_SERVER_ONLY)));
 
   Decoded result = decode_checked(a_connected_client, packet(0xE0, u8(code)));
@@ -108,8 +114,8 @@ TEST_CASE("v5 DISCONNECT: the client decodes each Reason Code that a server can 
   REQUIRE(result.state == MQTT_CODEC_CONNECTION_STATE_CLOSED);
 }
 
-TEST_CASE("v5 DISCONNECT: the server rejects a Reason Code that only a server sends [MQTT-3.14.2-1]",
-    "[v5][disconnect][decoder]") {
+TEST_CASE(
+    "v5 DISCONNECT: the server rejects a Reason Code that only a server sends [MQTT-3.14.2-1]", "[v5][disconnect][decoder]") {
   int code = GENERATE(from_range(SENT_BY_SERVER_ONLY));
 
   Decoded result = decode_checked(a_connected_server, packet(0xE0, u8(code)));
@@ -150,8 +156,7 @@ TEST_CASE("v5 DISCONNECT: the client and the server reject a Reason Code that DI
   REQUIRE(result.state == MQTT_CODEC_CONNECTION_STATE_CLOSED);
 }
 
-TEST_CASE("v5 DISCONNECT: the client and the server reject set fixed header flags [MQTT-3.14.1-1]",
-    "[v5][disconnect][decoder]") {
+TEST_CASE("v5 DISCONNECT: the client and the server reject set fixed header flags [MQTT-3.14.1-1]", "[v5][disconnect][decoder]") {
   bool client = GENERATE(false, true);
   uint8_t first_byte = GENERATE(0xE1, 0xE2, 0xE4, 0xE8, 0xEF);
 
@@ -170,12 +175,10 @@ TEST_CASE("v5 DISCONNECT: the server decodes a Property Length of 0", "[v5][disc
 
   REQUIRE(result.result == MQTT_RESULT_CLOSE_CONNECTION);
   REQUIRE(result.consumed == 4);
-  REQUIRE(result.events ==
-          Events{ "disconnect_begin", "disconnect_properties_begin length=0", disconnect_end(0x00) });
+  REQUIRE(result.events == Events{ "disconnect_begin", "disconnect_properties_begin length=0", disconnect_end(0x00) });
 }
 
-TEST_CASE("v5 DISCONNECT: the server decodes a Reason String and User Properties from the client",
-    "[v5][disconnect][decoder]") {
+TEST_CASE("v5 DISCONNECT: the server decodes a Reason String and User Properties from the client", "[v5][disconnect][decoder]") {
   Bytes properties = prop_str(0x1F, "done") + prop_user("a", "1") + prop_user("a", "2");
 
   Decoded result = decode_checked(a_connected_server, packet(0xE0, u8(0x80) + props(properties)));
@@ -211,7 +214,9 @@ TEST_CASE("v5 DISCONNECT: the client decodes every property that a server can se
 TEST_CASE("v5 DISCONNECT: the server decodes a Session Expiry Interval after a CONNECT with a non-zero one",
     "[v5][disconnect][decoder]") {
   uint32_t seconds = GENERATE(0u, 1u, 30u, 0xFFFFFFFFu);
-  Factory server = [] { return connected_server(connect_v5(props(prop_u32(0x11, 30))), connack_message()); };
+  Factory server = [] {
+    return connected_server(connect_v5(props(prop_u32(0x11, 30))), connack_message());
+  };
   Bytes properties = prop_u32(0x11, seconds);
 
   Decoded result = decode_checked(server, packet(0xE0, u8(0x00) + props(properties)));
@@ -224,10 +229,12 @@ TEST_CASE("v5 DISCONNECT: the server decodes a Session Expiry Interval after a C
                                disconnect_end(0x00) });
 }
 
-TEST_CASE("v5 DISCONNECT: the server accepts a Session Expiry Interval of 0 after a CONNECT without one",
-    "[v5][disconnect][decoder]") {
+TEST_CASE(
+    "v5 DISCONNECT: the server accepts a Session Expiry Interval of 0 after a CONNECT without one", "[v5][disconnect][decoder]") {
   Bytes connect = GENERATE(connect_v5(), connect_v5(props(prop_u32(0x11, 0))));
-  Factory server = [connect] { return connected_server(connect, connack_message()); };
+  Factory server = [connect] {
+    return connected_server(connect, connack_message());
+  };
 
   Decoded result = decode_checked(server, packet(0xE0, u8(0x00) + props(prop_u32(0x11, 0))));
 
@@ -242,7 +249,9 @@ TEST_CASE("v5 DISCONNECT: the server rejects a non-zero Session Expiry Interval 
     "[v5][disconnect][decoder]") {
   Bytes connect = GENERATE(connect_v5(), connect_v5(props(prop_u32(0x11, 0))));
   uint32_t seconds = GENERATE(1u, 0xFFFFFFFFu);
-  Factory server = [connect] { return connected_server(connect, connack_message()); };
+  Factory server = [connect] {
+    return connected_server(connect, connack_message());
+  };
 
   Decoded result = decode_checked(server, packet(0xE0, u8(0x00) + props(prop_u32(0x11, seconds))));
 
@@ -253,8 +262,8 @@ TEST_CASE("v5 DISCONNECT: the server rejects a non-zero Session Expiry Interval 
   REQUIRE(result.state == MQTT_CODEC_CONNECTION_STATE_CLOSED);
 }
 
-TEST_CASE("v5 DISCONNECT: the client rejects a Session Expiry Interval from the server [MQTT-3.14.2-2]",
-    "[v5][disconnect][decoder]") {
+TEST_CASE(
+    "v5 DISCONNECT: the client rejects a Session Expiry Interval from the server [MQTT-3.14.2-2]", "[v5][disconnect][decoder]") {
   uint32_t seconds = GENERATE(0u, 30u);
   Factory client = [] {
     mqtt_properties p = session_expiry(30);
@@ -270,8 +279,7 @@ TEST_CASE("v5 DISCONNECT: the client rejects a Session Expiry Interval from the 
   REQUIRE(result.state == MQTT_CODEC_CONNECTION_STATE_CLOSED);
 }
 
-TEST_CASE("v5 DISCONNECT: the client and the server reject a DISCONNECT property repeated",
-    "[v5][disconnect][decoder]") {
+TEST_CASE("v5 DISCONNECT: the client and the server reject a DISCONNECT property repeated", "[v5][disconnect][decoder]") {
   /* Only a server sends a Server Reference, so only the client receives one. */
   bool client;
   Bytes property;
@@ -289,26 +297,26 @@ TEST_CASE("v5 DISCONNECT: the client and the server reject a DISCONNECT property
   INFO((client ? "client" : "server") << ", property " << to_hex(property));
   REQUIRE(result.result == MQTT_RESULT_ERROR);
   REQUIRE(result.reason_code == MQTT_REASON_CODE_PROTOCOL_ERROR);
-  REQUIRE(result.events == Events{ "disconnect_begin",
-                               "disconnect_properties_begin length=" + std::to_string(properties.size()),
-                               first_event });
+  REQUIRE(result.events ==
+          Events{ "disconnect_begin", "disconnect_properties_begin length=" + std::to_string(properties.size()), first_event });
 }
 
 TEST_CASE("v5 DISCONNECT: the server rejects a Session Expiry Interval repeated", "[v5][disconnect][decoder]") {
-  Factory server = [] { return connected_server(connect_v5(props(prop_u32(0x11, 30))), connack_message()); };
+  Factory server = [] {
+    return connected_server(connect_v5(props(prop_u32(0x11, 30))), connack_message());
+  };
   Bytes properties = prop_u32(0x11, 10) + prop_u32(0x11, 10);
 
   Decoded result = decode_checked(server, packet(0xE0, u8(0x00) + props(properties)));
 
   REQUIRE(result.result == MQTT_RESULT_ERROR);
   REQUIRE(result.reason_code == MQTT_REASON_CODE_PROTOCOL_ERROR);
-  REQUIRE(result.events == Events{ "disconnect_begin",
-                               "disconnect_properties_begin length=10",
-                               "property session_expiry_interval=10" });
+  REQUIRE(result.events ==
+          Events{ "disconnect_begin", "disconnect_properties_begin length=10", "property session_expiry_interval=10" });
 }
 
-TEST_CASE("v5 DISCONNECT: the client and the server reject a property that DISCONNECT does not allow",
-    "[v5][disconnect][decoder]") {
+TEST_CASE(
+    "v5 DISCONNECT: the client and the server reject a property that DISCONNECT does not allow", "[v5][disconnect][decoder]") {
   bool client = GENERATE(false, true);
   Bytes property = GENERATE(prop_byte(0x01, 0),
       prop_u32(0x02, 1),
@@ -339,12 +347,10 @@ TEST_CASE("v5 DISCONNECT: the client and the server reject a property that DISCO
   INFO((client ? "client" : "server") << ", property " << to_hex(property));
   REQUIRE(result.result == MQTT_RESULT_ERROR);
   REQUIRE(result.reason_code == MQTT_REASON_CODE_MALFORMED_PACKET);
-  REQUIRE(result.events ==
-          Events{ "disconnect_begin", "disconnect_properties_begin length=" + std::to_string(property.size()) });
+  REQUIRE(result.events == Events{ "disconnect_begin", "disconnect_properties_begin length=" + std::to_string(property.size()) });
 }
 
-TEST_CASE("v5 DISCONNECT: the server rejects a Property Length that does not match the packet",
-    "[v5][disconnect][decoder]") {
+TEST_CASE("v5 DISCONNECT: the server rejects a Property Length that does not match the packet", "[v5][disconnect][decoder]") {
   Bytes bytes = GENERATE(hex("e0 02 00 05"), hex("e0 03 00 00 00"), hex("e0 04 00 05 11 00"));
 
   Decoded result = decode_checked(a_connected_server, bytes);
@@ -385,16 +391,18 @@ TEST_CASE("v5 DISCONNECT: the decoder consumes nothing in later calls", "[v5][di
   REQUIRE(server->codec.connection_state == MQTT_CODEC_CONNECTION_STATE_CLOSED);
 }
 
-TEST_CASE("v5 DISCONNECT: the client rejects a DISCONNECT before CONNACK [MQTT-3.14.0-1]",
-    "[v5][disconnect][decoder]") {
-  Factory client = GENERATE(Factory([] { return client_after(connect_message(5)); }), Factory([] {
-    mqtt_properties p{};
-    p.present = MQTT_PROPERTY(0x15);
-    p.authentication_method = utf8("SCRAM");
-    mqtt_connect_message connect = connect_message(5);
-    connect.properties = &p;
-    return client_after(connect);
-  }));
+TEST_CASE("v5 DISCONNECT: the client rejects a DISCONNECT before CONNACK [MQTT-3.14.0-1]", "[v5][disconnect][decoder]") {
+  Factory client = GENERATE(Factory([] {
+    return client_after(connect_message(5));
+  }),
+      Factory([] {
+        mqtt_properties p{};
+        p.present = MQTT_PROPERTY(0x15);
+        p.authentication_method = utf8("SCRAM");
+        mqtt_connect_message connect = connect_message(5);
+        connect.properties = &p;
+        return client_after(connect);
+      }));
   Bytes bytes = GENERATE(hex("e0 00"), hex("e0 01 80"), hex("e0 01 87"));
 
   Decoded result = decode_checked(client, bytes);
@@ -409,7 +417,9 @@ TEST_CASE("v5 DISCONNECT: the client rejects a DISCONNECT before CONNACK [MQTT-3
 
 TEST_CASE("v5 DISCONNECT: the server decodes a DISCONNECT before it sends CONNACK", "[v5][disconnect][decoder]") {
   Bytes connect = GENERATE(connect_v5(), connect_v5(props(prop_str(0x15, "SCRAM"))));
-  Factory server = [connect] { return server_after(connect); };
+  Factory server = [connect] {
+    return server_after(connect);
+  };
 
   Decoded result = decode_checked(server, hex("e0 01 80"));
 
@@ -424,8 +434,8 @@ TEST_CASE("v5 DISCONNECT: the server decodes a DISCONNECT before it sends CONNAC
  * ENCODER
  */
 
-TEST_CASE("v5 DISCONNECT: the encoder writes Reason Code 0x00 with no properties as Remaining Length 0",
-    "[v5][disconnect][encoder]") {
+TEST_CASE(
+    "v5 DISCONNECT: the encoder writes Reason Code 0x00 with no properties as Remaining Length 0", "[v5][disconnect][encoder]") {
   bool client = GENERATE(false, true);
   mqtt_properties empty{};
   bool with_empty_properties = GENERATE(false, true);
@@ -456,8 +466,8 @@ TEST_CASE("v5 DISCONNECT: the client encodes each Reason Code that a client can 
 TEST_CASE("v5 DISCONNECT: the server encodes each Reason Code that a server can send with Remaining Length 1 "
           "[MQTT-3.14.2-1]",
     "[v5][disconnect][encoder]") {
-  int code = GENERATE(from_range(joined({ 0x80, 0x81, 0x82, 0x83, 0x90, 0x93, 0x94, 0x95, 0x96, 0x97, 0x98, 0x99 },
-      SENT_BY_SERVER_ONLY)));
+  int code = GENERATE(
+      from_range(joined({ 0x80, 0x81, 0x82, 0x83, 0x90, 0x93, 0x94, 0x95, 0x96, 0x97, 0x98, 0x99 }, SENT_BY_SERVER_ONLY)));
   EndpointPtr server = connected_server(5);
 
   Encoded encoded = encode(*server, disconnect(static_cast<uint8_t>(code)));
@@ -519,8 +529,7 @@ TEST_CASE("v5 DISCONNECT: the client encodes a Reason String and User Properties
 
   INFO("reason code " << int(code));
   REQUIRE(encoded.result == MQTT_RESULT_DONE);
-  REQUIRE(encoded.bytes ==
-          packet(0xE0, u8(code) + props(prop_str(0x1F, "done") + prop_user("b", "1") + prop_user("a", "2"))));
+  REQUIRE(encoded.bytes == packet(0xE0, u8(code) + props(prop_str(0x1F, "done") + prop_user("b", "1") + prop_user("a", "2"))));
 }
 
 TEST_CASE("v5 DISCONNECT: the server encodes a Server Reference", "[v5][disconnect][encoder]") {
@@ -596,8 +605,7 @@ TEST_CASE("v5 DISCONNECT: the client cannot encode a non-zero Session Expiry Int
   REQUIRE(client->codec.connection_state == MQTT_CODEC_CONNECTION_STATE_CONNECTED);
 }
 
-TEST_CASE("v5 DISCONNECT: the server cannot encode a Session Expiry Interval [MQTT-3.14.2-2]",
-    "[v5][disconnect][encoder]") {
+TEST_CASE("v5 DISCONNECT: the server cannot encode a Session Expiry Interval [MQTT-3.14.2-2]", "[v5][disconnect][encoder]") {
   mqtt_int4 seconds = GENERATE(0u, 30u);
   mqtt_properties properties = session_expiry(seconds);
   EndpointPtr server = connected_server(connect_v5(props(prop_u32(0x11, 30))), connack_message());
@@ -610,8 +618,7 @@ TEST_CASE("v5 DISCONNECT: the server cannot encode a Session Expiry Interval [MQ
   REQUIRE(server->codec.connection_state == MQTT_CODEC_CONNECTION_STATE_CONNECTED);
 }
 
-TEST_CASE("v5 DISCONNECT: the encoder cannot encode a property that DISCONNECT does not allow",
-    "[v5][disconnect][encoder]") {
+TEST_CASE("v5 DISCONNECT: the encoder cannot encode a property that DISCONNECT does not allow", "[v5][disconnect][encoder]") {
   bool client = GENERATE(false, true);
   mqtt_properties properties{};
   uint64_t present = GENERATE(MQTT_PROPERTY(0x01),
@@ -643,8 +650,7 @@ TEST_CASE("v5 DISCONNECT: the encoder cannot encode a property that DISCONNECT d
   REQUIRE(endpoint->codec.connection_state == MQTT_CODEC_CONNECTION_STATE_CONNECTED);
 }
 
-TEST_CASE("v5 DISCONNECT: the sender cannot encode anything after a DISCONNECT [MQTT-3.14.4-1]",
-    "[v5][disconnect][encoder]") {
+TEST_CASE("v5 DISCONNECT: the sender cannot encode anything after a DISCONNECT [MQTT-3.14.4-1]", "[v5][disconnect][encoder]") {
   bool client = GENERATE(false, true);
   EndpointPtr endpoint = sender(client);
   REQUIRE(encode(*endpoint, disconnect(0x00)).result == MQTT_RESULT_DONE);
@@ -681,8 +687,7 @@ TEST_CASE("v5 DISCONNECT: the sender closes the connection and decodes nothing a
   REQUIRE(decoded.events.empty());
 }
 
-TEST_CASE("v5 DISCONNECT: the server cannot encode a DISCONNECT before CONNACK [MQTT-3.14.0-1]",
-    "[v5][disconnect][encoder]") {
+TEST_CASE("v5 DISCONNECT: the server cannot encode a DISCONNECT before CONNACK [MQTT-3.14.0-1]", "[v5][disconnect][encoder]") {
   Bytes connect = GENERATE(connect_v5(), connect_v5(props(prop_str(0x15, "SCRAM"))));
   uint8_t code = GENERATE(0x00, 0x80, 0x87);
   EndpointPtr server = server_after(connect);

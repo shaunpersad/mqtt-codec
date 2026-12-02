@@ -427,8 +427,7 @@ typedef mqtt_result (*mqtt_byte_cb)(mqtt_codec *codec, mqtt_byte value);
 typedef mqtt_result (*mqtt_int2_cb)(mqtt_codec *codec, mqtt_int2 value);
 typedef mqtt_result (*mqtt_int4_cb)(mqtt_codec *codec, mqtt_int4 value);
 typedef mqtt_result (*mqtt_intv_cb)(mqtt_codec *codec, mqtt_intv value);
-typedef mqtt_result (*mqtt_binary_cb)(
-    mqtt_codec *codec, const mqtt_byte *at, mqtt_int2 length, mqtt_int2 total_length);
+typedef mqtt_result (*mqtt_binary_cb)(mqtt_codec *codec, const mqtt_byte *at, mqtt_int2 length, mqtt_int2 total_length);
 typedef mqtt_result (*mqtt_utf8_string_cb)(
     mqtt_codec *codec, const mqtt_byte *at, mqtt_int2 length, mqtt_int2 total_length);
 typedef mqtt_result (*mqtt_payload_cb)(mqtt_codec *codec, const mqtt_byte *at, size_t length, size_t total_length);

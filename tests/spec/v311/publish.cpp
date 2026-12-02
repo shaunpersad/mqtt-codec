@@ -1,12 +1,17 @@
-#include <catch_amalgamated.hpp>
 #include "../../_support/harness.h"
+
+#include <catch_amalgamated.hpp>
 
 using Events = std::vector<std::string>;
 
 namespace {
 
-const Factory a_connected_server = [] { return connected_server(4); };
-const Factory a_connected_client = [] { return connected_client(4); };
+const Factory a_connected_server = [] {
+  return connected_server(4);
+};
+const Factory a_connected_client = [] {
+  return connected_client(4);
+};
 
 /* Side 0 is the server and side 1 is the client. PUBLISH travels in both directions. */
 const Factory &receiver(int side) {
@@ -71,8 +76,8 @@ TEST_CASE("v3.1.1 PUBLISH: the server and the client decode each QoS, DUP, and R
   REQUIRE(result.state == MQTT_CODEC_CONNECTION_STATE_CONNECTED);
 }
 
-TEST_CASE("v3.1.1 PUBLISH: the decoder reads no Packet Identifier in a QoS 0 PUBLISH [MQTT-2.3.1-5]",
-    "[v311][publish][decoder]") {
+TEST_CASE(
+    "v3.1.1 PUBLISH: the decoder reads no Packet Identifier in a QoS 0 PUBLISH [MQTT-2.3.1-5]", "[v311][publish][decoder]") {
   int side = GENERATE(0, 1);
 
   Decoded result = decode_checked(receiver(side), hex("30 06 00 01 61 00 07 78"));
@@ -105,10 +110,10 @@ TEST_CASE("v3.1.1 PUBLISH: the decoder reads no Property Length", "[v311][publis
   Decoded result = decode_checked(a_connected_server, hex("30 05 00 01 61 00 68"));
 
   REQUIRE(result.result == MQTT_RESULT_DONE);
-  REQUIRE(result.events == Events{ "publish_begin",
-                               "topic_name=\"a\"",
-                               "payload=\"\\x00h\"",
-                               "publish_end dup=0 qos=0 retain=0 packet_identifier=0" });
+  REQUIRE(
+      result.events ==
+      Events{
+          "publish_begin", "topic_name=\"a\"", "payload=\"\\x00h\"", "publish_end dup=0 qos=0 retain=0 packet_identifier=0" });
 }
 
 TEST_CASE("v3.1.1 PUBLISH: the decoder reports a zero-length payload", "[v311][publish][decoder]") {
@@ -124,8 +129,8 @@ TEST_CASE("v3.1.1 PUBLISH: the decoder reports a zero-length payload", "[v311][p
   REQUIRE(result.events == Events{ "publish_begin", "topic_name=\"a\"", "payload=\"\"", std::get<1>(row) });
 }
 
-TEST_CASE("v3.1.1 PUBLISH: the decoder reads the Packet Identifier as a big-endian Two Byte Integer",
-    "[v311][publish][decoder]") {
+TEST_CASE(
+    "v3.1.1 PUBLISH: the decoder reads the Packet Identifier as a big-endian Two Byte Integer", "[v311][publish][decoder]") {
   auto row = GENERATE(table<std::string, std::string>({
       { "34 05 00 01 61 00 01", "packet_identifier=1" },
       { "34 05 00 01 61 01 02", "packet_identifier=258" },
@@ -155,7 +160,11 @@ TEST_CASE("v3.1.1 PUBLISH: the decoder reads a payload larger than 65,535 bytes"
 TEST_CASE("v3.1.1 PUBLISH: the decoder does not check the payload as UTF-8, because 3.1.1 has no Payload Format "
           "Indicator",
     "[v311][publish][decoder]") {
-  Factory strict = [] { return connected_server(4, [](mqtt_codec_settings &s) { s.validate_utf8_payloads = 1; }); };
+  Factory strict = [] {
+    return connected_server(4, [](mqtt_codec_settings &s) {
+      s.validate_utf8_payloads = 1;
+    });
+  };
 
   Decoded result = decode_checked(strict, hex("30 08 00 01 61 ff fe 00 c0 80"));
 
@@ -254,8 +263,8 @@ TEST_CASE("v3.1.1 PUBLISH: the decoder rejects ill-formed UTF-8 in the Topic Nam
   REQUIRE(result.state == MQTT_CODEC_CONNECTION_STATE_CLOSED);
 }
 
-TEST_CASE("v3.1.1 PUBLISH: the decoder rejects U+0000 in the Topic Name [MQTT-4.7.3-2] [MQTT-1.5.3-2]",
-    "[v311][publish][decoder]") {
+TEST_CASE(
+    "v3.1.1 PUBLISH: the decoder rejects U+0000 in the Topic Name [MQTT-4.7.3-2] [MQTT-1.5.3-2]", "[v311][publish][decoder]") {
   int side = GENERATE(0, 1);
 
   Decoded result = decode_checked(receiver(side), hex("30 05 00 03 61 00 62"));
@@ -292,8 +301,7 @@ TEST_CASE("v3.1.1 PUBLISH: the decoder rejects a QoS 1 or QoS 2 PUBLISH with no 
   REQUIRE(result.state == MQTT_CODEC_CONNECTION_STATE_CLOSED);
 }
 
-TEST_CASE("v3.1.1 PUBLISH: the decoder accepts many unacknowledged QoS 1 and QoS 2 PUBLISH packets",
-    "[v311][publish][decoder]") {
+TEST_CASE("v3.1.1 PUBLISH: the decoder accepts many unacknowledged QoS 1 and QoS 2 PUBLISH packets", "[v311][publish][decoder]") {
   int side = GENERATE(0, 1);
   uint8_t first_byte = GENERATE(0x32, 0x34);
   Bytes bytes = unacknowledged(first_byte, 20);
@@ -304,15 +312,17 @@ TEST_CASE("v3.1.1 PUBLISH: the decoder accepts many unacknowledged QoS 1 and QoS
   REQUIRE(result.result == MQTT_RESULT_DONE);
   REQUIRE(result.consumed == bytes.size());
   REQUIRE(result.events.size() == 80);
-  REQUIRE(result.events[79] == "publish_end dup=0 qos=" + std::to_string(first_byte == 0x32 ? 1 : 2) +
-                                   " retain=0 packet_identifier=20");
+  REQUIRE(result.events[79] ==
+          "publish_end dup=0 qos=" + std::to_string(first_byte == 0x32 ? 1 : 2) + " retain=0 packet_identifier=20");
   REQUIRE(result.state == MQTT_CODEC_CONNECTION_STATE_CONNECTED);
 }
 
 TEST_CASE("v3.1.1 PUBLISH: the decoder has no Receive Maximum, even past 65,535 unacknowledged PUBLISH packets",
     "[v311][publish][decoder]") {
   int side = GENERATE(0, 1);
-  Configure silent = [](mqtt_codec_settings &s) { mqtt_codec_settings_init(&s); };
+  Configure silent = [](mqtt_codec_settings &s) {
+    mqtt_codec_settings_init(&s);
+  };
   EndpointPtr endpoint = side == 0 ? connected_server(4, silent) : connected_client(4, silent);
   Bytes bytes = unacknowledged(0x32, 65536) + unacknowledged(0x34, 10);
 
@@ -420,8 +430,8 @@ TEST_CASE("v3.1.1 PUBLISH: the encoder refuses Packet Identifier 0 on a QoS 1 or
   REQUIRE(encoded.reason_code == MQTT_REASON_CODE_PROTOCOL_ERROR);
 }
 
-TEST_CASE("v3.1.1 PUBLISH: the encoder refuses DUP 1 on a QoS 0 PUBLISH [MQTT-3.3.1-2] [MQTT-4.3.1-1]",
-    "[v311][publish][encoder]") {
+TEST_CASE(
+    "v3.1.1 PUBLISH: the encoder refuses DUP 1 on a QoS 0 PUBLISH [MQTT-3.3.1-2] [MQTT-4.3.1-1]", "[v311][publish][encoder]") {
   int side = GENERATE(0, 1);
   EndpointPtr endpoint = sender(side);
 
@@ -536,8 +546,7 @@ TEST_CASE("v3.1.1 PUBLISH: each side decodes what the other side encodes", "[v31
 
   INFO("direction " << direction);
   REQUIRE(result.result == MQTT_RESULT_DONE);
-  REQUIRE(result.events == Events{ "publish_begin",
-                               "topic_name=\"a/b\"",
-                               "payload=\"hi\"",
-                               "publish_end dup=1 qos=2 retain=1 packet_identifier=7" });
+  REQUIRE(
+      result.events ==
+      Events{ "publish_begin", "topic_name=\"a/b\"", "payload=\"hi\"", "publish_end dup=1 qos=2 retain=1 packet_identifier=7" });
 }

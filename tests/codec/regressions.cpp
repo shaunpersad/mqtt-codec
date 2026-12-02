@@ -1,18 +1,29 @@
 // One test for each bug found in the first version of the codec, before the rewrite. Each name starts with
 // "regression:" and says what the old code did wrong. The spec tests cover the same rules in more depth.
 
-#include <catch_amalgamated.hpp>
 #include "../_support/harness.h"
+
+#include <catch_amalgamated.hpp>
 
 using Events = std::vector<std::string>;
 
 namespace {
 
-const Factory a_new_server = [] { return new_server(); };
-const Factory a_v5_server = [] { return connected_server(5); };
-const Factory a_v311_server = [] { return connected_server(4); };
-const Factory a_v5_client = [] { return connected_client(5); };
-const Factory a_v311_client = [] { return connected_client(4); };
+const Factory a_new_server = [] {
+  return new_server();
+};
+const Factory a_v5_server = [] {
+  return connected_server(5);
+};
+const Factory a_v311_server = [] {
+  return connected_server(4);
+};
+const Factory a_v5_client = [] {
+  return connected_client(5);
+};
+const Factory a_v311_client = [] {
+  return connected_client(4);
+};
 
 /* A QoS 1 PUBLISH to "t" with this Packet Identifier and payload "x". */
 Bytes qos1_publish(uint8_t version, mqtt_int2 packet_identifier) {
@@ -37,12 +48,13 @@ TEST_CASE("regression: the PUBLISH payload is the rest of the packet, and can be
   Decoded result = decode_checked(a_v311_server, packet(0x30, str("t") + payload));
 
   REQUIRE(result.result == MQTT_RESULT_DONE);
-  REQUIRE(result.events == Events{ "publish_begin", "topic_name=\"t\"", "payload=" + quote(std::string(payload.begin(), payload.end())),
+  REQUIRE(result.events == Events{ "publish_begin",
+                               "topic_name=\"t\"",
+                               "payload=" + quote(std::string(payload.begin(), payload.end())),
                                "publish_end dup=0 qos=0 retain=0 packet_identifier=0" });
 }
 
-TEST_CASE("regression: DISCONNECT closes the connection, and the decoder ignores the bytes after it",
-    "[regression]") {
+TEST_CASE("regression: DISCONNECT closes the connection, and the decoder ignores the bytes after it", "[regression]") {
   Decoded result = decode_checked(a_v311_server, hex("e0 00 c0 00"));
 
   REQUIRE(result.result == MQTT_RESULT_CLOSE_CONNECTION);
@@ -54,8 +66,11 @@ TEST_CASE("regression: a v5 SUBACK with empty properties delivers its Reason Cod
   Decoded result = decode_checked(a_v5_client, packet(0x90, u16(1) + props() + hex("00 01")));
 
   REQUIRE(result.result == MQTT_RESULT_DONE);
-  REQUIRE(result.events == Events{ "suback_begin", "suback_properties_begin length=0", "reason_code=0x00",
-                               "reason_code=0x01", "suback_end packet_identifier=1" });
+  REQUIRE(result.events == Events{ "suback_begin",
+                               "suback_properties_begin length=0",
+                               "reason_code=0x00",
+                               "reason_code=0x01",
+                               "suback_end packet_identifier=1" });
 }
 
 TEST_CASE("regression: a PUBACK releases a place in the Receive Maximum", "[regression]") {
@@ -82,8 +97,7 @@ TEST_CASE("regression: the decoder does not apply a Receive Maximum to MQTT 3.1.
   REQUIRE(result == MQTT_RESULT_DONE);
 }
 
-TEST_CASE("regression: the v5 Receive Maximum check holds at 65,535 unacknowledged PUBLISH packets",
-    "[regression]") {
+TEST_CASE("regression: the v5 Receive Maximum check holds at 65,535 unacknowledged PUBLISH packets", "[regression]") {
   EndpointPtr server = connected_server(5);
   mqtt_result result = MQTT_RESULT_DONE;
   for (unsigned i = 1; i <= 65535 && result == MQTT_RESULT_DONE; i++) {
@@ -98,7 +112,9 @@ TEST_CASE("regression: the v5 Receive Maximum check holds at 65,535 unacknowledg
 }
 
 TEST_CASE("regression: the CONNACK end callback runs for MQTT 3.1.1", "[regression]") {
-  Factory client = [] { return client_after(connect_message(4)); };
+  Factory client = [] {
+    return client_after(connect_message(4));
+  };
 
   Decoded result = decode_checked(client, hex("20 02 00 00"));
 
@@ -106,7 +122,9 @@ TEST_CASE("regression: the CONNACK end callback runs for MQTT 3.1.1", "[regressi
 }
 
 TEST_CASE("regression: a CONNACK that refuses the connection does not connect the client", "[regression]") {
-  Factory client = [] { return client_after(connect_message(5)); };
+  Factory client = [] {
+    return client_after(connect_message(5));
+  };
 
   Decoded result = decode_checked(client, hex("20 03 00 87 00"));
 
@@ -120,8 +138,8 @@ TEST_CASE("regression: a v3.1.1 UNSUBACK runs the UNSUBACK end callback", "[regr
   REQUIRE(result.events == Events{ "unsuback_begin", "unsuback_end packet_identifier=1" });
 }
 
-TEST_CASE("regression: AUTH with Remaining Length 0 is a Protocol Error, because it has no Authentication Method",
-    "[regression]") {
+TEST_CASE(
+    "regression: AUTH with Remaining Length 0 is a Protocol Error, because it has no Authentication Method", "[regression]") {
   Factory server = [] {
     return server_after(connect_v5(props(prop_str(0x15, "SCRAM"))));
   };
@@ -180,8 +198,7 @@ TEST_CASE("regression: a property identifier of 64 or more is a Malformed Packet
   REQUIRE(result.reason_code == MQTT_REASON_CODE_MALFORMED_PACKET);
 }
 
-TEST_CASE("regression: a property identifier longer than 4 bytes fails, and the codec stays stopped",
-    "[regression]") {
+TEST_CASE("regression: a property identifier longer than 4 bytes fails, and the codec stays stopped", "[regression]") {
   EndpointPtr server = connected_server(5);
   Bytes more = qos1_publish(5, 1);
 
@@ -210,8 +227,7 @@ TEST_CASE("regression: a v3.1.1 CONNECT with a Password and no User Name is a Ma
   REQUIRE(result.reason_code == MQTT_REASON_CODE_MALFORMED_PACKET);
 }
 
-TEST_CASE("regression: a v3.1.1 CONNECT with an empty Client Identifier and Clean Session 0 is refused",
-    "[regression]") {
+TEST_CASE("regression: a v3.1.1 CONNECT with an empty Client Identifier and Clean Session 0 is refused", "[regression]") {
   Decoded result = decode_checked(a_new_server, connect_v311(0x00, str("")));
 
   REQUIRE(result.result == MQTT_RESULT_ERROR);
@@ -219,11 +235,15 @@ TEST_CASE("regression: a v3.1.1 CONNECT with an empty Client Identifier and Clea
 }
 
 TEST_CASE("regression: a client decodes packets with the Protocol Version of the CONNECT it sent", "[regression]") {
-  Factory client = [] { return client_after(connect_message(5)); };
+  Factory client = [] {
+    return client_after(connect_message(5));
+  };
 
   Decoded result = decode_checked(client, connack_v5(props(prop_u16(0x21, 10))));
 
   REQUIRE(result.result == MQTT_RESULT_DONE);
-  REQUIRE(result.events == Events{ "connack_begin", "connack_properties_begin length=3", "property receive_maximum=10",
+  REQUIRE(result.events == Events{ "connack_begin",
+                               "connack_properties_begin length=3",
+                               "property receive_maximum=10",
                                "connack_end session_present=0 reason_code=0x00" });
 }

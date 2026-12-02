@@ -1,5 +1,6 @@
-#include <catch_amalgamated.hpp>
 #include "../../_support/harness.h"
+
+#include <catch_amalgamated.hpp>
 
 using Events = std::vector<std::string>;
 
@@ -12,20 +13,21 @@ std::string connack_end(int session_present, int reason_code) {
 }
 
 /* Every Connect Reason Code that refuses the connection, from the Connect Reason Code table. */
+/* clang-format off */
 const std::vector<int> REFUSING_CODES = { 0x80, 0x81, 0x82, 0x83, 0x84, 0x85, 0x86, 0x87, 0x88, 0x89, 0x8A, 0x8C,
   0x90, 0x95, 0x97, 0x99, 0x9A, 0x9B, 0x9C, 0x9D, 0x9F };
 
 /* Values that the Connect Reason Code table does not list. */
 const std::vector<int> INVALID_CODES = { 0x01, 0x02, 0x04, 0x05, 0x10, 0x18, 0x19, 0x7F, 0x8B, 0x8D, 0x8E, 0x8F,
   0x91, 0x92, 0x93, 0x94, 0x96, 0x98, 0x9E, 0xA0, 0xA1, 0xA2, 0xFF };
+/* clang-format on */
 
 /* Every CONNACK property, in increasing order of identifier. */
-const Bytes ALL_CONNACK_PROPERTIES = prop_u32(0x11, 30) + prop_str(0x12, "id-1") + prop_u16(0x13, 20) +
-                                     prop_str(0x15, "SCRAM") + prop_bin(0x16, raw("xyz")) +
-                                     prop_str(0x1A, "resp/") + prop_str(0x1C, "other") + prop_str(0x1F, "ok") +
-                                     prop_u16(0x21, 10) + prop_u16(0x22, 5) + prop_byte(0x24, 1) +
-                                     prop_byte(0x25, 0) + prop_user("k", "v") + prop_u32(0x27, 1024) +
-                                     prop_byte(0x28, 0) + prop_byte(0x29, 0) + prop_byte(0x2A, 0);
+const Bytes ALL_CONNACK_PROPERTIES = prop_u32(0x11, 30) + prop_str(0x12, "id-1") + prop_u16(0x13, 20) + prop_str(0x15, "SCRAM") +
+                                     prop_bin(0x16, raw("xyz")) + prop_str(0x1A, "resp/") + prop_str(0x1C, "other") +
+                                     prop_str(0x1F, "ok") + prop_u16(0x21, 10) + prop_u16(0x22, 5) + prop_byte(0x24, 1) +
+                                     prop_byte(0x25, 0) + prop_user("k", "v") + prop_u32(0x27, 1024) + prop_byte(0x28, 0) +
+                                     prop_byte(0x29, 0) + prop_byte(0x2A, 0);
 
 const Events ALL_CONNACK_PROPERTY_EVENTS = { "property session_expiry_interval=30",
   "property assigned_client_identifier=\"id-1\"",
@@ -50,10 +52,10 @@ const mqtt_user_property CONNACK_USER[] = { { utf8("k"), utf8("v") } };
 /* The mqtt_properties form of ALL_CONNACK_PROPERTIES. */
 mqtt_properties all_connack_properties() {
   mqtt_properties p{};
-  p.present = MQTT_PROPERTY(0x11) | MQTT_PROPERTY(0x12) | MQTT_PROPERTY(0x13) | MQTT_PROPERTY(0x15) |
-              MQTT_PROPERTY(0x16) | MQTT_PROPERTY(0x1A) | MQTT_PROPERTY(0x1C) | MQTT_PROPERTY(0x1F) |
-              MQTT_PROPERTY(0x21) | MQTT_PROPERTY(0x22) | MQTT_PROPERTY(0x24) | MQTT_PROPERTY(0x25) |
-              MQTT_PROPERTY(0x27) | MQTT_PROPERTY(0x28) | MQTT_PROPERTY(0x29) | MQTT_PROPERTY(0x2A);
+  p.present = MQTT_PROPERTY(0x11) | MQTT_PROPERTY(0x12) | MQTT_PROPERTY(0x13) | MQTT_PROPERTY(0x15) | MQTT_PROPERTY(0x16) |
+              MQTT_PROPERTY(0x1A) | MQTT_PROPERTY(0x1C) | MQTT_PROPERTY(0x1F) | MQTT_PROPERTY(0x21) | MQTT_PROPERTY(0x22) |
+              MQTT_PROPERTY(0x24) | MQTT_PROPERTY(0x25) | MQTT_PROPERTY(0x27) | MQTT_PROPERTY(0x28) | MQTT_PROPERTY(0x29) |
+              MQTT_PROPERTY(0x2A);
   p.session_expiry_interval = 30;
   p.assigned_client_identifier = utf8("id-1");
   p.server_keep_alive = 20;
@@ -83,12 +85,20 @@ EndpointPtr client_with(const mqtt_properties *properties, unsigned clean_start 
   return client_after(connect);
 }
 
-const Factory a_new_client = [] { return new_client(); };
-const Factory a_connecting_client = [] { return client_after(connect_message(5)); };
-const Factory a_connected_client = [] { return connected_client(5); };
+const Factory a_new_client = [] {
+  return new_client();
+};
+const Factory a_connecting_client = [] {
+  return client_after(connect_message(5));
+};
+const Factory a_connected_client = [] {
+  return connected_client(5);
+};
 
 /* A client that sent Clean Start 0, so Session Present 1 is valid. */
-const Factory a_resuming_client = [] { return client_with(nullptr, 0); };
+const Factory a_resuming_client = [] {
+  return client_with(nullptr, 0);
+};
 
 /* A client that sent an Authentication Method and Request Response Information 1, so every CONNACK property is
  * valid. */
@@ -196,8 +206,7 @@ TEST_CASE("v5 CONNACK: the client decodes Session Present 1 after Clean Start 0"
   REQUIRE(result.state == MQTT_CODEC_CONNECTION_STATE_CONNECTED);
 }
 
-TEST_CASE("v5 CONNACK: the client rejects Session Present 1 after Clean Start 1 [MQTT-3.2.2-4]",
-    "[v5][connack][decoder]") {
+TEST_CASE("v5 CONNACK: the client rejects Session Present 1 after Clean Start 1 [MQTT-3.2.2-4]", "[v5][connack][decoder]") {
   Decoded result = decode_checked(a_connecting_client, hex("20 03 01 00 00"));
 
   REQUIRE(result.result == MQTT_RESULT_ERROR);
@@ -206,8 +215,7 @@ TEST_CASE("v5 CONNACK: the client rejects Session Present 1 after Clean Start 1 
   REQUIRE(result.state == MQTT_CODEC_CONNECTION_STATE_CLOSED);
 }
 
-TEST_CASE("v5 CONNACK: the client rejects set reserved Connect Acknowledge Flags [MQTT-3.2.2-1]",
-    "[v5][connack][decoder]") {
+TEST_CASE("v5 CONNACK: the client rejects set reserved Connect Acknowledge Flags [MQTT-3.2.2-1]", "[v5][connack][decoder]") {
   uint8_t flags = GENERATE(0x02, 0x03, 0x04, 0x08, 0x10, 0x20, 0x40, 0x80, 0xFE, 0xFF);
 
   Decoded result = decode_checked(a_resuming_client, packet(0x20, u8(flags) + u8(0x00) + props()));
@@ -246,8 +254,7 @@ TEST_CASE("v5 CONNACK: the client closes the connection after a refusing Reason 
   REQUIRE(result.state == MQTT_CODEC_CONNECTION_STATE_CLOSED);
 }
 
-TEST_CASE("v5 CONNACK: the client ignores the bytes after a refusing CONNACK [MQTT-3.2.2-7]",
-    "[v5][connack][decoder]") {
+TEST_CASE("v5 CONNACK: the client ignores the bytes after a refusing CONNACK [MQTT-3.2.2-7]", "[v5][connack][decoder]") {
   Decoded result = decode_checked(a_connecting_client, hex("20 03 00 87 00 d0 00 20 03 00 00 00"));
 
   REQUIRE(result.result == MQTT_RESULT_CLOSE_CONNECTION);
@@ -267,8 +274,7 @@ TEST_CASE("v5 CONNACK: the client stays closed after a refusing CONNACK [MQTT-3.
   REQUIRE(again == MQTT_RESULT_CLOSE_CONNECTION);
   REQUIRE(client->codec.decoder.data_parsed == 0);
   REQUIRE(client->codec.connection_state == MQTT_CODEC_CONNECTION_STATE_CLOSED);
-  REQUIRE(client->recorder.events ==
-          Events{ "connack_begin", "connack_properties_begin length=0", connack_end(0, 0x80) });
+  REQUIRE(client->recorder.events == Events{ "connack_begin", "connack_properties_begin length=0", connack_end(0, 0x80) });
 }
 
 TEST_CASE("v5 CONNACK: the client cannot send after a refusing CONNACK [MQTT-3.2.2-7]", "[v5][connack][encoder]") {
@@ -300,8 +306,7 @@ TEST_CASE("v5 CONNACK: the client decodes the properties of a refusing CONNACK",
   REQUIRE(result.state == MQTT_CODEC_CONNECTION_STATE_CLOSED);
 }
 
-TEST_CASE("v5 CONNACK: the client rejects a Reason Code that CONNACK does not allow [MQTT-3.2.2-8]",
-    "[v5][connack][decoder]") {
+TEST_CASE("v5 CONNACK: the client rejects a Reason Code that CONNACK does not allow [MQTT-3.2.2-8]", "[v5][connack][decoder]") {
   int code = GENERATE(from_range(INVALID_CODES));
 
   Decoded result = decode_checked(a_connecting_client, packet(0x20, u8(0x00) + u8(code) + props()));
@@ -314,8 +319,8 @@ TEST_CASE("v5 CONNACK: the client rejects a Reason Code that CONNACK does not al
   REQUIRE(result.state == MQTT_CODEC_CONNECTION_STATE_CLOSED);
 }
 
-TEST_CASE("v5 CONNACK: the client rejects Session Present 1 with a non-zero Reason Code [MQTT-3.2.2-6]",
-    "[v5][connack][decoder]") {
+TEST_CASE(
+    "v5 CONNACK: the client rejects Session Present 1 with a non-zero Reason Code [MQTT-3.2.2-6]", "[v5][connack][decoder]") {
   int code = GENERATE(0x80, 0x87, 0x88, 0x9F);
 
   Decoded result = decode_checked(a_resuming_client, packet(0x20, u8(0x01) + u8(code) + props()));
@@ -331,8 +336,7 @@ TEST_CASE("v5 CONNACK: the client rejects Session Present 1 with a non-zero Reas
 TEST_CASE("v5 CONNACK: the client decodes every property in order", "[v5][connack][decoder]") {
   Decoded result = decode_checked(a_client_for_every_property, connack_v5(props(ALL_CONNACK_PROPERTIES)));
 
-  Events expected = { "connack_begin",
-    "connack_properties_begin length=" + std::to_string(ALL_CONNACK_PROPERTIES.size()) };
+  Events expected = { "connack_begin", "connack_properties_begin length=" + std::to_string(ALL_CONNACK_PROPERTIES.size()) };
   expected.insert(expected.end(), ALL_CONNACK_PROPERTY_EVENTS.begin(), ALL_CONNACK_PROPERTY_EVENTS.end());
   expected.push_back(SUCCESS_END);
   REQUIRE(result.result == MQTT_RESULT_DONE);
@@ -344,8 +348,7 @@ TEST_CASE("v5 CONNACK: the client decodes every property in order", "[v5][connac
 TEST_CASE("v5 CONNACK: the client accepts the boundary values of each property", "[v5][connack][decoder]") {
   Bytes property;
   std::string event;
-  std::tie(property, event) = GENERATE(table<Bytes, std::string>({
-      { prop_u32(0x11, 0), "property session_expiry_interval=0" },
+  std::tie(property, event) = GENERATE(table<Bytes, std::string>({ { prop_u32(0x11, 0), "property session_expiry_interval=0" },
       { prop_u32(0x11, 0xFFFFFFFF), "property session_expiry_interval=4294967295" },
       { prop_u16(0x13, 0), "property server_keep_alive=0" },
       { prop_u16(0x13, 65535), "property server_keep_alive=65535" },
@@ -373,10 +376,8 @@ TEST_CASE("v5 CONNACK: the client accepts the boundary values of each property",
 
   INFO("property " << to_hex(property));
   REQUIRE(result.result == MQTT_RESULT_DONE);
-  REQUIRE(result.events == Events{ "connack_begin",
-                               "connack_properties_begin length=" + std::to_string(property.size()),
-                               event,
-                               SUCCESS_END });
+  REQUIRE(result.events ==
+          Events{ "connack_begin", "connack_properties_begin length=" + std::to_string(property.size()), event, SUCCESS_END });
 }
 
 TEST_CASE("v5 CONNACK: the client rejects a property value out of range", "[v5][connack][decoder]") {
@@ -396,29 +397,28 @@ TEST_CASE("v5 CONNACK: the client rejects a property value out of range", "[v5][
   INFO("property " << to_hex(property));
   REQUIRE(result.result == MQTT_RESULT_ERROR);
   REQUIRE(result.reason_code == MQTT_REASON_CODE_PROTOCOL_ERROR);
-  REQUIRE(result.events ==
-          Events{ "connack_begin", "connack_properties_begin length=" + std::to_string(property.size()) });
+  REQUIRE(result.events == Events{ "connack_begin", "connack_properties_begin length=" + std::to_string(property.size()) });
   REQUIRE(result.state == MQTT_CODEC_CONNECTION_STATE_CLOSED);
 }
 
 TEST_CASE("v5 CONNACK: the client rejects a CONNACK property repeated", "[v5][connack][decoder]") {
   std::string first_event;
   Bytes property;
-  std::tie(property, first_event) = GENERATE(table<Bytes, std::string>({
-      { prop_u32(0x11, 1), "property session_expiry_interval=1" },
-      { prop_str(0x12, "id"), "property assigned_client_identifier=\"id\"" },
-      { prop_u16(0x13, 1), "property server_keep_alive=1" },
-      { prop_str(0x1A, "r"), "property response_information=\"r\"" },
-      { prop_str(0x1C, "s"), "property server_reference=\"s\"" },
-      { prop_str(0x1F, "r"), "property reason_string=\"r\"" },
-      { prop_u16(0x21, 1), "property receive_maximum=1" },
-      { prop_u16(0x22, 1), "property topic_alias_maximum=1" },
-      { prop_byte(0x24, 1), "property maximum_qos=1" },
-      { prop_byte(0x25, 1), "property retain_available=1" },
-      { prop_u32(0x27, 100), "property maximum_packet_size=100" },
-      { prop_byte(0x28, 1), "property wildcard_subscription_available=1" },
-      { prop_byte(0x29, 1), "property subscription_identifier_available=1" },
-      { prop_byte(0x2A, 1), "property shared_subscription_available=1" } }));
+  std::tie(property, first_event) =
+      GENERATE(table<Bytes, std::string>({ { prop_u32(0x11, 1), "property session_expiry_interval=1" },
+          { prop_str(0x12, "id"), "property assigned_client_identifier=\"id\"" },
+          { prop_u16(0x13, 1), "property server_keep_alive=1" },
+          { prop_str(0x1A, "r"), "property response_information=\"r\"" },
+          { prop_str(0x1C, "s"), "property server_reference=\"s\"" },
+          { prop_str(0x1F, "r"), "property reason_string=\"r\"" },
+          { prop_u16(0x21, 1), "property receive_maximum=1" },
+          { prop_u16(0x22, 1), "property topic_alias_maximum=1" },
+          { prop_byte(0x24, 1), "property maximum_qos=1" },
+          { prop_byte(0x25, 1), "property retain_available=1" },
+          { prop_u32(0x27, 100), "property maximum_packet_size=100" },
+          { prop_byte(0x28, 1), "property wildcard_subscription_available=1" },
+          { prop_byte(0x29, 1), "property subscription_identifier_available=1" },
+          { prop_byte(0x2A, 1), "property shared_subscription_available=1" } }));
   Bytes properties = prop_str(0x15, "SCRAM") + property + property;
 
   Decoded result = decode_checked(a_client_for_every_property, connack_v5(props(properties)));
@@ -432,8 +432,7 @@ TEST_CASE("v5 CONNACK: the client rejects a CONNACK property repeated", "[v5][co
                                first_event });
 }
 
-TEST_CASE("v5 CONNACK: the client rejects the Authentication Method or Authentication Data repeated",
-    "[v5][connack][decoder]") {
+TEST_CASE("v5 CONNACK: the client rejects the Authentication Method or Authentication Data repeated", "[v5][connack][decoder]") {
   Bytes properties = GENERATE(prop_str(0x15, "SCRAM") + prop_str(0x15, "SCRAM"),
       prop_str(0x15, "SCRAM") + prop_bin(0x16, raw("a")) + prop_bin(0x16, raw("b")));
 
@@ -475,13 +474,11 @@ TEST_CASE("v5 CONNACK: the client rejects a property that CONNACK does not allow
   INFO("property " << to_hex(property));
   REQUIRE(result.result == MQTT_RESULT_ERROR);
   REQUIRE(result.reason_code == MQTT_REASON_CODE_MALFORMED_PACKET);
-  REQUIRE(result.events ==
-          Events{ "connack_begin", "connack_properties_begin length=" + std::to_string(property.size()) });
+  REQUIRE(result.events == Events{ "connack_begin", "connack_properties_begin length=" + std::to_string(property.size()) });
   REQUIRE(result.state == MQTT_CODEC_CONNECTION_STATE_CLOSED);
 }
 
-TEST_CASE("v5 CONNACK: the client rejects Authentication Data without an Authentication Method",
-    "[v5][connack][decoder]") {
+TEST_CASE("v5 CONNACK: the client rejects Authentication Data without an Authentication Method", "[v5][connack][decoder]") {
   Decoded result = decode_checked(a_client_for_every_property, connack_v5(props(prop_bin(0x16, raw("x")))));
 
   REQUIRE(result.result == MQTT_RESULT_ERROR);
@@ -497,8 +494,7 @@ TEST_CASE("v5 CONNACK: the client rejects a CONNACK without a Property Length", 
   REQUIRE(result.state == MQTT_CODEC_CONNECTION_STATE_CLOSED);
 }
 
-TEST_CASE("v5 CONNACK: the client rejects a Remaining Length that does not match the fields",
-    "[v5][connack][decoder]") {
+TEST_CASE("v5 CONNACK: the client rejects a Remaining Length that does not match the fields", "[v5][connack][decoder]") {
   Bytes bytes = GENERATE(hex("20 00"),
       hex("20 01 00"),
       hex("20 04 00 00 00 00"),
@@ -514,8 +510,8 @@ TEST_CASE("v5 CONNACK: the client rejects a Remaining Length that does not match
 }
 
 TEST_CASE("v5 CONNACK: the client records the limits that the server announces", "[v5][connack][decoder]") {
-  Bytes properties = prop_u16(0x21, 10) + prop_u16(0x22, 5) + prop_byte(0x24, 1) + prop_byte(0x25, 0) +
-                     prop_u32(0x27, 1024) + prop_byte(0x28, 0) + prop_byte(0x29, 0) + prop_byte(0x2A, 0);
+  Bytes properties = prop_u16(0x21, 10) + prop_u16(0x22, 5) + prop_byte(0x24, 1) + prop_byte(0x25, 0) + prop_u32(0x27, 1024) +
+                     prop_byte(0x28, 0) + prop_byte(0x29, 0) + prop_byte(0x2A, 0);
 
   EndpointPtr client = connected_client(connect_message(5), connack_v5(props(properties)));
 
@@ -555,8 +551,7 @@ TEST_CASE("v5 CONNACK: the client rejects a second CONNACK [MQTT-3.2.0-2]", "[v5
   REQUIRE(result.state == MQTT_CODEC_CONNECTION_STATE_CLOSED);
 }
 
-TEST_CASE("v5 CONNACK: the client rejects a second CONNACK in the same input [MQTT-3.2.0-2]",
-    "[v5][connack][decoder]") {
+TEST_CASE("v5 CONNACK: the client rejects a second CONNACK in the same input [MQTT-3.2.0-2]", "[v5][connack][decoder]") {
   Decoded result = decode_checked(a_connecting_client, connack_v5() + connack_v5());
 
   REQUIRE(result.result == MQTT_RESULT_ERROR);
@@ -575,9 +570,15 @@ TEST_CASE("v5 CONNACK: the client rejects a CONNACK before it sends CONNECT", "[
 }
 
 TEST_CASE("v5 CONNACK: the server rejects a CONNACK", "[v5][connack][decoder]") {
-  Factory server = GENERATE(Factory([] { return new_server(); }),
-      Factory([] { return server_after(connect_v5()); }),
-      Factory([] { return connected_server(5); }));
+  Factory server = GENERATE(Factory([] {
+    return new_server();
+  }),
+      Factory([] {
+        return server_after(connect_v5());
+      }),
+      Factory([] {
+        return connected_server(5);
+      }));
 
   Decoded result = decode_checked(server, connack_v5());
 
@@ -618,8 +619,7 @@ TEST_CASE("v5 CONNACK: the client accepts an AUTH before CONNACK after a CONNECT
   REQUIRE(result.state == MQTT_CODEC_CONNECTION_STATE_CONNECTING);
 }
 
-TEST_CASE("v5 CONNACK: the client accepts server packets after a successful CONNACK [MQTT-3.2.0-1]",
-    "[v5][connack][decoder]") {
+TEST_CASE("v5 CONNACK: the client accepts server packets after a successful CONNACK [MQTT-3.2.0-1]", "[v5][connack][decoder]") {
   Decoded result = decode_checked(a_connecting_client, connack_v5() + hex("d0 00"));
 
   REQUIRE(result.result == MQTT_RESULT_DONE);
@@ -627,31 +627,30 @@ TEST_CASE("v5 CONNACK: the client accepts server packets after a successful CONN
   REQUIRE(result.events == Events{ "connack_begin", "connack_properties_begin length=0", SUCCESS_END, "pingresp" });
 }
 
-TEST_CASE("v5 CONNACK: the client rejects Response Information it did not request [MQTT-3.1.2-28]",
-    "[v5][connack][decoder]") {
-  Factory client = GENERATE(Factory([] { return client_after(connect_message(5)); }), Factory([] {
-    mqtt_properties p{};
-    p.present = MQTT_PROPERTY(0x19);
-    p.request_response_information = 0;
-    return client_with(&p);
-  }));
+TEST_CASE("v5 CONNACK: the client rejects Response Information it did not request [MQTT-3.1.2-28]", "[v5][connack][decoder]") {
+  Factory client = GENERATE(Factory([] {
+    return client_after(connect_message(5));
+  }),
+      Factory([] {
+        mqtt_properties p{};
+        p.present = MQTT_PROPERTY(0x19);
+        p.request_response_information = 0;
+        return client_with(&p);
+      }));
   Bytes properties = prop_str(0x1A, "resp/");
 
   Decoded result = decode_checked(client, connack_v5(props(properties)));
 
   REQUIRE(result.result == MQTT_RESULT_ERROR);
   REQUIRE(result.reason_code == MQTT_REASON_CODE_PROTOCOL_ERROR);
-  REQUIRE(result.events ==
-          Events{ "connack_begin", "connack_properties_begin length=" + std::to_string(properties.size()) });
+  REQUIRE(result.events == Events{ "connack_begin", "connack_properties_begin length=" + std::to_string(properties.size()) });
   REQUIRE(result.state == MQTT_CODEC_CONNECTION_STATE_CLOSED);
 }
 
-TEST_CASE("v5 CONNACK: the client accepts Response Information that it requested [MQTT-3.1.2-28]",
-    "[v5][connack][decoder]") {
+TEST_CASE("v5 CONNACK: the client accepts Response Information that it requested [MQTT-3.1.2-28]", "[v5][connack][decoder]") {
   Bytes properties = prop_str(0x1A, "resp/");
 
-  Decoded result = decode_checked(a_client_for_every_property,
-      connack_v5(props(prop_str(0x15, "SCRAM") + properties)));
+  Decoded result = decode_checked(a_client_for_every_property, connack_v5(props(prop_str(0x15, "SCRAM") + properties)));
 
   REQUIRE(result.result == MQTT_RESULT_DONE);
   REQUIRE(result.events == Events{ "connack_begin",
@@ -691,8 +690,7 @@ TEST_CASE("v5 CONNACK: after Request Problem Information 0, the client rejects a
   INFO("packet " << to_hex(bytes));
   REQUIRE(result.result == MQTT_RESULT_ERROR);
   REQUIRE(result.reason_code == MQTT_REASON_CODE_PROTOCOL_ERROR);
-  REQUIRE(result.events ==
-          Events{ name + "_begin", name + "_properties_begin length=" + std::to_string(property.size()) });
+  REQUIRE(result.events == Events{ name + "_begin", name + "_properties_begin length=" + std::to_string(property.size()) });
 }
 
 TEST_CASE("v5 CONNACK: after Request Problem Information 0, the client rejects a Reason String in an AUTH "
@@ -756,8 +754,7 @@ TEST_CASE("v5 CONNACK: by default, the client accepts a Reason String in an ackn
   Factory client = [] {
     EndpointPtr endpoint = connected_client(5);
     mqtt_subscription subscription{ utf8("a"), {} };
-    REQUIRE(encode(*endpoint, message_of(mqtt_subscribe_message{ 1, nullptr, &subscription, 1 })).result ==
-            MQTT_RESULT_DONE);
+    REQUIRE(encode(*endpoint, message_of(mqtt_subscribe_message{ 1, nullptr, &subscription, 1 })).result == MQTT_RESULT_DONE);
     return endpoint;
   };
 
@@ -785,8 +782,7 @@ TEST_CASE("v5 CONNACK: the server encodes a minimal CONNACK and the connection i
   REQUIRE(server->codec.connection_state == MQTT_CODEC_CONNECTION_STATE_CONNECTED);
 }
 
-TEST_CASE("v5 CONNACK: the server encodes an empty property list as a Property Length of 0",
-    "[v5][connack][encoder]") {
+TEST_CASE("v5 CONNACK: the server encodes an empty property list as a Property Length of 0", "[v5][connack][encoder]") {
   mqtt_properties empty{};
   EndpointPtr server = server_after(connect_v5());
 
@@ -808,8 +804,7 @@ TEST_CASE("v5 CONNACK: the server encodes Session Present 1 after Clean Start 0"
   REQUIRE(server->codec.connection_state == MQTT_CODEC_CONNECTION_STATE_CONNECTED);
 }
 
-TEST_CASE("v5 CONNACK: the server cannot encode Session Present 1 after Clean Start 1 [MQTT-3.2.2-2]",
-    "[v5][connack][encoder]") {
+TEST_CASE("v5 CONNACK: the server cannot encode Session Present 1 after Clean Start 1 [MQTT-3.2.2-2]", "[v5][connack][encoder]") {
   mqtt_connack_message connack = connack_message();
   connack.session_present = 1;
   EndpointPtr server = server_after(connect_v5(props(), 0x02));
@@ -835,8 +830,7 @@ TEST_CASE("v5 CONNACK: the server encodes each refusing Reason Code and closes t
   REQUIRE(server->codec.connection_state == MQTT_CODEC_CONNECTION_STATE_CLOSED);
 }
 
-TEST_CASE("v5 CONNACK: the server cannot send anything after a refusing CONNACK [MQTT-3.2.2-7]",
-    "[v5][connack][encoder]") {
+TEST_CASE("v5 CONNACK: the server cannot send anything after a refusing CONNACK [MQTT-3.2.2-7]", "[v5][connack][encoder]") {
   int which = GENERATE(0, 4, 5);
   EndpointPtr server = server_after(connect_v5());
   REQUIRE(encode(*server, message_of(connack_with(nullptr, 0x87))).result == MQTT_RESULT_DONE);
@@ -849,8 +843,8 @@ TEST_CASE("v5 CONNACK: the server cannot send anything after a refusing CONNACK 
   REQUIRE(server->codec.connection_state == MQTT_CODEC_CONNECTION_STATE_CLOSED);
 }
 
-TEST_CASE("v5 CONNACK: the server cannot encode a Reason Code that CONNACK does not allow [MQTT-3.2.2-8]",
-    "[v5][connack][encoder]") {
+TEST_CASE(
+    "v5 CONNACK: the server cannot encode a Reason Code that CONNACK does not allow [MQTT-3.2.2-8]", "[v5][connack][encoder]") {
   int code = GENERATE(from_range(INVALID_CODES));
   EndpointPtr server = server_after(connect_v5());
 
@@ -895,8 +889,7 @@ TEST_CASE("v5 CONNACK: a client decodes what a server encodes", "[v5][connack][e
 
   Decoded result = send(*server, *client, message_of(connack_with(&properties)));
 
-  Events expected = { "connack_begin",
-    "connack_properties_begin length=" + std::to_string(ALL_CONNACK_PROPERTIES.size()) };
+  Events expected = { "connack_begin", "connack_properties_begin length=" + std::to_string(ALL_CONNACK_PROPERTIES.size()) };
   expected.insert(expected.end(), ALL_CONNACK_PROPERTY_EVENTS.begin(), ALL_CONNACK_PROPERTY_EVENTS.end());
   expected.push_back(SUCCESS_END);
   REQUIRE(result.result == MQTT_RESULT_DONE);
@@ -997,8 +990,7 @@ TEST_CASE("v5 CONNACK: the server cannot encode a property that CONNACK does not
   REQUIRE(server->codec.connection_state == MQTT_CODEC_CONNECTION_STATE_CONNECTING);
 }
 
-TEST_CASE("v5 CONNACK: the server cannot encode Authentication Data without an Authentication Method",
-    "[v5][connack][encoder]") {
+TEST_CASE("v5 CONNACK: the server cannot encode Authentication Data without an Authentication Method", "[v5][connack][encoder]") {
   mqtt_properties properties{};
   properties.present = MQTT_PROPERTY(0x16);
   properties.authentication_data = binary("x");
@@ -1070,9 +1062,15 @@ TEST_CASE("v5 CONNACK: the server cannot encode a CONNACK before it receives CON
 }
 
 TEST_CASE("v5 CONNACK: the client cannot encode a CONNACK", "[v5][connack][encoder]") {
-  Factory make = GENERATE(Factory([] { return new_client(); }),
-      Factory([] { return client_after(connect_message(5)); }),
-      Factory([] { return connected_client(5); }));
+  Factory make = GENERATE(Factory([] {
+    return new_client();
+  }),
+      Factory([] {
+        return client_after(connect_message(5));
+      }),
+      Factory([] {
+        return connected_client(5);
+      }));
   EndpointPtr client = make();
   mqtt_codec_connection_state before = client->codec.connection_state;
 
@@ -1105,16 +1103,14 @@ TEST_CASE("v5 CONNACK: the server can encode an AUTH before CONNACK after a CONN
   properties.authentication_method = utf8("SCRAM");
   EndpointPtr server = server_after(CONNECT_FOR_EVERY_PROPERTY);
 
-  Encoded encoded =
-      encode(*server, message_of(MQTT_PACKET_TYPE_AUTH, mqtt_reason_message{ 0x18, &properties }));
+  Encoded encoded = encode(*server, message_of(MQTT_PACKET_TYPE_AUTH, mqtt_reason_message{ 0x18, &properties }));
 
   REQUIRE(encoded.result == MQTT_RESULT_DONE);
   REQUIRE(encoded.bytes == packet(0xF0, u8(0x18) + props(prop_str(0x15, "SCRAM"))));
   REQUIRE(server->codec.connection_state == MQTT_CODEC_CONNECTION_STATE_CONNECTING);
 }
 
-TEST_CASE("v5 CONNACK: the server can encode other packets after a successful CONNACK [MQTT-3.2.0-1]",
-    "[v5][connack][encoder]") {
+TEST_CASE("v5 CONNACK: the server can encode other packets after a successful CONNACK [MQTT-3.2.0-1]", "[v5][connack][encoder]") {
   EndpointPtr server = connected_server(5);
 
   Encoded encoded = encode(*server, message_of(MQTT_PACKET_TYPE_PINGRESP));
@@ -1139,8 +1135,8 @@ TEST_CASE("v5 CONNACK: the server cannot encode Response Information that the cl
   REQUIRE(server->codec.connection_state == MQTT_CODEC_CONNECTION_STATE_CONNECTING);
 }
 
-TEST_CASE("v5 CONNACK: the server encodes Response Information that the client requested [MQTT-3.1.2-28]",
-    "[v5][connack][encoder]") {
+TEST_CASE(
+    "v5 CONNACK: the server encodes Response Information that the client requested [MQTT-3.1.2-28]", "[v5][connack][encoder]") {
   mqtt_properties properties{};
   properties.present = MQTT_PROPERTY(0x1A);
   properties.response_information = utf8("resp/");
@@ -1168,10 +1164,10 @@ TEST_CASE("v5 CONNACK: after Request Problem Information 0, the server cannot en
   Bytes request = which == 0   ? packet(0x32, str("t") + u16(1) + props() + raw("x"))
                   : which == 1 ? packet(0x82, u16(1) + props() + str("a") + u8(0x00))
                                : packet(0xA2, u16(1) + props() + str("a"));
-  mqtt_message acknowledgement =
-      which == 0   ? message_of(MQTT_PACKET_TYPE_PUBACK, mqtt_ack_message{ 1, 0x00, &properties })
-      : which == 1 ? message_of(MQTT_PACKET_TYPE_SUBACK, mqtt_suback_message{ 1, &properties, granted, 1 })
-                   : message_of(MQTT_PACKET_TYPE_UNSUBACK, mqtt_suback_message{ 1, &properties, granted, 1 });
+  mqtt_message acknowledgement = which == 0 ? message_of(MQTT_PACKET_TYPE_PUBACK, mqtt_ack_message{ 1, 0x00, &properties })
+                                 : which == 1
+                                     ? message_of(MQTT_PACKET_TYPE_SUBACK, mqtt_suback_message{ 1, &properties, granted, 1 })
+                                     : message_of(MQTT_PACKET_TYPE_UNSUBACK, mqtt_suback_message{ 1, &properties, granted, 1 });
   EndpointPtr server = connected_server(CONNECT_WITHOUT_PROBLEM_INFORMATION, connack_message());
   REQUIRE(decode(*server, request).result == MQTT_RESULT_DONE);
 
@@ -1191,8 +1187,7 @@ TEST_CASE("v5 CONNACK: after Request Problem Information 0, the server encodes a
   EndpointPtr server = server_after(CONNECT_WITHOUT_PROBLEM_INFORMATION);
 
   Encoded connack = encode(*server, message_of(connack_with(&properties)));
-  Encoded disconnect =
-      encode(*server, message_of(MQTT_PACKET_TYPE_DISCONNECT, mqtt_reason_message{ 0x80, &properties }));
+  Encoded disconnect = encode(*server, message_of(MQTT_PACKET_TYPE_DISCONNECT, mqtt_reason_message{ 0x80, &properties }));
 
   REQUIRE(connack.result == MQTT_RESULT_DONE);
   REQUIRE(connack.bytes == connack_v5(props(prop_str(0x1F, "why"))));

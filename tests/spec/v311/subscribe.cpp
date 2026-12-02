@@ -1,11 +1,14 @@
-#include <catch_amalgamated.hpp>
 #include "../../_support/harness.h"
+
+#include <catch_amalgamated.hpp>
 
 using Events = std::vector<std::string>;
 
 namespace {
 
-const Factory a_connected_server = [] { return connected_server(4); };
+const Factory a_connected_server = [] {
+  return connected_server(4);
+};
 
 std::string options(int qos) {
   return "subscription_options qos=" + std::to_string(qos) + " no_local=0 retain_as_published=0 retain_handling=0";
@@ -33,13 +36,11 @@ TEST_CASE("v3.1.1 SUBSCRIBE: the server decodes one Topic Filter and its Request
 
   REQUIRE(result.result == MQTT_RESULT_DONE);
   REQUIRE(result.consumed == 10);
-  REQUIRE(result.events ==
-          Events{ "subscribe_begin", "topic_filter=\"a/b\"", options(1), "subscribe_end packet_identifier=10" });
+  REQUIRE(result.events == Events{ "subscribe_begin", "topic_filter=\"a/b\"", options(1), "subscribe_end packet_identifier=10" });
   REQUIRE(result.state == MQTT_CODEC_CONNECTION_STATE_CONNECTED);
 }
 
-TEST_CASE("v3.1.1 SUBSCRIBE: the server decodes the Topic Filters in order, with QoS 0, 1, and 2",
-    "[v311][subscribe][decoder]") {
+TEST_CASE("v3.1.1 SUBSCRIBE: the server decodes the Topic Filters in order, with QoS 0, 1, and 2", "[v311][subscribe][decoder]") {
   Bytes bytes = hex("82 12 00 0a 00 03 61 2f 62 00 00 03 63 2f 64 01 00 01 23 02");
 
   Decoded result = decode_checked(a_connected_server, bytes);
@@ -56,8 +57,8 @@ TEST_CASE("v3.1.1 SUBSCRIBE: the server decodes the Topic Filters in order, with
                                "subscribe_end packet_identifier=10" });
 }
 
-TEST_CASE("v3.1.1 SUBSCRIBE: the server decodes the Packet Identifier as a big-endian Two Byte Integer",
-    "[v311][subscribe][decoder]") {
+TEST_CASE(
+    "v3.1.1 SUBSCRIBE: the server decodes the Packet Identifier as a big-endian Two Byte Integer", "[v311][subscribe][decoder]") {
   Decoded result = decode_checked(a_connected_server, hex("82 06 ff fe 00 01 61 00"));
 
   REQUIRE(result.result == MQTT_RESULT_DONE);
@@ -65,13 +66,14 @@ TEST_CASE("v3.1.1 SUBSCRIBE: the server decodes the Packet Identifier as a big-e
 }
 
 TEST_CASE("v3.1.1 SUBSCRIBE: the server decodes a SUBSCRIBE before it sends CONNACK", "[v311][subscribe][decoder]") {
-  Factory connecting = [] { return server_after(connect_v311()); };
+  Factory connecting = [] {
+    return server_after(connect_v311());
+  };
 
   Decoded result = decode_checked(connecting, hex("82 06 00 01 00 01 61 00"));
 
   REQUIRE(result.result == MQTT_RESULT_DONE);
-  REQUIRE(result.events ==
-          Events{ "subscribe_begin", "topic_filter=\"a\"", options(0), "subscribe_end packet_identifier=1" });
+  REQUIRE(result.events == Events{ "subscribe_begin", "topic_filter=\"a\"", options(0), "subscribe_end packet_identifier=1" });
   REQUIRE(result.state == MQTT_CODEC_CONNECTION_STATE_CONNECTING);
 }
 
@@ -89,8 +91,7 @@ TEST_CASE("v3.1.1 SUBSCRIBE: the server rejects fixed header flags other than 00
   REQUIRE(result.state == MQTT_CODEC_CONNECTION_STATE_CLOSED);
 }
 
-TEST_CASE("v3.1.1 SUBSCRIBE: the server rejects a SUBSCRIBE with no Topic Filters [MQTT-3.8.3-3]",
-    "[v311][subscribe][decoder]") {
+TEST_CASE("v3.1.1 SUBSCRIBE: the server rejects a SUBSCRIBE with no Topic Filters [MQTT-3.8.3-3]", "[v311][subscribe][decoder]") {
   Decoded result = decode_checked(a_connected_server, hex("82 02 00 0a"));
 
   REQUIRE(result.result == MQTT_RESULT_ERROR);
@@ -124,8 +125,8 @@ TEST_CASE("v3.1.1 SUBSCRIBE: the server rejects set reserved bits in the Request
   REQUIRE(result.events == Events{ "subscribe_begin", "topic_filter=\"a/b\"" });
 }
 
-TEST_CASE("v3.1.1 SUBSCRIBE: the server rejects a bad Requested QoS byte after a valid Topic Filter",
-    "[v311][subscribe][decoder]") {
+TEST_CASE(
+    "v3.1.1 SUBSCRIBE: the server rejects a bad Requested QoS byte after a valid Topic Filter", "[v311][subscribe][decoder]") {
   Decoded result = decode_checked(a_connected_server, hex("82 0a 00 0a 00 01 61 00 00 01 62 41"));
 
   REQUIRE(result.result == MQTT_RESULT_ERROR);
@@ -178,8 +179,7 @@ TEST_CASE("v3.1.1 SUBSCRIBE: the server rejects a misplaced wildcard [MQTT-4.7.1
   REQUIRE(result.state == MQTT_CODEC_CONNECTION_STATE_CLOSED);
 }
 
-TEST_CASE("v3.1.1 SUBSCRIBE: the server rejects a Topic Filter with no Requested QoS byte",
-    "[v311][subscribe][decoder]") {
+TEST_CASE("v3.1.1 SUBSCRIBE: the server rejects a Topic Filter with no Requested QoS byte", "[v311][subscribe][decoder]") {
   Decoded result = decode_checked(a_connected_server, hex("82 07 00 0a 00 03 61 2f 62"));
 
   REQUIRE(result.result == MQTT_RESULT_ERROR);
@@ -188,8 +188,7 @@ TEST_CASE("v3.1.1 SUBSCRIBE: the server rejects a Topic Filter with no Requested
   REQUIRE(result.state == MQTT_CODEC_CONNECTION_STATE_CLOSED);
 }
 
-TEST_CASE("v3.1.1 SUBSCRIBE: the server rejects a Topic Filter that runs past the packet",
-    "[v311][subscribe][decoder]") {
+TEST_CASE("v3.1.1 SUBSCRIBE: the server rejects a Topic Filter that runs past the packet", "[v311][subscribe][decoder]") {
   std::string bytes = GENERATE("82 03 00 0a 00", "82 06 00 0a 00 05 61 62");
 
   Decoded result = decode_checked(a_connected_server, hex(bytes));
@@ -202,7 +201,9 @@ TEST_CASE("v3.1.1 SUBSCRIBE: the server rejects a Topic Filter that runs past th
 }
 
 TEST_CASE("v3.1.1 SUBSCRIBE: the client rejects a SUBSCRIBE from the server", "[v311][subscribe][decoder]") {
-  Factory client = [] { return connected_client(4); };
+  Factory client = [] {
+    return connected_client(4);
+  };
 
   Decoded result = decode_checked(client, hex("82 06 00 01 00 01 61 00"));
 
@@ -247,8 +248,8 @@ TEST_CASE("v3.1.1 SUBSCRIBE: the client encodes a SUBSCRIBE before CONNACK", "[v
   REQUIRE(encoded.bytes == hex("82 06 00 01 00 01 23 00"));
 }
 
-TEST_CASE("v3.1.1 SUBSCRIBE: the client cannot encode a SUBSCRIBE with no Topic Filters [MQTT-3.8.3-3]",
-    "[v311][subscribe][encoder]") {
+TEST_CASE(
+    "v3.1.1 SUBSCRIBE: the client cannot encode a SUBSCRIBE with no Topic Filters [MQTT-3.8.3-3]", "[v311][subscribe][encoder]") {
   mqtt_subscribe_message subscribe{};
   subscribe.packet_identifier = 10;
   EndpointPtr client = connected_client(4);
@@ -273,8 +274,8 @@ TEST_CASE("v3.1.1 SUBSCRIBE: the client cannot encode Requested QoS 3 [MQTT-3-8.
   REQUIRE(encoded.reason_code == MQTT_REASON_CODE_MALFORMED_PACKET);
 }
 
-TEST_CASE("v3.1.1 SUBSCRIBE: the client cannot encode the MQTT 5.0 Subscription Options [MQTT-3-8.3-4]",
-    "[v311][subscribe][encoder]") {
+TEST_CASE(
+    "v3.1.1 SUBSCRIBE: the client cannot encode the MQTT 5.0 Subscription Options [MQTT-3-8.3-4]", "[v311][subscribe][encoder]") {
   mqtt_subscription subscriptions[] = { subscription("a", 1) };
   int field = GENERATE(0, 1, 2, 3);
   if (field == 0) {
@@ -299,8 +300,7 @@ TEST_CASE("v3.1.1 SUBSCRIBE: the client cannot encode the MQTT 5.0 Subscription 
   REQUIRE(encoded.reason_code == MQTT_REASON_CODE_MALFORMED_PACKET);
 }
 
-TEST_CASE("v3.1.1 SUBSCRIBE: the client cannot encode Packet Identifier 0 [MQTT-2.3.1-1]",
-    "[v311][subscribe][encoder]") {
+TEST_CASE("v3.1.1 SUBSCRIBE: the client cannot encode Packet Identifier 0 [MQTT-2.3.1-1]", "[v311][subscribe][encoder]") {
   const mqtt_subscription subscriptions[] = { subscription("a", 0) };
   mqtt_subscribe_message subscribe{};
   subscribe.subscriptions = subscriptions;

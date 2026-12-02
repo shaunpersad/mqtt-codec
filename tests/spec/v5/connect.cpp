@@ -1,19 +1,22 @@
-#include <catch_amalgamated.hpp>
 #include "../../_support/harness.h"
+
+#include <catch_amalgamated.hpp>
 
 using Events = std::vector<std::string>;
 
 namespace {
 
-const Factory a_new_server = [] { return new_server(); };
+const Factory a_new_server = [] {
+  return new_server();
+};
 
 const std::string MINIMAL_END = "connect_end protocol_version=5 clean_start=1 will=0 will_qos=0 will_retain=0 "
                                 "username=0 password=0 keep_alive=60";
 
 /* Every CONNECT property, in increasing order of identifier. */
 const Bytes ALL_CONNECT_PROPERTIES = prop_u32(0x11, 30) + prop_str(0x15, "SCRAM") + prop_bin(0x16, raw("abc")) +
-                                     prop_byte(0x17, 0) + prop_byte(0x19, 1) + prop_u16(0x21, 10) +
-                                     prop_u16(0x22, 5) + prop_user("k", "v") + prop_u32(0x27, 1024);
+                                     prop_byte(0x17, 0) + prop_byte(0x19, 1) + prop_u16(0x21, 10) + prop_u16(0x22, 5) +
+                                     prop_user("k", "v") + prop_u32(0x27, 1024);
 
 /* Every Will property, in increasing order of identifier. */
 const Bytes ALL_WILL_PROPERTIES = prop_byte(0x01, 1) + prop_u32(0x02, 100) + prop_str(0x03, "text/plain") +
@@ -25,8 +28,7 @@ const uint8_t ALL_FLAGS = 0xEE;
 
 const Bytes FULL_CONNECT = connect_v5(props(ALL_CONNECT_PROPERTIES),
     ALL_FLAGS,
-    str("client") + props(ALL_WILL_PROPERTIES) + str("will/topic") + bin(raw("bye")) + str("user") +
-        bin(raw("pass")));
+    str("client") + props(ALL_WILL_PROPERTIES) + str("will/topic") + bin(raw("bye")) + str("user") + bin(raw("pass")));
 
 /* A CONNECT up to the end of the Connect Flags, for tests that change what follows. */
 Bytes connect_head(uint8_t flags) {
@@ -115,12 +117,10 @@ TEST_CASE("v5 CONNECT: the server accepts a zero-length Client Identifier [MQTT-
   Decoded result = decode_checked(a_new_server, connect_v5(props(), 0x02, str("")));
 
   REQUIRE(result.result == MQTT_RESULT_DONE);
-  REQUIRE(result.events ==
-          Events{ "connect_begin", "connect_properties_begin length=0", "client_identifier=\"\"", MINIMAL_END });
+  REQUIRE(result.events == Events{ "connect_begin", "connect_properties_begin length=0", "client_identifier=\"\"", MINIMAL_END });
 }
 
-TEST_CASE("v5 CONNECT: the server accepts a 23-byte alphanumeric Client Identifier [MQTT-3.1.3-5]",
-    "[v5][connect][decoder]") {
+TEST_CASE("v5 CONNECT: the server accepts a 23-byte alphanumeric Client Identifier [MQTT-3.1.3-5]", "[v5][connect][decoder]") {
   Decoded result = decode_checked(a_new_server, connect_v5(props(), 0x02, str("abcdefghijKLMNOPQRST012")));
 
   REQUIRE(result.result == MQTT_RESULT_DONE);
@@ -152,8 +152,7 @@ TEST_CASE("v5 CONNECT: the server reports a zero-length User Name and Password",
                                "username=1 password=1 keep_alive=60" });
 }
 
-TEST_CASE("v5 CONNECT: the server decodes a Will with QoS 2 and a binary payload [MQTT-3.1.2-12]",
-    "[v5][connect][decoder]") {
+TEST_CASE("v5 CONNECT: the server decodes a Will with QoS 2 and a binary payload [MQTT-3.1.2-12]", "[v5][connect][decoder]") {
   Bytes payload = str("c") + props() + str("w") + bin(hex("00 ff 01"));
 
   Decoded result = decode_checked(a_new_server, connect_v5(props(), 0x16, payload));
@@ -178,8 +177,8 @@ TEST_CASE("v5 CONNECT: the server keeps a byte order mark in a string [MQTT-1.5.
   REQUIRE(result.events[2] == "client_identifier=\"\\xef\\xbb\\xbfc\"");
 }
 
-TEST_CASE("v5 CONNECT: the server rejects a packet other than CONNECT as the first packet [MQTT-3.1.0-1]",
-    "[v5][connect][decoder]") {
+TEST_CASE(
+    "v5 CONNECT: the server rejects a packet other than CONNECT as the first packet [MQTT-3.1.0-1]", "[v5][connect][decoder]") {
   Decoded result = decode_checked(a_new_server, hex("c0 00"));
 
   REQUIRE(result.result == MQTT_RESULT_ERROR);
@@ -190,7 +189,9 @@ TEST_CASE("v5 CONNECT: the server rejects a packet other than CONNECT as the fir
 }
 
 TEST_CASE("v5 CONNECT: the server rejects a second CONNECT [MQTT-3.1.0-2]", "[v5][connect][decoder]") {
-  Factory after_connect = [] { return server_after(connect_v5()); };
+  Factory after_connect = [] {
+    return server_after(connect_v5());
+  };
 
   Decoded result = decode_checked(after_connect, connect_v5());
 
@@ -200,9 +201,10 @@ TEST_CASE("v5 CONNECT: the server rejects a second CONNECT [MQTT-3.1.0-2]", "[v5
   REQUIRE(result.events.empty());
 }
 
-TEST_CASE("v5 CONNECT: the server rejects a second CONNECT after the connection is up [MQTT-3.1.0-2]",
-    "[v5][connect][decoder]") {
-  Factory connected = [] { return connected_server(5); };
+TEST_CASE("v5 CONNECT: the server rejects a second CONNECT after the connection is up [MQTT-3.1.0-2]", "[v5][connect][decoder]") {
+  Factory connected = [] {
+    return connected_server(5);
+  };
 
   Decoded result = decode_checked(connected, connect_v5());
 
@@ -211,7 +213,9 @@ TEST_CASE("v5 CONNECT: the server rejects a second CONNECT after the connection 
 }
 
 TEST_CASE("v5 CONNECT: the client rejects a CONNECT from the server", "[v5][connect][decoder]") {
-  Factory client = [] { return client_after(connect_message(5)); };
+  Factory client = [] {
+    return client_after(connect_message(5));
+  };
 
   Decoded result = decode_checked(client, connect_v5());
 
@@ -299,8 +303,7 @@ TEST_CASE("v5 CONNECT: the server rejects a Will QoS without the Will Flag [MQTT
   REQUIRE(result.consumed == 9);
 }
 
-TEST_CASE("v5 CONNECT: the server rejects Will Retain without the Will Flag [MQTT-3.1.2-13]",
-    "[v5][connect][decoder]") {
+TEST_CASE("v5 CONNECT: the server rejects Will Retain without the Will Flag [MQTT-3.1.2-13]", "[v5][connect][decoder]") {
   Decoded result = decode_checked(a_new_server, connect_v5(props(), 0x22));
 
   REQUIRE(result.result == MQTT_RESULT_ERROR);
@@ -308,8 +311,7 @@ TEST_CASE("v5 CONNECT: the server rejects Will Retain without the Will Flag [MQT
   REQUIRE(result.consumed == 9);
 }
 
-TEST_CASE("v5 CONNECT: the server rejects a Will Flag without the Will fields [MQTT-3.1.2-9]",
-    "[v5][connect][decoder]") {
+TEST_CASE("v5 CONNECT: the server rejects a Will Flag without the Will fields [MQTT-3.1.2-9]", "[v5][connect][decoder]") {
   Bytes payload = GENERATE(str("c"), str("c") + props(), str("c") + props() + str("w"));
 
   Decoded result = decode_checked(a_new_server, connect_v5(props(), 0x06, payload));
@@ -318,42 +320,36 @@ TEST_CASE("v5 CONNECT: the server rejects a Will Flag without the Will fields [M
   REQUIRE(result.reason_code == MQTT_REASON_CODE_MALFORMED_PACKET);
 }
 
-TEST_CASE("v5 CONNECT: the server rejects a User Name Flag without a User Name [MQTT-3.1.2-17]",
-    "[v5][connect][decoder]") {
+TEST_CASE("v5 CONNECT: the server rejects a User Name Flag without a User Name [MQTT-3.1.2-17]", "[v5][connect][decoder]") {
   Decoded result = decode_checked(a_new_server, connect_v5(props(), 0x82, str("c")));
 
   REQUIRE(result.result == MQTT_RESULT_ERROR);
   REQUIRE(result.reason_code == MQTT_REASON_CODE_MALFORMED_PACKET);
-  REQUIRE(result.events ==
-          Events{ "connect_begin", "connect_properties_begin length=0", "client_identifier=\"c\"" });
+  REQUIRE(result.events == Events{ "connect_begin", "connect_properties_begin length=0", "client_identifier=\"c\"" });
 }
 
-TEST_CASE("v5 CONNECT: the server rejects a User Name without the User Name Flag [MQTT-3.1.2-16]",
-    "[v5][connect][decoder]") {
+TEST_CASE("v5 CONNECT: the server rejects a User Name without the User Name Flag [MQTT-3.1.2-16]", "[v5][connect][decoder]") {
   Decoded result = decode_checked(a_new_server, connect_v5(props(), 0x02, str("c") + str("user")));
 
   REQUIRE(result.result == MQTT_RESULT_ERROR);
   REQUIRE(result.reason_code == MQTT_REASON_CODE_MALFORMED_PACKET);
 }
 
-TEST_CASE("v5 CONNECT: the server rejects a Password Flag without a Password [MQTT-3.1.2-19]",
-    "[v5][connect][decoder]") {
+TEST_CASE("v5 CONNECT: the server rejects a Password Flag without a Password [MQTT-3.1.2-19]", "[v5][connect][decoder]") {
   Decoded result = decode_checked(a_new_server, connect_v5(props(), 0xC2, str("c") + str("user")));
 
   REQUIRE(result.result == MQTT_RESULT_ERROR);
   REQUIRE(result.reason_code == MQTT_REASON_CODE_MALFORMED_PACKET);
 }
 
-TEST_CASE("v5 CONNECT: the server rejects a Password without the Password Flag [MQTT-3.1.2-18]",
-    "[v5][connect][decoder]") {
+TEST_CASE("v5 CONNECT: the server rejects a Password without the Password Flag [MQTT-3.1.2-18]", "[v5][connect][decoder]") {
   Decoded result = decode_checked(a_new_server, connect_v5(props(), 0x82, str("c") + str("user") + bin(raw("p"))));
 
   REQUIRE(result.result == MQTT_RESULT_ERROR);
   REQUIRE(result.reason_code == MQTT_REASON_CODE_MALFORMED_PACKET);
 }
 
-TEST_CASE("v5 CONNECT: the server rejects a CONNECT with no Client Identifier [MQTT-3.1.3-3]",
-    "[v5][connect][decoder]") {
+TEST_CASE("v5 CONNECT: the server rejects a CONNECT with no Client Identifier [MQTT-3.1.3-3]", "[v5][connect][decoder]") {
   Decoded result = decode_checked(a_new_server, packet(0x10, connect_head(0x02) + u16(60) + props()));
 
   REQUIRE(result.result == MQTT_RESULT_ERROR);
@@ -386,16 +382,14 @@ TEST_CASE("v5 CONNECT: the server rejects ill-formed UTF-8 in the Client Identif
   REQUIRE(result.events == Events{ "connect_begin", "connect_properties_begin length=0" });
 }
 
-TEST_CASE("v5 CONNECT: the server rejects ill-formed UTF-8 in the User Name [MQTT-3.1.3-12]",
-    "[v5][connect][decoder]") {
+TEST_CASE("v5 CONNECT: the server rejects ill-formed UTF-8 in the User Name [MQTT-3.1.3-12]", "[v5][connect][decoder]") {
   Decoded result = decode_checked(a_new_server, connect_v5(props(), 0x82, str("c") + hex("00 02 e2 82")));
 
   REQUIRE(result.result == MQTT_RESULT_ERROR);
   REQUIRE(result.reason_code == MQTT_REASON_CODE_MALFORMED_PACKET);
 }
 
-TEST_CASE("v5 CONNECT: the server rejects ill-formed UTF-8 in the Will Topic [MQTT-3.1.3-11]",
-    "[v5][connect][decoder]") {
+TEST_CASE("v5 CONNECT: the server rejects ill-formed UTF-8 in the Will Topic [MQTT-3.1.3-11]", "[v5][connect][decoder]") {
   Bytes payload = str("c") + props() + hex("00 01 fe") + bin(raw("x"));
 
   Decoded result = decode_checked(a_new_server, connect_v5(props(), 0x06, payload));
@@ -404,8 +398,7 @@ TEST_CASE("v5 CONNECT: the server rejects ill-formed UTF-8 in the Will Topic [MQ
   REQUIRE(result.reason_code == MQTT_REASON_CODE_MALFORMED_PACKET);
 }
 
-TEST_CASE("v5 CONNECT: the server rejects a wildcard in the Will Topic [MQTT-3.3.2-2] [MQTT-4.7.0-1]",
-    "[v5][connect][decoder]") {
+TEST_CASE("v5 CONNECT: the server rejects a wildcard in the Will Topic [MQTT-3.3.2-2] [MQTT-4.7.0-1]", "[v5][connect][decoder]") {
   std::string topic = GENERATE("a/+", "#", "a/#", "+");
   Bytes payload = str("c") + props() + str(topic) + bin(raw("x"));
 
@@ -491,8 +484,7 @@ TEST_CASE("v5 CONNECT: the server rejects a Request Problem Information or Reque
   REQUIRE(result.reason_code == MQTT_REASON_CODE_PROTOCOL_ERROR);
 }
 
-TEST_CASE("v5 CONNECT: the server rejects Authentication Data without an Authentication Method",
-    "[v5][connect][decoder]") {
+TEST_CASE("v5 CONNECT: the server rejects Authentication Data without an Authentication Method", "[v5][connect][decoder]") {
   Decoded result = decode_checked(a_new_server, connect_v5(props(prop_bin(0x16, raw("data")))));
 
   REQUIRE(result.result == MQTT_RESULT_ERROR);
@@ -524,8 +516,7 @@ TEST_CASE("v5 CONNECT: the server rejects a property that CONNECT does not allow
   INFO("property " << to_hex(property));
   REQUIRE(result.result == MQTT_RESULT_ERROR);
   REQUIRE(result.reason_code == MQTT_REASON_CODE_MALFORMED_PACKET);
-  REQUIRE(result.events == Events{ "connect_begin", "connect_properties_begin length=" +
-                                                        std::to_string(property.size()) });
+  REQUIRE(result.events == Events{ "connect_begin", "connect_properties_begin length=" + std::to_string(property.size()) });
 }
 
 TEST_CASE("v5 CONNECT: the server rejects an unknown property identifier", "[v5][connect][decoder]") {
@@ -627,12 +618,15 @@ TEST_CASE("v5 CONNECT: the server rejects a Remaining Length longer than the fie
 
   REQUIRE(result.result == MQTT_RESULT_ERROR);
   REQUIRE(result.reason_code == MQTT_REASON_CODE_MALFORMED_PACKET);
-  REQUIRE(result.events ==
-          Events{ "connect_begin", "connect_properties_begin length=0", "client_identifier=\"c\"" });
+  REQUIRE(result.events == Events{ "connect_begin", "connect_properties_begin length=0", "client_identifier=\"c\"" });
 }
 
 TEST_CASE("v5 CONNECT: the server rejects a CONNECT larger than its maximum packet size", "[v5][connect][decoder]") {
-  Factory small_server = [] { return new_server([](mqtt_codec_settings &s) { s.maximum_packet_size = 20; }); };
+  Factory small_server = [] {
+    return new_server([](mqtt_codec_settings &s) {
+      s.maximum_packet_size = 20;
+    });
+  };
 
   Decoded result = decode_checked(small_server, connect_v5());
 
@@ -643,15 +637,18 @@ TEST_CASE("v5 CONNECT: the server rejects a CONNECT larger than its maximum pack
 }
 
 TEST_CASE("v5 CONNECT: the server accepts a CONNECT equal to its maximum packet size", "[v5][connect][decoder]") {
-  Factory small_server = [] { return new_server([](mqtt_codec_settings &s) { s.maximum_packet_size = 21; }); };
+  Factory small_server = [] {
+    return new_server([](mqtt_codec_settings &s) {
+      s.maximum_packet_size = 21;
+    });
+  };
 
   Decoded result = decode_checked(small_server, connect_v5());
 
   REQUIRE(result.result == MQTT_RESULT_DONE);
 }
 
-TEST_CASE("v5 CONNECT: the server accepts packets that follow the CONNECT before it sends CONNACK",
-    "[v5][connect][decoder]") {
+TEST_CASE("v5 CONNECT: the server accepts packets that follow the CONNECT before it sends CONNACK", "[v5][connect][decoder]") {
   Decoded result = decode_checked(a_new_server, connect_v5() + hex("c0 00"));
 
   REQUIRE(result.result == MQTT_RESULT_DONE);
@@ -661,7 +658,9 @@ TEST_CASE("v5 CONNECT: the server accepts packets that follow the CONNECT before
 TEST_CASE("v5 CONNECT: the server rejects a packet other than AUTH or DISCONNECT after a CONNECT with an "
           "Authentication Method [MQTT-3.1.2-30]",
     "[v5][connect][decoder]") {
-  Factory enhanced = [] { return server_after(connect_v5(props(prop_str(0x15, "SCRAM")))); };
+  Factory enhanced = [] {
+    return server_after(connect_v5(props(prop_str(0x15, "SCRAM"))));
+  };
 
   Decoded result = decode_checked(enhanced, hex("c0 00"));
 
@@ -684,8 +683,7 @@ TEST_CASE("v5 CONNECT: the client encodes a minimal CONNECT", "[v5][connect][enc
   REQUIRE(client->codec.protocol_version == 5);
 }
 
-TEST_CASE("v5 CONNECT: the client encodes every field in order [MQTT-3.1.3-1] [MQTT-2.2.2-1]",
-    "[v5][connect][encoder]") {
+TEST_CASE("v5 CONNECT: the client encodes every field in order [MQTT-3.1.3-1] [MQTT-2.2.2-1]", "[v5][connect][encoder]") {
   const mqtt_user_property connect_user[] = { { utf8("k"), utf8("v") } };
   mqtt_properties properties{};
   properties.present = MQTT_PROPERTY(0x11) | MQTT_PROPERTY(0x15) | MQTT_PROPERTY(0x16) | MQTT_PROPERTY(0x17) |
@@ -787,8 +785,7 @@ TEST_CASE("v5 CONNECT: the client cannot encode a second CONNECT [MQTT-3.1.0-2]"
   REQUIRE(client->codec.connection_state == MQTT_CODEC_CONNECTION_STATE_CONNECTING);
 }
 
-TEST_CASE("v5 CONNECT: the client cannot encode another packet before CONNECT [MQTT-3.1.0-1]",
-    "[v5][connect][encoder]") {
+TEST_CASE("v5 CONNECT: the client cannot encode another packet before CONNECT [MQTT-3.1.0-1]", "[v5][connect][encoder]") {
   EndpointPtr client = new_client();
 
   Encoded encoded = encode(*client, message_of(MQTT_PACKET_TYPE_PINGREQ));
@@ -854,8 +851,7 @@ TEST_CASE("v5 CONNECT: the client cannot encode a Will Topic with a wildcard or 
   REQUIRE(encoded.reason_code == MQTT_REASON_CODE_PROTOCOL_ERROR);
 }
 
-TEST_CASE("v5 CONNECT: the client cannot encode ill-formed UTF-8 [MQTT-1.5.4-1] [MQTT-1.5.4-2]",
-    "[v5][connect][encoder]") {
+TEST_CASE("v5 CONNECT: the client cannot encode ill-formed UTF-8 [MQTT-1.5.4-1] [MQTT-1.5.4-2]", "[v5][connect][encoder]") {
   static const Bytes bad = hex("63 00 64");
   static const Bytes surrogate = hex("ed a0 80");
   const Bytes &text = GENERATE(std::cref(bad), std::cref(surrogate));
@@ -883,8 +879,7 @@ TEST_CASE("v5 CONNECT: the client cannot encode a property that CONNECT does not
   REQUIRE(encoded.reason_code == MQTT_REASON_CODE_MALFORMED_PACKET);
 }
 
-TEST_CASE("v5 CONNECT: the client cannot encode a Receive Maximum or Maximum Packet Size of 0",
-    "[v5][connect][encoder]") {
+TEST_CASE("v5 CONNECT: the client cannot encode a Receive Maximum or Maximum Packet Size of 0", "[v5][connect][encoder]") {
   mqtt_properties properties{};
   properties.present = GENERATE(MQTT_PROPERTY(0x21), MQTT_PROPERTY(0x27));
   mqtt_connect_message connect = connect_message(5);
@@ -897,8 +892,7 @@ TEST_CASE("v5 CONNECT: the client cannot encode a Receive Maximum or Maximum Pac
   REQUIRE(encoded.reason_code == MQTT_REASON_CODE_PROTOCOL_ERROR);
 }
 
-TEST_CASE("v5 CONNECT: the client cannot encode Authentication Data without an Authentication Method",
-    "[v5][connect][encoder]") {
+TEST_CASE("v5 CONNECT: the client cannot encode Authentication Data without an Authentication Method", "[v5][connect][encoder]") {
   mqtt_properties properties{};
   properties.present = MQTT_PROPERTY(0x16);
   properties.authentication_data = binary("x");
@@ -928,8 +922,8 @@ TEST_CASE("v5 CONNECT: the client cannot encode a packet other than AUTH or DISC
   REQUIRE(encoded.reason_code == MQTT_REASON_CODE_PROTOCOL_ERROR);
 }
 
-TEST_CASE("v5 CONNECT: the client can encode other packets before CONNACK without an Authentication Method",
-    "[v5][connect][encoder]") {
+TEST_CASE(
+    "v5 CONNECT: the client can encode other packets before CONNACK without an Authentication Method", "[v5][connect][encoder]") {
   EndpointPtr client = client_after(connect_message(5));
 
   Encoded encoded = encode(*client, message_of(MQTT_PACKET_TYPE_PINGREQ));

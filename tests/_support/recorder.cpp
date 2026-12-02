@@ -28,11 +28,10 @@ std::string end_fields(mqtt_codec *codec) {
   switch (p.header.type) {
     case MQTT_PACKET_TYPE_CONNECT: {
       const mqtt_connect_packet &c = p.body.connect;
-      return " protocol_version=" + std::to_string(c.protocol_version) +
-             " clean_start=" + std::to_string(c.flags.clean_start) + " will=" + std::to_string(c.flags.will) +
-             " will_qos=" + std::to_string(c.flags.will_qos) + " will_retain=" + std::to_string(c.flags.will_retain) +
-             " username=" + std::to_string(c.flags.username) + " password=" + std::to_string(c.flags.password) +
-             " keep_alive=" + std::to_string(c.keep_alive);
+      return " protocol_version=" + std::to_string(c.protocol_version) + " clean_start=" + std::to_string(c.flags.clean_start) +
+             " will=" + std::to_string(c.flags.will) + " will_qos=" + std::to_string(c.flags.will_qos) +
+             " will_retain=" + std::to_string(c.flags.will_retain) + " username=" + std::to_string(c.flags.username) +
+             " password=" + std::to_string(c.flags.password) + " keep_alive=" + std::to_string(c.keep_alive);
     }
     case MQTT_PACKET_TYPE_CONNACK:
       return " session_present=" + std::to_string(p.body.connack.session_present) +
@@ -66,25 +65,25 @@ std::string end_fields(mqtt_codec *codec) {
   }
 }
 
-#define SIMPLE(fn, event)                                                                                             \
-  mqtt_result fn(mqtt_codec *codec) {                                                                                 \
-    return recorder(codec).record(event, codec);                                                                      \
+#define SIMPLE(fn, event)                                                                                                        \
+  mqtt_result fn(mqtt_codec *codec) {                                                                                            \
+    return recorder(codec).record(event, codec);                                                                                 \
   }
-#define END(fn, event)                                                                                                \
-  mqtt_result fn(mqtt_codec *codec) {                                                                                 \
-    return recorder(codec).record(std::string(event) + end_fields(codec), codec);                                     \
+#define END(fn, event)                                                                                                           \
+  mqtt_result fn(mqtt_codec *codec) {                                                                                            \
+    return recorder(codec).record(std::string(event) + end_fields(codec), codec);                                                \
   }
-#define LENGTH(fn, event)                                                                                             \
-  mqtt_result fn(mqtt_codec *codec, mqtt_intv value) {                                                                \
-    return recorder(codec).record(std::string(event) + " length=" + std::to_string(value), codec);                    \
+#define LENGTH(fn, event)                                                                                                        \
+  mqtt_result fn(mqtt_codec *codec, mqtt_intv value) {                                                                           \
+    return recorder(codec).record(std::string(event) + " length=" + std::to_string(value), codec);                               \
   }
-#define NUMBER(fn, type, name)                                                                                        \
-  mqtt_result fn(mqtt_codec *codec, type value) {                                                                     \
-    return recorder(codec).record("property " name "=" + std::to_string(value), codec);                               \
+#define NUMBER(fn, type, name)                                                                                                   \
+  mqtt_result fn(mqtt_codec *codec, type value) {                                                                                \
+    return recorder(codec).record("property " name "=" + std::to_string(value), codec);                                          \
   }
-#define CHUNKED(fn, length_type, name)                                                                                \
-  mqtt_result fn(mqtt_codec *codec, const mqtt_byte *at, length_type length, length_type total) {                     \
-    return recorder(codec).chunk(name, codec, at, length, total);                                                     \
+#define CHUNKED(fn, length_type, name)                                                                                           \
+  mqtt_result fn(mqtt_codec *codec, const mqtt_byte *at, length_type length, length_type total) {                                \
+    return recorder(codec).chunk(name, codec, at, length, total);                                                                \
   }
 
 NUMBER(on_payload_format_indicator, mqtt_byte, "payload_format_indicator")
@@ -153,8 +152,7 @@ SIMPLE(on_subscribe_begin, "subscribe_begin")
 LENGTH(on_subscribe_properties_begin, "subscribe_properties_begin")
 CHUNKED(on_subscribe_topic_filter, mqtt_int2, "topic_filter")
 mqtt_result on_subscription_options(mqtt_codec *codec, mqtt_subscription_options o) {
-  return recorder(codec).record("subscription_options qos=" + std::to_string(o.qos) +
-                                    " no_local=" + std::to_string(o.no_local) +
+  return recorder(codec).record("subscription_options qos=" + std::to_string(o.qos) + " no_local=" + std::to_string(o.no_local) +
                                     " retain_as_published=" + std::to_string(o.retain_as_published) +
                                     " retain_handling=" + std::to_string(o.retain_handling),
       codec);
@@ -314,8 +312,7 @@ mqtt_result Recorder::record(const std::string &event, mqtt_codec *codec) {
   return MQTT_RESULT_DONE;
 }
 
-mqtt_result Recorder::chunk(
-    const std::string &name, mqtt_codec *codec, const mqtt_byte *at, size_t length, size_t total) {
+mqtt_result Recorder::chunk(const std::string &name, mqtt_codec *codec, const mqtt_byte *at, size_t length, size_t total) {
   if (pending_active && total != pending_total) {
     pending_active = false;
     return record("chunk_error", codec);

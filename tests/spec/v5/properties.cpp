@@ -1,15 +1,21 @@
-#include <catch_amalgamated.hpp>
 #include "../../_support/harness.h"
 
 #include <algorithm>
+#include <catch_amalgamated.hpp>
 
 using Events = std::vector<std::string>;
 
 namespace {
 
-const Factory a_new_server = [] { return new_server(); };
-const Factory a_connected_server = [] { return connected_server(5); };
-const Factory a_connected_client = [] { return connected_client(5); };
+const Factory a_new_server = [] {
+  return new_server();
+};
+const Factory a_connected_server = [] {
+  return connected_server(5);
+};
+const Factory a_connected_client = [] {
+  return connected_client(5);
+};
 
 const std::string PUBLISH_END = "publish_end dup=0 qos=0 retain=0 packet_identifier=0";
 
@@ -270,7 +276,9 @@ std::vector<Place> places() {
         {},
         { 0x01, 0x02, 0x03, 0x08, 0x09, 0x18, 0x26 } },
     { "CONNACK",
-        [] { return client_after(connect_message(5)); },
+        [] {
+          return client_after(connect_message(5));
+        },
         0x20,
         hex("00 00"),
         {},
@@ -290,7 +298,9 @@ std::vector<Place> places() {
         {},
         { 0x01, 0x02, 0x03, 0x08, 0x09, 0x0B, 0x23, 0x26 } },
     { "PUBACK",
-        [] { return server_awaiting_puback(); },
+        [] {
+          return server_awaiting_puback();
+        },
         0x40,
         u16(1) + u8(0),
         {},
@@ -300,7 +310,9 @@ std::vector<Place> places() {
         {},
         { 0x1F, 0x26 } },
     { "PUBREC",
-        [] { return server_awaiting_pubrec(); },
+        [] {
+          return server_awaiting_pubrec();
+        },
         0x50,
         u16(1) + u8(0),
         {},
@@ -310,7 +322,9 @@ std::vector<Place> places() {
         {},
         { 0x1F, 0x26 } },
     { "PUBREL",
-        [] { return server_awaiting_pubrel(); },
+        [] {
+          return server_awaiting_pubrel();
+        },
         0x62,
         u16(1) + u8(0),
         {},
@@ -320,7 +334,9 @@ std::vector<Place> places() {
         {},
         { 0x1F, 0x26 } },
     { "PUBCOMP",
-        [] { return server_awaiting_pubcomp(); },
+        [] {
+          return server_awaiting_pubcomp();
+        },
         0x70,
         u16(1) + u8(0),
         {},
@@ -340,7 +356,9 @@ std::vector<Place> places() {
         {},
         { 0x0B, 0x26 } },
     { "SUBACK",
-        [] { return client_awaiting_suback(); },
+        [] {
+          return client_awaiting_suback();
+        },
         0x90,
         u16(1),
         {},
@@ -360,7 +378,9 @@ std::vector<Place> places() {
         {},
         { 0x26 } },
     { "UNSUBACK",
-        [] { return client_awaiting_unsuback(); },
+        [] {
+          return client_awaiting_unsuback();
+        },
         0xB0,
         u16(1),
         {},
@@ -380,7 +400,9 @@ std::vector<Place> places() {
         {},
         { 0x11, 0x1C, 0x1F, 0x26 } },
     { "AUTH",
-        [] { return server_after(ENHANCED_CONNECT); },
+        [] {
+          return server_after(ENHANCED_CONNECT);
+        },
         0xF0,
         u8(0x18),
         prop_str(0x15, "a"),
@@ -428,7 +450,9 @@ struct Sender {
 std::vector<Sender> senders() {
   return {
     { "CONNECT",
-        [] { return new_client(); },
+        [] {
+          return new_client();
+        },
         [](const mqtt_properties *p) {
           mqtt_connect_message connect = connect_message(5);
           connect.properties = p;
@@ -437,7 +461,9 @@ std::vector<Sender> senders() {
         {},
         { 0x11, 0x15, 0x16, 0x17, 0x19, 0x21, 0x22, 0x26, 0x27 } },
     { "Will Properties",
-        [] { return new_client(); },
+        [] {
+          return new_client();
+        },
         [](const mqtt_properties *p) {
           mqtt_connect_message connect = connect_message(5);
           connect.will = 1;
@@ -449,7 +475,9 @@ std::vector<Sender> senders() {
         {},
         { 0x01, 0x02, 0x03, 0x08, 0x09, 0x18, 0x26 } },
     { "CONNACK",
-        [] { return server_after(connect_v5()); },
+        [] {
+          return server_after(connect_v5());
+        },
         [](const mqtt_properties *p) {
           mqtt_connack_message connack = connack_message();
           connack.properties = p;
@@ -458,18 +486,30 @@ std::vector<Sender> senders() {
         {},
         { 0x11, 0x12, 0x13, 0x15, 0x16, 0x1A, 0x1C, 0x1F, 0x21, 0x22, 0x24, 0x25, 0x26, 0x27, 0x28, 0x29, 0x2A } },
     { "PUBLISH",
-        [] { return connected_client(5); },
-        [](const mqtt_properties *p) { return message_of(publish_of(0, 0, p)); },
+        [] {
+          return connected_client(5);
+        },
+        [](const mqtt_properties *p) {
+          return message_of(publish_of(0, 0, p));
+        },
         {},
         { 0x01, 0x02, 0x03, 0x08, 0x09, 0x0B, 0x23, 0x26 } },
     { "PUBACK",
-        [] { return server_that_received(1); },
-        [](const mqtt_properties *p) { return message_of(MQTT_PACKET_TYPE_PUBACK, ack_of(1, p)); },
+        [] {
+          return server_that_received(1);
+        },
+        [](const mqtt_properties *p) {
+          return message_of(MQTT_PACKET_TYPE_PUBACK, ack_of(1, p));
+        },
         {},
         { 0x1F, 0x26 } },
     { "PUBREC",
-        [] { return server_that_received(2); },
-        [](const mqtt_properties *p) { return message_of(MQTT_PACKET_TYPE_PUBREC, ack_of(1, p)); },
+        [] {
+          return server_that_received(2);
+        },
+        [](const mqtt_properties *p) {
+          return message_of(MQTT_PACKET_TYPE_PUBREC, ack_of(1, p));
+        },
         {},
         { 0x1F, 0x26 } },
     { "PUBREL",
@@ -478,7 +518,9 @@ std::vector<Sender> senders() {
           must_decode(*server, hex("50 02 00 01"));
           return server;
         },
-        [](const mqtt_properties *p) { return message_of(MQTT_PACKET_TYPE_PUBREL, ack_of(1, p)); },
+        [](const mqtt_properties *p) {
+          return message_of(MQTT_PACKET_TYPE_PUBREL, ack_of(1, p));
+        },
         {},
         { 0x1F, 0x26 } },
     { "PUBCOMP",
@@ -487,12 +529,18 @@ std::vector<Sender> senders() {
           must_decode(*server, hex("62 02 00 01"));
           return server;
         },
-        [](const mqtt_properties *p) { return message_of(MQTT_PACKET_TYPE_PUBCOMP, ack_of(1, p)); },
+        [](const mqtt_properties *p) {
+          return message_of(MQTT_PACKET_TYPE_PUBCOMP, ack_of(1, p));
+        },
         {},
         { 0x1F, 0x26 } },
     { "SUBSCRIBE",
-        [] { return connected_client(5); },
-        [](const mqtt_properties *p) { return message_of(subscribe_of(1, p)); },
+        [] {
+          return connected_client(5);
+        },
+        [](const mqtt_properties *p) {
+          return message_of(subscribe_of(1, p));
+        },
         {},
         { 0x0B, 0x26 } },
     { "SUBACK",
@@ -501,12 +549,18 @@ std::vector<Sender> senders() {
           must_decode(*server, hex("82 07 00 01 00 00 01 61 00"));
           return server;
         },
-        [](const mqtt_properties *p) { return message_of(MQTT_PACKET_TYPE_SUBACK, suback_of(1, p)); },
+        [](const mqtt_properties *p) {
+          return message_of(MQTT_PACKET_TYPE_SUBACK, suback_of(1, p));
+        },
         {},
         { 0x1F, 0x26 } },
     { "UNSUBSCRIBE",
-        [] { return connected_client(5); },
-        [](const mqtt_properties *p) { return message_of(unsubscribe_of(1, p)); },
+        [] {
+          return connected_client(5);
+        },
+        [](const mqtt_properties *p) {
+          return message_of(unsubscribe_of(1, p));
+        },
         {},
         { 0x26 } },
     { "UNSUBACK",
@@ -515,19 +569,27 @@ std::vector<Sender> senders() {
           must_decode(*server, hex("a2 06 00 01 00 00 01 61"));
           return server;
         },
-        [](const mqtt_properties *p) { return message_of(MQTT_PACKET_TYPE_UNSUBACK, suback_of(1, p)); },
+        [](const mqtt_properties *p) {
+          return message_of(MQTT_PACKET_TYPE_UNSUBACK, suback_of(1, p));
+        },
         {},
         { 0x1F, 0x26 } },
     { "DISCONNECT",
-        [] { return connected_client(5); },
+        [] {
+          return connected_client(5);
+        },
         [](const mqtt_properties *p) {
           return message_of(MQTT_PACKET_TYPE_DISCONNECT, mqtt_reason_message{ 0x00, p });
         },
         {},
         { 0x11, 0x1C, 0x1F, 0x26 } },
     { "AUTH",
-        [] { return client_after(enhanced_connect_message()); },
-        [](const mqtt_properties *p) { return message_of(MQTT_PACKET_TYPE_AUTH, mqtt_reason_message{ 0x18, p }); },
+        [] {
+          return client_after(enhanced_connect_message());
+        },
+        [](const mqtt_properties *p) {
+          return message_of(MQTT_PACKET_TYPE_AUTH, mqtt_reason_message{ 0x18, p });
+        },
         { 0x15 },
         { 0x15, 0x16, 0x1F, 0x26 } },
   };
@@ -552,7 +614,9 @@ std::vector<MisplacedSend> misplaced_sends() {
 
 Sender sender_named(const std::string &name) {
   std::vector<Sender> all = senders();
-  return *std::find_if(all.begin(), all.end(), [&name](const Sender &s) { return name == s.name; });
+  return *std::find_if(all.begin(), all.end(), [&name](const Sender &s) {
+    return name == s.name;
+  });
 }
 
 /* The bytes each sender writes with no properties, for the packets that always carry a Property Length. */
@@ -616,11 +680,29 @@ TEST_CASE("v5 properties: the decoder rejects a packet with no Property Length w
   };
   Case c = GENERATE(values<Case>({
       { "PUBLISH", a_connected_server, hex("30 03 00 01 74"), 4, { "publish_begin", "topic_name=\"t\"" } },
-      { "CONNACK", [] { return client_after(connect_message(5)); }, hex("20 02 00 00"), 3, { "connack_begin" } },
+      { "CONNACK",
+          [] {
+            return client_after(connect_message(5));
+          },
+          hex("20 02 00 00"),
+          3,
+          { "connack_begin" } },
       { "SUBSCRIBE", a_connected_server, hex("82 02 00 01"), 3, { "subscribe_begin" } },
-      { "SUBACK", [] { return client_awaiting_suback(); }, hex("90 02 00 01"), 3, { "suback_begin" } },
+      { "SUBACK",
+          [] {
+            return client_awaiting_suback();
+          },
+          hex("90 02 00 01"),
+          3,
+          { "suback_begin" } },
       { "UNSUBSCRIBE", a_connected_server, hex("a2 02 00 01"), 3, { "unsubscribe_begin" } },
-      { "UNSUBACK", [] { return client_awaiting_unsuback(); }, hex("b0 02 00 01"), 3, { "unsuback_begin" } },
+      { "UNSUBACK",
+          [] {
+            return client_awaiting_unsuback();
+          },
+          hex("b0 02 00 01"),
+          3,
+          { "unsuback_begin" } },
   }));
 
   /* A PINGREQ follows, so a decoder that reads past the packet fails the test. */
@@ -646,22 +728,30 @@ TEST_CASE("v5 properties: the decoder accepts an acknowledgement or DISCONNECT t
   };
   Case c = GENERATE(values<Case>({
       { "PUBACK",
-          [] { return server_awaiting_puback(); },
+          [] {
+            return server_awaiting_puback();
+          },
           hex("40 03 00 01 91"),
           MQTT_RESULT_DONE,
           { "puback_begin", "puback_end packet_identifier=1 reason_code=0x91" } },
       { "PUBREC",
-          [] { return server_awaiting_pubrec(); },
+          [] {
+            return server_awaiting_pubrec();
+          },
           hex("50 03 00 01 91"),
           MQTT_RESULT_DONE,
           { "pubrec_begin", "pubrec_end packet_identifier=1 reason_code=0x91" } },
       { "PUBREL",
-          [] { return server_awaiting_pubrel(); },
+          [] {
+            return server_awaiting_pubrel();
+          },
           hex("62 03 00 01 92"),
           MQTT_RESULT_DONE,
           { "pubrel_begin", "pubrel_end packet_identifier=1 reason_code=0x92" } },
       { "PUBCOMP",
-          [] { return server_awaiting_pubcomp(); },
+          [] {
+            return server_awaiting_pubcomp();
+          },
           hex("70 03 00 01 92"),
           MQTT_RESULT_DONE,
           { "pubcomp_begin", "pubcomp_end packet_identifier=1 reason_code=0x92" } },
@@ -680,11 +770,15 @@ TEST_CASE("v5 properties: the decoder accepts an acknowledgement or DISCONNECT t
   REQUIRE(result.events == c.events);
 }
 
-TEST_CASE("v5 properties: the encoder writes a Property Length of 0 for no properties [MQTT-2.2.2-1]",
-    "[v5][properties][encoder]") {
+TEST_CASE(
+    "v5 properties: the encoder writes a Property Length of 0 for no properties [MQTT-2.2.2-1]", "[v5][properties][encoder]") {
   static const mqtt_properties empty{};
   /* The acknowledgements, DISCONNECT, and AUTH can omit the Property Length. Another test covers them. */
-  Sender sender = GENERATE(filter([](const Sender &s) { return !empty_encoding(s.name).empty(); }, from_range(senders())));
+  Sender sender = GENERATE(filter(
+      [](const Sender &s) {
+        return !empty_encoding(s.name).empty();
+      },
+      from_range(senders())));
   const mqtt_properties *properties = GENERATE(static_cast<const mqtt_properties *>(nullptr), &empty);
   EndpointPtr from = sender.make();
 
@@ -706,23 +800,33 @@ TEST_CASE("v5 properties: the encoder omits the Property Length of an acknowledg
   };
   Case c = GENERATE(values<Case>({
       { "PUBACK 0x00",
-          [] { return server_that_received(1); },
+          [] {
+            return server_that_received(1);
+          },
           message_of(MQTT_PACKET_TYPE_PUBACK, mqtt_ack_message{ 1, 0x00, nullptr }),
           hex("40 02 00 01") },
       { "PUBACK 0x10",
-          [] { return server_that_received(1); },
+          [] {
+            return server_that_received(1);
+          },
           message_of(MQTT_PACKET_TYPE_PUBACK, mqtt_ack_message{ 1, 0x10, nullptr }),
           hex("40 03 00 01 10") },
       { "PUBREC 0x10",
-          [] { return server_that_received(2); },
+          [] {
+            return server_that_received(2);
+          },
           message_of(MQTT_PACKET_TYPE_PUBREC, mqtt_ack_message{ 1, 0x10, nullptr }),
           hex("50 03 00 01 10") },
       { "DISCONNECT 0x00",
-          [] { return connected_client(5); },
+          [] {
+            return connected_client(5);
+          },
           message_of(MQTT_PACKET_TYPE_DISCONNECT, mqtt_reason_message{ 0x00, nullptr }),
           hex("e0 00") },
       { "DISCONNECT 0x04",
-          [] { return connected_client(5); },
+          [] {
+            return connected_client(5);
+          },
           message_of(MQTT_PACKET_TYPE_DISCONNECT, mqtt_reason_message{ 0x04, nullptr }),
           hex("e0 01 04") },
   }));
@@ -735,8 +839,7 @@ TEST_CASE("v5 properties: the encoder omits the Property Length of an acknowledg
   REQUIRE(encoded.bytes == c.expected);
 }
 
-TEST_CASE("v5 properties: the server rejects a Property Length longer than the rest of the packet",
-    "[v5][properties][decoder]") {
+TEST_CASE("v5 properties: the server rejects a Property Length longer than the rest of the packet", "[v5][properties][decoder]") {
   auto c = GENERATE(values<std::pair<const char *, size_t>>({
       { "30 04 00 01 74 05", 5 },
       { "30 06 00 01 74 05 01 01", 5 },
@@ -753,8 +856,7 @@ TEST_CASE("v5 properties: the server rejects a Property Length longer than the r
   REQUIRE(result.events == Events{ "publish_begin", "topic_name=\"t\"" });
 }
 
-TEST_CASE("v5 properties: the server reads the bytes after the Property Length as the payload",
-    "[v5][properties][decoder]") {
+TEST_CASE("v5 properties: the server reads the bytes after the Property Length as the payload", "[v5][properties][decoder]") {
   auto c = GENERATE(values<std::pair<const char *, Events>>({
       { "30 0b 00 01 74 02 01 01 02 00 00 00 05",
           { "publish_begin",
@@ -764,11 +866,7 @@ TEST_CASE("v5 properties: the server reads the bytes after the Property Length a
               "payload=\"\\x02\\x00\\x00\\x00\\x05\"",
               PUBLISH_END } },
       { "30 07 00 01 74 00 23 00 01",
-          { "publish_begin",
-              "topic_name=\"t\"",
-              "publish_properties_begin length=0",
-              "payload=\"#\\x00\\x01\"",
-              PUBLISH_END } },
+          { "publish_begin", "topic_name=\"t\"", "publish_properties_begin length=0", "payload=\"#\\x00\\x01\"", PUBLISH_END } },
   }));
 
   Decoded result = decode_checked(a_connected_server, hex(c.first));
@@ -778,10 +876,11 @@ TEST_CASE("v5 properties: the server reads the bytes after the Property Length a
   REQUIRE(result.events == c.second);
 }
 
-TEST_CASE("v5 properties: the server rejects a Property Length that ends inside a property",
-    "[v5][properties][decoder]") {
+TEST_CASE("v5 properties: the server rejects a Property Length that ends inside a property", "[v5][properties][decoder]") {
   /* The Property Length is 3: the Reason String identifier and its length, which asks for 5 bytes. */
-  Factory make = [] { return server_awaiting_puback(); };
+  Factory make = [] {
+    return server_awaiting_puback();
+  };
   Bytes bytes = hex("40 08 00 01 00 03 1f 00 05 61");
 
   Decoded result = decode_checked(make, bytes);
@@ -792,9 +891,11 @@ TEST_CASE("v5 properties: the server rejects a Property Length that ends inside 
   REQUIRE(result.events == Events{ "puback_begin", "puback_properties_begin length=3" });
 }
 
-TEST_CASE("v5 properties: the server rejects a Property Length that ends after a property identifier",
-    "[v5][properties][decoder]") {
-  Factory make = [] { return server_awaiting_puback(); };
+TEST_CASE(
+    "v5 properties: the server rejects a Property Length that ends after a property identifier", "[v5][properties][decoder]") {
+  Factory make = [] {
+    return server_awaiting_puback();
+  };
   Bytes bytes = hex("40 08 00 01 00 01 1f 00 01 61");
 
   Decoded result = decode_checked(make, bytes);
@@ -809,8 +910,7 @@ TEST_CASE("v5 properties: the server rejects a Property Length that ends after a
  * PROPERTY IDENTIFIERS
  */
 
-TEST_CASE("v5 properties: the server rejects an unknown property identifier as a Malformed Packet",
-    "[v5][properties][decoder]") {
+TEST_CASE("v5 properties: the server rejects an unknown property identifier as a Malformed Packet", "[v5][properties][decoder]") {
   int identifier = GENERATE(from_range(unknown_identifiers()));
   Bytes bytes = packet(0x30, str("t") + props(u8(static_cast<uint8_t>(identifier)) + hex("00 00 00 00")) + raw("x"));
 
@@ -824,8 +924,7 @@ TEST_CASE("v5 properties: the server rejects an unknown property identifier as a
   REQUIRE(result.state == MQTT_CODEC_CONNECTION_STATE_CLOSED);
 }
 
-TEST_CASE("v5 properties: the client rejects an unknown property identifier in a DISCONNECT",
-    "[v5][properties][decoder]") {
+TEST_CASE("v5 properties: the client rejects an unknown property identifier in a DISCONNECT", "[v5][properties][decoder]") {
   int identifier = GENERATE(0x00, 0x04, 0x14, 0x20, 0x2B, 0x7F);
   Bytes bytes = packet(0xE0, u8(0x80) + props(u8(static_cast<uint8_t>(identifier)) + hex("00")));
 
@@ -838,8 +937,7 @@ TEST_CASE("v5 properties: the client rejects an unknown property identifier in a
   REQUIRE(result.events == Events{ "disconnect_begin", "disconnect_properties_begin length=2" });
 }
 
-TEST_CASE("v5 properties: the server rejects a property identifier of more than one byte",
-    "[v5][properties][decoder]") {
+TEST_CASE("v5 properties: the server rejects a property identifier of more than one byte", "[v5][properties][decoder]") {
   /* 128, 16383, and 16384 are unknown. 0x81 0x00, 0x8b 0x00, and 0xa6 0x00 are 1, 11, and 38 not in the fewest bytes. */
   Bytes identifier = GENERATE(hex("80 01"), hex("ff 7f"), hex("80 80 01"), hex("81 00"), hex("8b 00"), hex("a6 00"));
   Bytes properties = identifier + hex("00 01 61 00 01 62");
@@ -851,25 +949,22 @@ TEST_CASE("v5 properties: the server rejects a property identifier of more than 
   INFO("identifier " << to_hex(identifier));
   REQUIRE(result.result == MQTT_RESULT_ERROR);
   REQUIRE(result.reason_code == MQTT_REASON_CODE_MALFORMED_PACKET);
-  REQUIRE(result.events == Events{ "publish_begin",
-                               "topic_name=\"t\"",
-                               "publish_properties_begin length=" + std::to_string(properties.size()) });
+  REQUIRE(result.events ==
+          Events{ "publish_begin", "topic_name=\"t\"", "publish_properties_begin length=" + std::to_string(properties.size()) });
 }
 
 /**
  * PROPERTIES PER PACKET TYPE
  */
 
-TEST_CASE("v5 properties: the decoder rejects a property that the packet type does not allow",
-    "[v5][properties][decoder]") {
+TEST_CASE("v5 properties: the decoder rejects a property that the packet type does not allow", "[v5][properties][decoder]") {
   Misplaced c = GENERATE(from_range(misplaced_properties()));
   const Place &place = c.place;
   Bytes list = place.lead + c.property.bytes;
   Bytes rest = place.head + props(list) + place.tail;
   Bytes bytes = packet(place.first_byte, rest);
-  size_t identifier_offset =
-      1 + vbi(static_cast<uint32_t>(rest.size())).size() + place.head.size() +
-      vbi(static_cast<uint32_t>(list.size())).size() + place.lead.size();
+  size_t identifier_offset = 1 + vbi(static_cast<uint32_t>(rest.size())).size() + place.head.size() +
+                             vbi(static_cast<uint32_t>(list.size())).size() + place.lead.size();
   Events expected = place.before;
   expected.push_back(place.properties_event + " length=" + std::to_string(list.size()));
   expected.insert(expected.end(), place.lead_events.begin(), place.lead_events.end());
@@ -885,9 +980,8 @@ TEST_CASE("v5 properties: the decoder rejects a property that the packet type do
 }
 
 TEST_CASE("v5 properties: the server decodes every property that CONNECT allows", "[v5][properties][decoder]") {
-  Bytes list = prop_u32(0x11, 10) + prop_str(0x15, "a") + prop_bin(0x16, raw("a")) + prop_byte(0x17, 1) +
-               prop_byte(0x19, 1) + prop_u16(0x21, 10) + prop_u16(0x22, 10) + prop_user("a", "b") +
-               prop_u32(0x27, 100);
+  Bytes list = prop_u32(0x11, 10) + prop_str(0x15, "a") + prop_bin(0x16, raw("a")) + prop_byte(0x17, 1) + prop_byte(0x19, 1) +
+               prop_u16(0x21, 10) + prop_u16(0x22, 10) + prop_user("a", "b") + prop_u32(0x27, 100);
 
   Decoded result = decode_checked(a_new_server, connect_v5(props(list), 0x02, str("c")));
 
@@ -909,8 +1003,8 @@ TEST_CASE("v5 properties: the server decodes every property that CONNECT allows"
 }
 
 TEST_CASE("v5 properties: the server decodes every property that Will Properties allow", "[v5][properties][decoder]") {
-  Bytes list = prop_byte(0x01, 1) + prop_u32(0x02, 10) + prop_str(0x03, "a") + prop_str(0x08, "a") +
-               prop_bin(0x09, raw("a")) + prop_u32(0x18, 10) + prop_user("a", "b");
+  Bytes list = prop_byte(0x01, 1) + prop_u32(0x02, 10) + prop_str(0x03, "a") + prop_str(0x08, "a") + prop_bin(0x09, raw("a")) +
+               prop_u32(0x18, 10) + prop_user("a", "b");
 
   Decoded result = decode_checked(a_new_server, connect_v5(props(), 0x06, str("c") + props(list) + str("w") + bin(raw("x"))));
 
@@ -943,10 +1037,10 @@ TEST_CASE("v5 properties: the client decodes every property that CONNACK allows"
     connect.properties = &properties;
     return client_after(connect);
   };
-  Bytes list = prop_u32(0x11, 10) + prop_str(0x12, "a") + prop_u16(0x13, 10) + prop_str(0x15, "a") +
-               prop_bin(0x16, raw("a")) + prop_str(0x1A, "a") + prop_str(0x1F, "a") + prop_u16(0x21, 10) +
-               prop_u16(0x22, 10) + prop_byte(0x24, 1) + prop_byte(0x25, 1) + prop_user("a", "b") +
-               prop_u32(0x27, 100) + prop_byte(0x28, 1) + prop_byte(0x29, 1) + prop_byte(0x2A, 1);
+  Bytes list = prop_u32(0x11, 10) + prop_str(0x12, "a") + prop_u16(0x13, 10) + prop_str(0x15, "a") + prop_bin(0x16, raw("a")) +
+               prop_str(0x1A, "a") + prop_str(0x1F, "a") + prop_u16(0x21, 10) + prop_u16(0x22, 10) + prop_byte(0x24, 1) +
+               prop_byte(0x25, 1) + prop_user("a", "b") + prop_u32(0x27, 100) + prop_byte(0x28, 1) + prop_byte(0x29, 1) +
+               prop_byte(0x2A, 1);
 
   Decoded result = decode_checked(make, connack_v5(props(list)));
 
@@ -973,11 +1067,12 @@ TEST_CASE("v5 properties: the client decodes every property that CONNACK allows"
   REQUIRE(result.state == MQTT_CODEC_CONNECTION_STATE_CONNECTED);
 }
 
-TEST_CASE("v5 properties: the client decodes a Server Reference in a CONNACK and a DISCONNECT",
-    "[v5][properties][decoder]") {
+TEST_CASE("v5 properties: the client decodes a Server Reference in a CONNACK and a DISCONNECT", "[v5][properties][decoder]") {
   auto c = GENERATE_COPY(values<std::tuple<const char *, Factory, Bytes, Events>>({
       { "CONNACK",
-          [] { return client_after(connect_message(5)); },
+          [] {
+            return client_after(connect_message(5));
+          },
           connack_v5(props(prop_str(0x1C, "a")), 0, 0x9C),
           { "connack_begin",
               "connack_properties_begin length=4",
@@ -1008,8 +1103,8 @@ TEST_CASE("v5 properties: the client decodes every property that PUBLISH allows"
     connect.properties = &properties;
     return connected_client(connect, connack_v5());
   };
-  Bytes list = prop_byte(0x01, 1) + prop_u32(0x02, 10) + prop_str(0x03, "a") + prop_str(0x08, "a") +
-               prop_bin(0x09, raw("a")) + prop_vbi(0x0B, 1) + prop_u16(0x23, 1) + prop_user("a", "b");
+  Bytes list = prop_byte(0x01, 1) + prop_u32(0x02, 10) + prop_str(0x03, "a") + prop_str(0x08, "a") + prop_bin(0x09, raw("a")) +
+               prop_vbi(0x0B, 1) + prop_u16(0x23, 1) + prop_user("a", "b");
 
   Decoded result = decode_checked(make, packet(0x30, str("t") + props(list) + raw("x")));
 
@@ -1044,7 +1139,9 @@ TEST_CASE("v5 properties: the decoder accepts a Reason String and a User Propert
   };
   Case c = GENERATE(values<Case>({
       { "PUBACK",
-          [] { return server_awaiting_puback(); },
+          [] {
+            return server_awaiting_puback();
+          },
           0x40,
           u16(1) + u8(0),
           {},
@@ -1053,7 +1150,9 @@ TEST_CASE("v5 properties: the decoder accepts a Reason String and a User Propert
           { "puback_end packet_identifier=1 reason_code=0x00" },
           MQTT_RESULT_DONE },
       { "PUBREC",
-          [] { return server_awaiting_pubrec(); },
+          [] {
+            return server_awaiting_pubrec();
+          },
           0x50,
           u16(1) + u8(0),
           {},
@@ -1062,7 +1161,9 @@ TEST_CASE("v5 properties: the decoder accepts a Reason String and a User Propert
           { "pubrec_end packet_identifier=1 reason_code=0x00" },
           MQTT_RESULT_DONE },
       { "PUBREL",
-          [] { return server_awaiting_pubrel(); },
+          [] {
+            return server_awaiting_pubrel();
+          },
           0x62,
           u16(1) + u8(0),
           {},
@@ -1071,7 +1172,9 @@ TEST_CASE("v5 properties: the decoder accepts a Reason String and a User Propert
           { "pubrel_end packet_identifier=1 reason_code=0x00" },
           MQTT_RESULT_DONE },
       { "PUBCOMP",
-          [] { return server_awaiting_pubcomp(); },
+          [] {
+            return server_awaiting_pubcomp();
+          },
           0x70,
           u16(1) + u8(0),
           {},
@@ -1080,7 +1183,9 @@ TEST_CASE("v5 properties: the decoder accepts a Reason String and a User Propert
           { "pubcomp_end packet_identifier=1 reason_code=0x00" },
           MQTT_RESULT_DONE },
       { "SUBACK",
-          [] { return client_awaiting_suback(); },
+          [] {
+            return client_awaiting_suback();
+          },
           0x90,
           u16(1),
           u8(0),
@@ -1089,7 +1194,9 @@ TEST_CASE("v5 properties: the decoder accepts a Reason String and a User Propert
           { "reason_code=0x00", "suback_end packet_identifier=1" },
           MQTT_RESULT_DONE },
       { "UNSUBACK",
-          [] { return client_awaiting_unsuback(); },
+          [] {
+            return client_awaiting_unsuback();
+          },
           0xB0,
           u16(1),
           u8(0),
@@ -1121,8 +1228,7 @@ TEST_CASE("v5 properties: the decoder accepts a Reason String and a User Propert
   REQUIRE(result.events == expected);
 }
 
-TEST_CASE("v5 properties: the server decodes the properties that SUBSCRIBE and UNSUBSCRIBE allow",
-    "[v5][properties][decoder]") {
+TEST_CASE("v5 properties: the server decodes the properties that SUBSCRIBE and UNSUBSCRIBE allow", "[v5][properties][decoder]") {
   Bytes subscribe = packet(0x82, u16(1) + props(prop_vbi(0x0B, 5) + prop_user("a", "b")) + str("a") + u8(0));
   Bytes unsubscribe = packet(0xA2, u16(2) + props(prop_user("a", "b")) + str("a"));
 
@@ -1144,7 +1250,9 @@ TEST_CASE("v5 properties: the server decodes the properties that SUBSCRIBE and U
 }
 
 TEST_CASE("v5 properties: the server decodes every property that AUTH allows", "[v5][properties][decoder]") {
-  Factory make = [] { return server_after(ENHANCED_CONNECT); };
+  Factory make = [] {
+    return server_after(ENHANCED_CONNECT);
+  };
   Bytes list = prop_str(0x15, "a") + prop_bin(0x16, raw("a")) + prop_str(0x1F, "a") + prop_user("a", "b");
 
   Decoded result = decode_checked(make, packet(0xF0, u8(0x18) + props(list)));
@@ -1161,7 +1269,9 @@ TEST_CASE("v5 properties: the server decodes every property that AUTH allows", "
 
 TEST_CASE("v5 properties: the server decodes a Session Expiry Interval in a DISCONNECT", "[v5][properties][decoder]") {
   /* The CONNECT has a non-zero Session Expiry Interval, so the client can change it. */
-  Factory make = [] { return connected_server(connect_v5(props(prop_u32(0x11, 10))), connack_message()); };
+  Factory make = [] {
+    return connected_server(connect_v5(props(prop_u32(0x11, 10))), connack_message());
+  };
 
   Decoded result = decode_checked(make, packet(0xE0, u8(0) + props(prop_u32(0x11, 20))));
 
@@ -1172,8 +1282,7 @@ TEST_CASE("v5 properties: the server decodes a Session Expiry Interval in a DISC
                                "disconnect_end reason_code=0x00" });
 }
 
-TEST_CASE("v5 properties: the encoder refuses a property that the packet type does not allow",
-    "[v5][properties][encoder]") {
+TEST_CASE("v5 properties: the encoder refuses a property that the packet type does not allow", "[v5][properties][encoder]") {
   MisplacedSend c = GENERATE(from_range(misplaced_sends()));
   std::vector<uint8_t> identifiers = c.sender.required;
   identifiers.push_back(c.identifier);
@@ -1189,23 +1298,22 @@ TEST_CASE("v5 properties: the encoder refuses a property that the packet type do
   REQUIRE(from->codec.connection_state == state);
 }
 
-TEST_CASE("v5 properties: the client encodes every property that PUBLISH allows from a client, in order",
-    "[v5][properties][encoder]") {
+TEST_CASE(
+    "v5 properties: the client encodes every property that PUBLISH allows from a client, in order", "[v5][properties][encoder]") {
   mqtt_properties properties = only({ 0x01, 0x02, 0x03, 0x08, 0x09, 0x26 });
   EndpointPtr client = connected_client(5);
 
   Encoded encoded = encode(*client, message_of(publish_of(0, 0, &properties)));
 
-  Bytes list = prop_byte(0x01, 1) + prop_u32(0x02, 10) + prop_str(0x03, "a") + prop_str(0x08, "a") +
-               prop_bin(0x09, raw("a")) + prop_user("a", "b");
+  Bytes list = prop_byte(0x01, 1) + prop_u32(0x02, 10) + prop_str(0x03, "a") + prop_str(0x08, "a") + prop_bin(0x09, raw("a")) +
+               prop_user("a", "b");
   REQUIRE(encoded.result == MQTT_RESULT_DONE);
   REQUIRE(encoded.bytes == packet(0x30, str("t") + props(list) + raw("x")));
 }
 
 TEST_CASE("v5 properties: the server encodes the CONNACK properties that need no other CONNECT property, in order",
     "[v5][properties][encoder]") {
-  mqtt_properties properties =
-      only({ 0x11, 0x12, 0x13, 0x1F, 0x21, 0x22, 0x24, 0x25, 0x26, 0x27, 0x28, 0x29, 0x2A });
+  mqtt_properties properties = only({ 0x11, 0x12, 0x13, 0x1F, 0x21, 0x22, 0x24, 0x25, 0x26, 0x27, 0x28, 0x29, 0x2A });
   mqtt_connack_message connack = connack_message();
   connack.properties = &properties;
   /* An empty Client Identifier, so the server assigns one. */
@@ -1213,10 +1321,9 @@ TEST_CASE("v5 properties: the server encodes the CONNACK properties that need no
 
   Encoded encoded = encode(*server, message_of(connack));
 
-  Bytes list = prop_u32(0x11, 10) + prop_str(0x12, "a") + prop_u16(0x13, 10) + prop_str(0x1F, "a") +
-               prop_u16(0x21, 10) + prop_u16(0x22, 10) + prop_byte(0x24, 1) + prop_byte(0x25, 1) +
-               prop_user("a", "b") + prop_u32(0x27, 100) + prop_byte(0x28, 1) + prop_byte(0x29, 1) +
-               prop_byte(0x2A, 1);
+  Bytes list = prop_u32(0x11, 10) + prop_str(0x12, "a") + prop_u16(0x13, 10) + prop_str(0x1F, "a") + prop_u16(0x21, 10) +
+               prop_u16(0x22, 10) + prop_byte(0x24, 1) + prop_byte(0x25, 1) + prop_user("a", "b") + prop_u32(0x27, 100) +
+               prop_byte(0x28, 1) + prop_byte(0x29, 1) + prop_byte(0x2A, 1);
   REQUIRE(encoded.result == MQTT_RESULT_DONE);
   REQUIRE(encoded.bytes == packet(0x20, hex("00 00") + props(list)));
 }
@@ -1224,7 +1331,10 @@ TEST_CASE("v5 properties: the server encodes the CONNACK properties that need no
 TEST_CASE("v5 properties: the encoder writes a Reason String and a User Property in each packet that allows them",
     "[v5][properties][encoder]") {
   static const mqtt_properties properties = only({ 0x1F, 0x26 });
-  Sender sender = GENERATE(filter([](const Sender &s) { return allows(s.allowed, 0x1F) && s.allowed.size() == 2; },
+  Sender sender = GENERATE(filter(
+      [](const Sender &s) {
+        return allows(s.allowed, 0x1F) && s.allowed.size() == 2;
+      },
       from_range(senders())));
   Bytes list = prop_str(0x1F, "a") + prop_user("a", "b");
   std::string name = sender.name;
@@ -1276,7 +1386,9 @@ TEST_CASE("v5 properties: the client encodes the properties that SUBSCRIBE, UNSU
  */
 
 TEST_CASE("v5 properties: the server rejects a Reason String repeated in a PUBACK", "[v5][properties][decoder]") {
-  Factory make = [] { return server_awaiting_puback(); };
+  Factory make = [] {
+    return server_awaiting_puback();
+  };
   Bytes list = prop_str(0x1F, "a") + prop_str(0x1F, "b");
 
   Decoded result = decode_checked(make, packet(0x40, u16(1) + u8(0) + props(list)));
@@ -1343,8 +1455,7 @@ TEST_CASE("v5 packet identifier: the server decodes Packet Identifiers 1 and 655
   mqtt_int2 identifier = GENERATE(mqtt_int2{ 1 }, mqtt_int2{ 65535 });
   std::string id = std::to_string(identifier);
   Bytes bytes = publish_bytes(0x32, identifier) + publish_bytes(0x34, identifier) +
-                packet(0x82, u16(identifier) + props() + str("a") + u8(0)) +
-                packet(0xA2, u16(identifier) + props() + str("a"));
+                packet(0x82, u16(identifier) + props() + str("a") + u8(0)) + packet(0xA2, u16(identifier) + props() + str("a"));
 
   Decoded result = decode_checked(a_connected_server, bytes);
 
@@ -1408,8 +1519,8 @@ TEST_CASE("v5 packet identifier: the client cannot encode Packet Identifier 0 in
   REQUIRE(client->codec.send_quota == 65535);
 }
 
-TEST_CASE("v5 packet identifier: the client encodes non-zero Packet Identifiers [MQTT-2.2.1-3]",
-    "[v5][packet_identifier][encoder]") {
+TEST_CASE(
+    "v5 packet identifier: the client encodes non-zero Packet Identifiers [MQTT-2.2.1-3]", "[v5][packet_identifier][encoder]") {
   int kind = GENERATE(1, 2, 3);
   mqtt_message message = kind == 1   ? message_of(publish_of(1, 65535))
                          : kind == 2 ? message_of(subscribe_of(65535))
@@ -1473,10 +1584,30 @@ TEST_CASE("v5 packet identifier: the server rejects Packet Identifier 0 in a PUB
           "[MQTT-2.2.1-5]",
     "[v5][packet_identifier][decoder]") {
   auto c = GENERATE_COPY(values<std::tuple<const char *, Factory, uint8_t, std::string>>({
-      { "PUBACK", [] { return server_awaiting_puback(); }, 0x40, "puback_begin" },
-      { "PUBREC", [] { return server_awaiting_pubrec(); }, 0x50, "pubrec_begin" },
-      { "PUBREL", [] { return server_awaiting_pubrel(); }, 0x62, "pubrel_begin" },
-      { "PUBCOMP", [] { return server_awaiting_pubcomp(); }, 0x70, "pubcomp_begin" },
+      { "PUBACK",
+          [] {
+            return server_awaiting_puback();
+          },
+          0x40,
+          "puback_begin" },
+      { "PUBREC",
+          [] {
+            return server_awaiting_pubrec();
+          },
+          0x50,
+          "pubrec_begin" },
+      { "PUBREL",
+          [] {
+            return server_awaiting_pubrel();
+          },
+          0x62,
+          "pubrel_begin" },
+      { "PUBCOMP",
+          [] {
+            return server_awaiting_pubcomp();
+          },
+          0x70,
+          "pubcomp_begin" },
   }));
   Bytes rest = GENERATE(hex("00 00"), hex("00 00 00"), hex("00 00 00 00"));
 
@@ -1493,10 +1624,30 @@ TEST_CASE("v5 packet identifier: the server decodes Packet Identifier 65535 in a
           "PUBCOMP [MQTT-2.2.1-5]",
     "[v5][packet_identifier][decoder]") {
   auto c = GENERATE_COPY(values<std::tuple<const char *, Factory, uint8_t, std::string>>({
-      { "PUBACK", [] { return server_awaiting_puback(65535); }, 0x40, "puback" },
-      { "PUBREC", [] { return server_awaiting_pubrec(65535); }, 0x50, "pubrec" },
-      { "PUBREL", [] { return server_awaiting_pubrel(65535); }, 0x62, "pubrel" },
-      { "PUBCOMP", [] { return server_awaiting_pubcomp(65535); }, 0x70, "pubcomp" },
+      { "PUBACK",
+          [] {
+            return server_awaiting_puback(65535);
+          },
+          0x40,
+          "puback" },
+      { "PUBREC",
+          [] {
+            return server_awaiting_pubrec(65535);
+          },
+          0x50,
+          "pubrec" },
+      { "PUBREL",
+          [] {
+            return server_awaiting_pubrel(65535);
+          },
+          0x62,
+          "pubrel" },
+      { "PUBCOMP",
+          [] {
+            return server_awaiting_pubcomp(65535);
+          },
+          0x70,
+          "pubcomp" },
   }));
   const std::string &name = std::get<3>(c);
 
@@ -1530,8 +1681,18 @@ TEST_CASE("v5 packet identifier: the encoder cannot send Packet Identifier 0 in 
 TEST_CASE("v5 packet identifier: the client rejects Packet Identifier 0 in a SUBACK or UNSUBACK [MQTT-2.2.1-6]",
     "[v5][packet_identifier][decoder]") {
   auto c = GENERATE_COPY(values<std::tuple<const char *, Factory, Bytes, std::string>>({
-      { "SUBACK", [] { return client_awaiting_suback(); }, hex("90 04 00 00 00 00"), "suback_begin" },
-      { "UNSUBACK", [] { return client_awaiting_unsuback(); }, hex("b0 04 00 00 00 00"), "unsuback_begin" },
+      { "SUBACK",
+          [] {
+            return client_awaiting_suback();
+          },
+          hex("90 04 00 00 00 00"),
+          "suback_begin" },
+      { "UNSUBACK",
+          [] {
+            return client_awaiting_unsuback();
+          },
+          hex("b0 04 00 00 00 00"),
+          "unsuback_begin" },
   }));
 
   Decoded result = decode_checked(std::get<1>(c), std::get<2>(c));
@@ -1547,11 +1708,15 @@ TEST_CASE("v5 packet identifier: the client decodes Packet Identifier 65535 in a
     "[v5][packet_identifier][decoder]") {
   auto c = GENERATE_COPY(values<std::tuple<const char *, Factory, Bytes, Events>>({
       { "SUBACK",
-          [] { return client_awaiting_suback(65535); },
+          [] {
+            return client_awaiting_suback(65535);
+          },
           hex("90 04 ff ff 00 00"),
           { "suback_begin", "suback_properties_begin length=0", "reason_code=0x00", "suback_end packet_identifier=65535" } },
       { "UNSUBACK",
-          [] { return client_awaiting_unsuback(65535); },
+          [] {
+            return client_awaiting_unsuback(65535);
+          },
           hex("b0 04 ff ff 00 00"),
           { "unsuback_begin",
               "unsuback_properties_begin length=0",

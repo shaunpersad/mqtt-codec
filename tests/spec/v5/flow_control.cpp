@@ -1,6 +1,6 @@
-#include <catch_amalgamated.hpp>
 #include "../../_support/harness.h"
 
+#include <catch_amalgamated.hpp>
 #include <tuple>
 
 using Events = std::vector<std::string>;
@@ -147,8 +147,8 @@ std::vector<std::pair<mqtt_message, Bytes>> server_messages() {
 
 TEST_CASE("v5 flow control: the client takes its send quota and the server limits from the CONNACK [MQTT-4.9.0-1]",
     "[v5][flow_control]") {
-  Bytes properties = prop_u16(0x21, 3) + prop_u16(0x22, 7) + prop_byte(0x24, 1) + prop_byte(0x25, 0) +
-                     prop_u32(0x27, 1000) + prop_byte(0x28, 0) + prop_byte(0x29, 0) + prop_byte(0x2A, 0);
+  Bytes properties = prop_u16(0x21, 3) + prop_u16(0x22, 7) + prop_byte(0x24, 1) + prop_byte(0x25, 0) + prop_u32(0x27, 1000) +
+                     prop_byte(0x28, 0) + prop_byte(0x29, 0) + prop_byte(0x2A, 0);
 
   EndpointPtr client = connected_client(connect_message(5), connack_v5(props(properties)));
 
@@ -163,8 +163,8 @@ TEST_CASE("v5 flow control: the client takes its send quota and the server limit
   REQUIRE(client->codec.peer_limits.shared_subscription_available == 0);
 }
 
-TEST_CASE("v5 flow control: the client uses the defaults for limits that the CONNACK leaves out [MQTT-4.9.0-1]",
-    "[v5][flow_control]") {
+TEST_CASE(
+    "v5 flow control: the client uses the defaults for limits that the CONNACK leaves out [MQTT-4.9.0-1]", "[v5][flow_control]") {
   EndpointPtr client = connected_client(5);
 
   REQUIRE(client->codec.send_quota == 65535);
@@ -189,8 +189,8 @@ TEST_CASE("v5 flow control: the server takes its send quota and the client limit
   REQUIRE(server->codec.peer_limits.maximum_packet_size == 500);
 }
 
-TEST_CASE("v5 flow control: the server uses the defaults for limits that the CONNECT leaves out [MQTT-4.9.0-1]",
-    "[v5][flow_control]") {
+TEST_CASE(
+    "v5 flow control: the server uses the defaults for limits that the CONNECT leaves out [MQTT-4.9.0-1]", "[v5][flow_control]") {
   EndpointPtr server = connected_server(5);
 
   REQUIRE(server->codec.send_quota == 65535);
@@ -212,8 +212,7 @@ TEST_CASE("v5 flow control: the client records the limits it sent in the CONNECT
   REQUIRE(client->codec.local_limits.maximum_packet_size == 200);
 }
 
-TEST_CASE("v5 flow control: the client uses the defaults for limits that its CONNECT leaves out",
-    "[v5][flow_control]") {
+TEST_CASE("v5 flow control: the client uses the defaults for limits that its CONNECT leaves out", "[v5][flow_control]") {
   EndpointPtr client = connected_client(5);
 
   REQUIRE(client->codec.local_limits.receive_maximum == 65535);
@@ -245,8 +244,7 @@ TEST_CASE("v5 flow control: the server records the limits it sent in the CONNACK
   REQUIRE(server->codec.local_limits.shared_subscription_available == 0);
 }
 
-TEST_CASE("v5 flow control: the server uses the defaults for limits that its CONNACK leaves out",
-    "[v5][flow_control]") {
+TEST_CASE("v5 flow control: the server uses the defaults for limits that its CONNACK leaves out", "[v5][flow_control]") {
   EndpointPtr server = connected_server(5);
 
   REQUIRE(server->codec.local_limits.receive_maximum == 65535);
@@ -326,8 +324,8 @@ TEST_CASE("v5 flow control: the server still encodes other packets when its send
   REQUIRE(server->codec.send_quota == 0);
 }
 
-TEST_CASE("v5 flow control: the sender still decodes packets when its send quota is 0 [MQTT-4.9.0-3]",
-    "[v5][flow_control][decoder]") {
+TEST_CASE(
+    "v5 flow control: the sender still decodes packets when its send quota is 0 [MQTT-4.9.0-3]", "[v5][flow_control][decoder]") {
   mqtt_codec_mode mode = GENERATE(MQTT_CODEC_MODE_SERVER, MQTT_CODEC_MODE_CLIENT);
   EndpointPtr endpoint = sender_out_of_quota(mode);
   Bytes ping = mode == MQTT_CODEC_MODE_SERVER ? hex("c0 00") : hex("d0 00");
@@ -344,14 +342,11 @@ TEST_CASE("v5 flow control: the sender still decodes packets when its send quota
                                mode == MQTT_CODEC_MODE_SERVER ? "pingreq" : "pingresp" });
 }
 
-TEST_CASE("v5 flow control: a PUBACK or PUBCOMP with any Reason Code returns one unit of send quota",
-    "[v5][flow_control][decoder]") {
+TEST_CASE(
+    "v5 flow control: a PUBACK or PUBCOMP with any Reason Code returns one unit of send quota", "[v5][flow_control][decoder]") {
   mqtt_codec_mode mode = GENERATE(MQTT_CODEC_MODE_SERVER, MQTT_CODEC_MODE_CLIENT);
-  Bytes ack = GENERATE(hex("40 02 00 01"),
-      hex("40 03 00 01 80"),
-      hex("40 03 00 01 97"),
-      hex("70 02 00 01"),
-      hex("70 03 00 01 92"));
+  Bytes ack =
+      GENERATE(hex("40 02 00 01"), hex("40 03 00 01 80"), hex("40 03 00 01 97"), hex("70 02 00 01"), hex("70 03 00 01 92"));
   EndpointPtr endpoint = sender_out_of_quota(mode);
 
   decode_step(*endpoint, ack);
@@ -451,7 +446,9 @@ TEST_CASE("v5 flow control: the receiver rejects a QoS 1 or QoS 2 PUBLISH beyond
 TEST_CASE("v5 flow control: the receiver accepts QoS 1 and QoS 2 PUBLISH packets up to the Receive Maximum it sent",
     "[v5][flow_control][decoder]") {
   mqtt_codec_mode mode = GENERATE(MQTT_CODEC_MODE_SERVER, MQTT_CODEC_MODE_CLIENT);
-  Factory receiver = [mode] { return announcing_receive_maximum(mode, 2); };
+  Factory receiver = [mode] {
+    return announcing_receive_maximum(mode, 2);
+  };
 
   Decoded result = decode_checked(receiver, publish_bytes(1, 1) + publish_bytes(2, 2));
 
@@ -465,7 +462,9 @@ TEST_CASE("v5 flow control: the receiver accepts QoS 1 and QoS 2 PUBLISH packets
 TEST_CASE("v5 flow control: the receiver at its Receive Maximum still accepts QoS 0 PUBLISH and other packets",
     "[v5][flow_control][decoder]") {
   mqtt_codec_mode mode = GENERATE(MQTT_CODEC_MODE_SERVER, MQTT_CODEC_MODE_CLIENT);
-  Factory at_limit = [mode] { return full_receiver(mode); };
+  Factory at_limit = [mode] {
+    return full_receiver(mode);
+  };
   Bytes ping = mode == MQTT_CODEC_MODE_SERVER ? hex("c0 00") : hex("d0 00");
 
   Decoded result = decode_checked(at_limit, packet(0x30, str("a") + props()) + hex("62 02 00 07") + ping);
@@ -603,8 +602,7 @@ TEST_CASE("v5 flow control: a client and a server complete a QoS 2 exchange with
  * DELIVERY PROTOCOL PACKET CONTENTS
  */
 
-TEST_CASE("v5 QoS 0 delivery: the sender writes DUP 0 and cannot write DUP 1 [MQTT-4.3.1-1]",
-    "[v5][flow_control][encoder]") {
+TEST_CASE("v5 QoS 0 delivery: the sender writes DUP 0 and cannot write DUP 1 [MQTT-4.3.1-1]", "[v5][flow_control][encoder]") {
   mqtt_codec_mode mode = GENERATE(MQTT_CODEC_MODE_SERVER, MQTT_CODEC_MODE_CLIENT);
   EndpointPtr endpoint = told(mode, {});
   mqtt_publish_message duplicate = publish_message(0, 0);
@@ -634,8 +632,7 @@ TEST_CASE("v5 QoS 1 and QoS 2 delivery: the sender writes the Packet Identifier,
   REQUIRE(encoded.bytes == packet(static_cast<uint8_t>(0x30 | (qos << 1)), str("a") + hex("0a 0b") + props()));
 }
 
-TEST_CASE("v5 QoS 1 and QoS 2 delivery: the sender writes DUP 1 on a redelivery [MQTT-3.3.1-1]",
-    "[v5][flow_control][encoder]") {
+TEST_CASE("v5 QoS 1 and QoS 2 delivery: the sender writes DUP 1 on a redelivery [MQTT-3.3.1-1]", "[v5][flow_control][encoder]") {
   mqtt_codec_mode mode = GENERATE(MQTT_CODEC_MODE_SERVER, MQTT_CODEC_MODE_CLIENT);
   unsigned qos = GENERATE(1u, 2u);
   mqtt_publish_message message = publish_message(qos, 5);

@@ -1,12 +1,15 @@
-#include <catch_amalgamated.hpp>
 #include "../../_support/harness.h"
+
+#include <catch_amalgamated.hpp>
 
 using Events = std::vector<std::string>;
 
 namespace {
 
 /* A client that sent a CONNECT with Clean Session 1 and waits for CONNACK. */
-const Factory a_connecting_client = [] { return client_after(connect_message(4)); };
+const Factory a_connecting_client = [] {
+  return client_after(connect_message(4));
+};
 
 /* A client that sent a CONNECT with Clean Session 0 and waits for CONNACK. */
 const Factory a_resuming_client = [] {
@@ -32,8 +35,7 @@ std::string connack_end(int session_present, const std::string &return_code) {
  * DECODER
  */
 
-TEST_CASE("v3.1.1 CONNACK: the client decodes a CONNACK that accepts the connection [MQTT-3.2.0-1]",
-    "[v311][connack][decoder]") {
+TEST_CASE("v3.1.1 CONNACK: the client decodes a CONNACK that accepts the connection [MQTT-3.2.0-1]", "[v311][connack][decoder]") {
   Decoded result = decode_checked(a_connecting_client, hex("20 02 00 00"));
 
   REQUIRE(result.result == MQTT_RESULT_DONE);
@@ -60,10 +62,10 @@ TEST_CASE("v3.1.1 CONNACK: the client accepts Session Present 1 after Clean Sess
   REQUIRE(result.state == MQTT_CODEC_CONNECTION_STATE_CONNECTED);
 }
 
-TEST_CASE("v3.1.1 CONNACK: the client closes the connection after a refusing return code [MQTT-3.2.2-5]",
-    "[v311][connack][decoder]") {
-  auto row = GENERATE(table<uint8_t, const char *>(
-      { { 0x01, "0x01" }, { 0x02, "0x02" }, { 0x03, "0x03" }, { 0x04, "0x04" }, { 0x05, "0x05" } }));
+TEST_CASE(
+    "v3.1.1 CONNACK: the client closes the connection after a refusing return code [MQTT-3.2.2-5]", "[v311][connack][decoder]") {
+  auto row = GENERATE(
+      table<uint8_t, const char *>({ { 0x01, "0x01" }, { 0x02, "0x02" }, { 0x03, "0x03" }, { 0x04, "0x04" }, { 0x05, "0x05" } }));
 
   Decoded result = decode_checked(a_connecting_client, hex("20 02 00") + u8(std::get<0>(row)));
 
@@ -74,8 +76,7 @@ TEST_CASE("v3.1.1 CONNACK: the client closes the connection after a refusing ret
   REQUIRE(result.state == MQTT_CODEC_CONNECTION_STATE_CLOSED);
 }
 
-TEST_CASE("v3.1.1 CONNACK: the client ignores the bytes after a refusing CONNACK [MQTT-3.2.2-5]",
-    "[v311][connack][decoder]") {
+TEST_CASE("v3.1.1 CONNACK: the client ignores the bytes after a refusing CONNACK [MQTT-3.2.2-5]", "[v311][connack][decoder]") {
   Decoded result = decode_checked(a_connecting_client, hex("20 02 00 05 30 03 00 01 61"));
 
   REQUIRE(result.result == MQTT_RESULT_CLOSE_CONNECTION);
@@ -84,8 +85,8 @@ TEST_CASE("v3.1.1 CONNACK: the client ignores the bytes after a refusing CONNACK
   REQUIRE(result.state == MQTT_CODEC_CONNECTION_STATE_CLOSED);
 }
 
-TEST_CASE("v3.1.1 CONNACK: the client cannot encode after a refusing CONNACK [MQTT-3.2.2-5]",
-    "[v311][connack][decoder][encoder]") {
+TEST_CASE(
+    "v3.1.1 CONNACK: the client cannot encode after a refusing CONNACK [MQTT-3.2.2-5]", "[v311][connack][decoder][encoder]") {
   EndpointPtr client = client_after(connect_message(4));
   Decoded refused = decode(*client, hex("20 02 00 02"));
 
@@ -124,8 +125,7 @@ TEST_CASE("v3.1.1 CONNACK: the client rejects Session Present 1 with a non-zero 
   REQUIRE(result.state == MQTT_CODEC_CONNECTION_STATE_CLOSED);
 }
 
-TEST_CASE("v3.1.1 CONNACK: the client rejects set reserved bits in the Connect Acknowledge Flags",
-    "[v311][connack][decoder]") {
+TEST_CASE("v3.1.1 CONNACK: the client rejects set reserved bits in the Connect Acknowledge Flags", "[v311][connack][decoder]") {
   uint8_t flags = GENERATE(0x02, 0x03, 0x04, 0x40, 0x80, 0xFE, 0xFF);
 
   Decoded result = decode_checked(a_connecting_client, hex("20 02") + u8(flags) + hex("00"));
@@ -138,8 +138,7 @@ TEST_CASE("v3.1.1 CONNACK: the client rejects set reserved bits in the Connect A
   REQUIRE(result.state == MQTT_CODEC_CONNECTION_STATE_CLOSED);
 }
 
-TEST_CASE("v3.1.1 CONNACK: the client rejects set fixed header flags [MQTT-2.2.2-1] [MQTT-2.2.2-2]",
-    "[v311][connack][decoder]") {
+TEST_CASE("v3.1.1 CONNACK: the client rejects set fixed header flags [MQTT-2.2.2-1] [MQTT-2.2.2-2]", "[v311][connack][decoder]") {
   uint8_t first_byte = GENERATE(0x21, 0x22, 0x24, 0x28, 0x2F);
 
   Decoded result = decode_checked(a_connecting_client, u8(first_byte) + hex("02 00 00"));
@@ -165,7 +164,9 @@ TEST_CASE("v3.1.1 CONNACK: the client rejects a Remaining Length other than 2", 
 }
 
 TEST_CASE("v3.1.1 CONNACK: the client rejects a second CONNACK", "[v311][connack][decoder]") {
-  Factory connected = [] { return connected_client(4); };
+  Factory connected = [] {
+    return connected_client(4);
+  };
 
   Decoded result = decode_checked(connected, hex("20 02 00 00"));
 
@@ -177,7 +178,9 @@ TEST_CASE("v3.1.1 CONNACK: the client rejects a second CONNACK", "[v311][connack
 }
 
 TEST_CASE("v3.1.1 CONNACK: the client rejects a CONNACK before it sends CONNECT", "[v311][connack][decoder]") {
-  Factory fresh = [] { return new_client(); };
+  Factory fresh = [] {
+    return new_client();
+  };
 
   Decoded result = decode_checked(fresh, hex("20 02 00 00"));
 
@@ -187,8 +190,7 @@ TEST_CASE("v3.1.1 CONNACK: the client rejects a CONNACK before it sends CONNECT"
   REQUIRE(result.events.empty());
 }
 
-TEST_CASE("v3.1.1 CONNACK: the client rejects another packet before CONNACK [MQTT-3.2.0-1]",
-    "[v311][connack][decoder]") {
+TEST_CASE("v3.1.1 CONNACK: the client rejects another packet before CONNACK [MQTT-3.2.0-1]", "[v311][connack][decoder]") {
   std::string first = GENERATE("30 03 00 01 61",
       "32 05 00 01 61 00 01",
       "40 02 00 01",
@@ -210,8 +212,12 @@ TEST_CASE("v3.1.1 CONNACK: the client rejects another packet before CONNACK [MQT
 }
 
 TEST_CASE("v3.1.1 CONNACK: the server rejects a CONNACK", "[v311][connack][decoder]") {
-  Factory server = GENERATE(Factory([] { return server_after(connect_v311()); }),
-      Factory([] { return connected_server(4); }));
+  Factory server = GENERATE(Factory([] {
+    return server_after(connect_v311());
+  }),
+      Factory([] {
+        return connected_server(4);
+      }));
 
   Decoded result = decode_checked(server, hex("20 02 00 00"));
 
@@ -282,8 +288,7 @@ TEST_CASE("v3.1.1 CONNACK: the server encodes return code 0x02 to reject a Clien
   REQUIRE(server->codec.connection_state == MQTT_CODEC_CONNECTION_STATE_CLOSED);
 }
 
-TEST_CASE("v3.1.1 CONNACK: the server processes nothing after a refusing CONNACK [MQTT-3.1.4-5]",
-    "[v311][connack][encoder]") {
+TEST_CASE("v3.1.1 CONNACK: the server processes nothing after a refusing CONNACK [MQTT-3.1.4-5]", "[v311][connack][encoder]") {
   EndpointPtr server = server_after(connect_v311());
   Encoded refused = encode(*server, message_of(connack_with(0, 0x05)));
 
@@ -311,8 +316,7 @@ TEST_CASE("v3.1.1 CONNACK: the server cannot encode Session Present 1 with a non
   REQUIRE(server->codec.connection_state == MQTT_CODEC_CONNECTION_STATE_CONNECTING);
 }
 
-TEST_CASE("v3.1.1 CONNACK: the server cannot encode a reserved return code [MQTT-3.2.2-6]",
-    "[v311][connack][encoder]") {
+TEST_CASE("v3.1.1 CONNACK: the server cannot encode a reserved return code [MQTT-3.2.2-6]", "[v311][connack][encoder]") {
   uint8_t return_code = GENERATE(0x06, 0x7F, 0x80, 0x84, 0x85, 0x87, 0xFF);
   EndpointPtr server = server_after(connect_v311());
 
@@ -347,8 +351,8 @@ TEST_CASE("v3.1.1 CONNACK: the client cannot encode a CONNACK", "[v311][connack]
   REQUIRE(encoded.reason_code == MQTT_REASON_CODE_PROTOCOL_ERROR);
 }
 
-TEST_CASE("v3.1.1 CONNACK: the server cannot encode a CONNACK before it receives CONNECT [MQTT-3.2.0-1]",
-    "[v311][connack][encoder]") {
+TEST_CASE(
+    "v3.1.1 CONNACK: the server cannot encode a CONNACK before it receives CONNECT [MQTT-3.2.0-1]", "[v311][connack][encoder]") {
   EndpointPtr server = new_server();
 
   Encoded encoded = encode(*server, message_of(connack_message()));
@@ -358,15 +362,13 @@ TEST_CASE("v3.1.1 CONNACK: the server cannot encode a CONNACK before it receives
   REQUIRE(server->codec.connection_state == MQTT_CODEC_CONNECTION_STATE_NEW);
 }
 
-TEST_CASE("v3.1.1 CONNACK: the server cannot encode another packet before CONNACK [MQTT-3.2.0-1]",
-    "[v311][connack][encoder]") {
+TEST_CASE("v3.1.1 CONNACK: the server cannot encode another packet before CONNACK [MQTT-3.2.0-1]", "[v311][connack][encoder]") {
   mqtt_publish_message publish{};
   publish.topic_name = utf8("a");
   mqtt_ack_message ack{};
   ack.packet_identifier = 1;
-  mqtt_message message = GENERATE_COPY(message_of(publish),
-      message_of(MQTT_PACKET_TYPE_PUBACK, ack),
-      message_of(MQTT_PACKET_TYPE_PINGRESP));
+  mqtt_message message =
+      GENERATE_COPY(message_of(publish), message_of(MQTT_PACKET_TYPE_PUBACK, ack), message_of(MQTT_PACKET_TYPE_PINGRESP));
   EndpointPtr server = server_after(connect_v311());
 
   Encoded encoded = encode(*server, message);

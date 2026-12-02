@@ -1,5 +1,6 @@
-#include <catch_amalgamated.hpp>
 #include "../../_support/harness.h"
+
+#include <catch_amalgamated.hpp>
 
 using Events = std::vector<std::string>;
 
@@ -55,8 +56,12 @@ std::string length_event(const std::string &name, const Bytes &properties) {
   return name + "_properties_begin length=" + std::to_string(properties.size());
 }
 
-const Factory a_connecting_client = [] { return client_after(enhanced_connect()); };
-const Factory a_connecting_server = [] { return server_after(ENHANCED_CONNECT); };
+const Factory a_connecting_client = [] {
+  return client_after(enhanced_connect());
+};
+const Factory a_connecting_server = [] {
+  return server_after(ENHANCED_CONNECT);
+};
 
 /* A server that answered the CONNECT with AUTH 0x18. */
 const Factory a_challenging_server = [] {
@@ -73,8 +78,12 @@ const Factory a_challenged_client = [] {
   return client;
 };
 
-const Factory a_connected_client = [] { return connected_client(enhanced_connect(), connack_v5(props(METHOD))); };
-const Factory a_connected_server = [] { return connected_server(ENHANCED_CONNECT, connack_with(&SCRAM)); };
+const Factory a_connected_client = [] {
+  return connected_client(enhanced_connect(), connack_v5(props(METHOD)));
+};
+const Factory a_connected_server = [] {
+  return connected_server(ENHANCED_CONNECT, connack_with(&SCRAM));
+};
 
 Pair enhanced_pair() {
   return connected_pair(enhanced_connect(), connack_with(&SCRAM));
@@ -156,12 +165,12 @@ TEST_CASE("v5 enhanced authentication: the sides exchange several AUTH packets b
   Decoded connack = send(*server, *client, message_of(connack_with(&SCRAM)));
 
   REQUIRE(connect.result == MQTT_RESULT_DONE);
-  REQUIRE(first_challenge.events ==
-          Events{ "auth_begin", length_event("auth", METHOD), METHOD_EVENT, "auth_end reason_code=0x18" });
+  REQUIRE(
+      first_challenge.events == Events{ "auth_begin", length_event("auth", METHOD), METHOD_EVENT, "auth_end reason_code=0x18" });
   REQUIRE(first_response.result == MQTT_RESULT_DONE);
   REQUIRE(second_challenge.events.back() == "auth_end reason_code=0x18");
-  REQUIRE(second_response.events ==
-          Events{ "auth_begin", length_event("auth", METHOD), METHOD_EVENT, "auth_end reason_code=0x18" });
+  REQUIRE(
+      second_response.events == Events{ "auth_begin", length_event("auth", METHOD), METHOD_EVENT, "auth_end reason_code=0x18" });
   REQUIRE(connack.result == MQTT_RESULT_DONE);
   REQUIRE(client->codec.connection_state == MQTT_CODEC_CONNECTION_STATE_CONNECTED);
   REQUIRE(server->codec.connection_state == MQTT_CODEC_CONNECTION_STATE_CONNECTED);
@@ -371,7 +380,9 @@ TEST_CASE("v5 enhanced authentication: the server rejects the authentication dur
 TEST_CASE("v5 enhanced authentication: the client rejects an Authentication Method in the CONNACK when its "
           "CONNECT had none [MQTT-4.12.0-6]",
     "[v5][enhanced_authentication][decoder]") {
-  Factory client = [] { return client_after(connect_message(5)); };
+  Factory client = [] {
+    return client_after(connect_message(5));
+  };
   Bytes properties = GENERATE(as<Bytes>{}, METHOD, prop_bin(0x16, raw("d")));
 
   Decoded result = decode_checked(client, connack_v5(props(properties)));
@@ -512,8 +523,7 @@ TEST_CASE("v5 enhanced authentication: the server ends a failed re-authenticatio
   Pair pair = enhanced_pair();
   REQUIRE(send(*pair.client, *pair.server, auth_message(0x19, &SCRAM)).result == MQTT_RESULT_DONE);
 
-  Encoded disconnect =
-      encode(*pair.server, message_of(MQTT_PACKET_TYPE_DISCONNECT, mqtt_reason_message{ 0x87, nullptr }));
+  Encoded disconnect = encode(*pair.server, message_of(MQTT_PACKET_TYPE_DISCONNECT, mqtt_reason_message{ 0x87, nullptr }));
   Decoded received = decode(*pair.client, disconnect.bytes);
   Encoded after = encode(*pair.server, auth_message(0x18, &SCRAM));
 
@@ -534,8 +544,7 @@ TEST_CASE("v5 enhanced authentication: the client ends a failed re-authenticatio
   REQUIRE(send(*pair.client, *pair.server, auth_message(0x19, &SCRAM)).result == MQTT_RESULT_DONE);
   REQUIRE(send(*pair.server, *pair.client, auth_message(0x18, &SCRAM)).result == MQTT_RESULT_DONE);
 
-  Encoded disconnect =
-      encode(*pair.client, message_of(MQTT_PACKET_TYPE_DISCONNECT, mqtt_reason_message{ 0x80, nullptr }));
+  Encoded disconnect = encode(*pair.client, message_of(MQTT_PACKET_TYPE_DISCONNECT, mqtt_reason_message{ 0x80, nullptr }));
   Decoded received = decode(*pair.server, disconnect.bytes);
   Encoded after = encode(*pair.client, auth_message(0x18, &SCRAM));
 

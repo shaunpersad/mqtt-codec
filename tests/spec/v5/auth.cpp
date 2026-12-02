@@ -1,5 +1,6 @@
-#include <catch_amalgamated.hpp>
 #include "../../_support/harness.h"
+
+#include <catch_amalgamated.hpp>
 
 using Events = std::vector<std::string>;
 
@@ -52,12 +53,20 @@ std::string properties_begin(const Bytes &properties) {
 }
 
 /* Each side, after a CONNECT with an Authentication Method and before the CONNACK. */
-const Factory a_connecting_client = [] { return client_after(enhanced_connect()); };
-const Factory a_connecting_server = [] { return server_after(ENHANCED_CONNECT); };
+const Factory a_connecting_client = [] {
+  return client_after(enhanced_connect());
+};
+const Factory a_connecting_server = [] {
+  return server_after(ENHANCED_CONNECT);
+};
 
 /* Each side, after a CONNECT and a CONNACK with the same Authentication Method. */
-const Factory a_connected_client = [] { return connected_client(enhanced_connect(), connack_v5(props(METHOD))); };
-const Factory a_connected_server = [] { return connected_server(ENHANCED_CONNECT, enhanced_connack()); };
+const Factory a_connected_client = [] {
+  return connected_client(enhanced_connect(), connack_v5(props(METHOD)));
+};
+const Factory a_connected_server = [] {
+  return connected_server(ENHANCED_CONNECT, enhanced_connack());
+};
 
 /* A client that started a re-authentication, so the server can answer with AUTH 0x00 or 0x18. */
 const Factory a_reauthenticating_client = [] {
@@ -108,8 +117,8 @@ EndpointPtr connected_with_peer_maximum(bool client, uint32_t maximum) {
  * DECODER
  */
 
-TEST_CASE("v5 AUTH: the server decodes an AUTH with Continue authentication from the client [MQTT-3.15.2-1]",
-    "[v5][auth][decoder]") {
+TEST_CASE(
+    "v5 AUTH: the server decodes an AUTH with Continue authentication from the client [MQTT-3.15.2-1]", "[v5][auth][decoder]") {
   Bytes properties = METHOD + prop_bin(0x16, raw("client-final"));
 
   Decoded result = decode_checked(a_challenging_server, auth(0x18, properties));
@@ -124,8 +133,8 @@ TEST_CASE("v5 AUTH: the server decodes an AUTH with Continue authentication from
   REQUIRE(result.state == MQTT_CODEC_CONNECTION_STATE_CONNECTING);
 }
 
-TEST_CASE("v5 AUTH: the client decodes an AUTH with Continue authentication from the server [MQTT-3.15.2-1]",
-    "[v5][auth][decoder]") {
+TEST_CASE(
+    "v5 AUTH: the client decodes an AUTH with Continue authentication from the server [MQTT-3.15.2-1]", "[v5][auth][decoder]") {
   Bytes properties = METHOD + prop_bin(0x16, hex("00 01 ff"));
 
   Decoded result = decode_checked(a_connecting_client, auth(0x18, properties));
@@ -140,8 +149,7 @@ TEST_CASE("v5 AUTH: the client decodes an AUTH with Continue authentication from
   REQUIRE(result.state == MQTT_CODEC_CONNECTION_STATE_CONNECTING);
 }
 
-TEST_CASE("v5 AUTH: the server decodes an AUTH with Re-authenticate from the client [MQTT-3.15.2-1]",
-    "[v5][auth][decoder]") {
+TEST_CASE("v5 AUTH: the server decodes an AUTH with Re-authenticate from the client [MQTT-3.15.2-1]", "[v5][auth][decoder]") {
   Decoded result = decode_checked(a_connected_server, auth(0x19, METHOD));
 
   REQUIRE(result.result == MQTT_RESULT_DONE);
@@ -207,8 +215,7 @@ TEST_CASE("v5 AUTH: the server rejects Success, which only a server sends [MQTT-
   REQUIRE(result.state == MQTT_CODEC_CONNECTION_STATE_CLOSED);
 }
 
-TEST_CASE("v5 AUTH: the client rejects Re-authenticate, which only a client sends [MQTT-3.15.2-1]",
-    "[v5][auth][decoder]") {
+TEST_CASE("v5 AUTH: the client rejects Re-authenticate, which only a client sends [MQTT-3.15.2-1]", "[v5][auth][decoder]") {
   Factory client = GENERATE(a_connecting_client, a_reauthenticating_client);
 
   Decoded result = decode_checked(client, auth(0x19, METHOD));
@@ -220,8 +227,8 @@ TEST_CASE("v5 AUTH: the client rejects Re-authenticate, which only a client send
   REQUIRE(result.state == MQTT_CODEC_CONNECTION_STATE_CLOSED);
 }
 
-TEST_CASE("v5 AUTH: the client and the server reject a Reason Code that AUTH does not allow [MQTT-3.15.2-1]",
-    "[v5][auth][decoder]") {
+TEST_CASE(
+    "v5 AUTH: the client and the server reject a Reason Code that AUTH does not allow [MQTT-3.15.2-1]", "[v5][auth][decoder]") {
   bool client = GENERATE(false, true);
   int code = GENERATE(from_range(INVALID_CODES));
 
@@ -265,11 +272,9 @@ TEST_CASE("v5 AUTH: the server accepts Authentication Data before the Authentica
   Decoded result = decode_checked(a_challenging_server, auth(0x18, properties));
 
   REQUIRE(result.result == MQTT_RESULT_DONE);
-  REQUIRE(result.events == Events{ "auth_begin",
-                               properties_begin(properties),
-                               "property authentication_data=\"d\"",
-                               METHOD_EVENT,
-                               auth_end(0x18) });
+  REQUIRE(
+      result.events ==
+      Events{ "auth_begin", properties_begin(properties), "property authentication_data=\"d\"", METHOD_EVENT, auth_end(0x18) });
 }
 
 TEST_CASE("v5 AUTH: the client and the server reject the Authentication Method repeated", "[v5][auth][decoder]") {
@@ -285,8 +290,7 @@ TEST_CASE("v5 AUTH: the client and the server reject the Authentication Method r
   REQUIRE(result.state == MQTT_CODEC_CONNECTION_STATE_CLOSED);
 }
 
-TEST_CASE("v5 AUTH: the client and the server reject Authentication Data or a Reason String repeated",
-    "[v5][auth][decoder]") {
+TEST_CASE("v5 AUTH: the client and the server reject Authentication Data or a Reason String repeated", "[v5][auth][decoder]") {
   bool client = GENERATE(false, true);
   Bytes property;
   std::string first_event;
@@ -304,8 +308,7 @@ TEST_CASE("v5 AUTH: the client and the server reject Authentication Data or a Re
   REQUIRE(result.events == Events{ "auth_begin", properties_begin(properties), METHOD_EVENT, first_event });
 }
 
-TEST_CASE("v5 AUTH: the client and the server decode a Reason String and User Properties in order",
-    "[v5][auth][decoder]") {
+TEST_CASE("v5 AUTH: the client and the server decode a Reason String and User Properties in order", "[v5][auth][decoder]") {
   bool client = GENERATE(false, true);
   Bytes properties = METHOD + prop_str(0x1F, "step 2") + prop_user("a", "1") + prop_user("a", "2");
 
@@ -359,8 +362,7 @@ TEST_CASE("v5 AUTH: the client and the server reject a property that AUTH does n
 }
 
 TEST_CASE("v5 AUTH: the server rejects a Property Length that does not match the packet", "[v5][auth][decoder]") {
-  Bytes bytes = GENERATE(hex("f0 02 18 09 15 00 05 53 43 52 41 4d"),
-      packet(0xF0, u8(0x18) + props(METHOD) + hex("00")));
+  Bytes bytes = GENERATE(hex("f0 02 18 09 15 00 05 53 43 52 41 4d"), packet(0xF0, u8(0x18) + props(METHOD) + hex("00")));
 
   Decoded result = decode_checked(a_connecting_server, bytes);
 
@@ -370,10 +372,14 @@ TEST_CASE("v5 AUTH: the server rejects a Property Length that does not match the
   REQUIRE(result.state == MQTT_CODEC_CONNECTION_STATE_CLOSED);
 }
 
-TEST_CASE("v5 AUTH: the client rejects an AUTH when its CONNECT had no Authentication Method [MQTT-4.12.0-6]",
-    "[v5][auth][decoder]") {
-  Factory client = GENERATE(Factory([] { return client_after(connect_message(5)); }),
-      Factory([] { return connected_client(5); }));
+TEST_CASE(
+    "v5 AUTH: the client rejects an AUTH when its CONNECT had no Authentication Method [MQTT-4.12.0-6]", "[v5][auth][decoder]") {
+  Factory client = GENERATE(Factory([] {
+    return client_after(connect_message(5));
+  }),
+      Factory([] {
+        return connected_client(5);
+      }));
   Bytes properties = GENERATE(as<Bytes>{}, METHOD, Bytes{});
 
   Decoded result = decode_checked(client, auth(0x18, properties));
@@ -386,10 +392,14 @@ TEST_CASE("v5 AUTH: the client rejects an AUTH when its CONNECT had no Authentic
   REQUIRE(result.state == MQTT_CODEC_CONNECTION_STATE_CLOSED);
 }
 
-TEST_CASE("v5 AUTH: the server rejects an AUTH when the CONNECT had no Authentication Method [MQTT-4.12.0-7]",
-    "[v5][auth][decoder]") {
-  Factory server = GENERATE(Factory([] { return server_after(connect_v5()); }),
-      Factory([] { return connected_server(5); }));
+TEST_CASE(
+    "v5 AUTH: the server rejects an AUTH when the CONNECT had no Authentication Method [MQTT-4.12.0-7]", "[v5][auth][decoder]") {
+  Factory server = GENERATE(Factory([] {
+    return server_after(connect_v5());
+  }),
+      Factory([] {
+        return connected_server(5);
+      }));
   uint8_t code = GENERATE(0x18, 0x19);
 
   Decoded result = decode_checked(server, auth(code, METHOD));
@@ -452,8 +462,7 @@ TEST_CASE("v5 AUTH: the client encodes Re-authenticate and the server encodes Su
   REQUIRE(server->codec.connection_state == MQTT_CODEC_CONNECTION_STATE_CONNECTED);
 }
 
-TEST_CASE("v5 AUTH: the encoder cannot encode an AUTH without an Authentication Method [MQTT-4.12.0-5]",
-    "[v5][auth][encoder]") {
+TEST_CASE("v5 AUTH: the encoder cannot encode an AUTH without an Authentication Method [MQTT-4.12.0-5]", "[v5][auth][encoder]") {
   bool client = GENERATE(false, true);
   mqtt_properties empty{};
   mqtt_properties data_only{};
@@ -482,8 +491,7 @@ TEST_CASE("v5 AUTH: the server cannot encode Success with no properties [MQTT-4.
   REQUIRE(server->codec.connection_state == MQTT_CODEC_CONNECTION_STATE_CONNECTED);
 }
 
-TEST_CASE("v5 AUTH: the client cannot encode Success, which only a server sends [MQTT-3.15.2-1]",
-    "[v5][auth][encoder]") {
+TEST_CASE("v5 AUTH: the client cannot encode Success, which only a server sends [MQTT-3.15.2-1]", "[v5][auth][encoder]") {
   Factory client = GENERATE(a_connecting_client, a_connected_client);
   EndpointPtr endpoint = client();
   mqtt_codec_connection_state before = endpoint->codec.connection_state;
@@ -495,8 +503,7 @@ TEST_CASE("v5 AUTH: the client cannot encode Success, which only a server sends 
   REQUIRE(endpoint->codec.connection_state == before);
 }
 
-TEST_CASE("v5 AUTH: the server cannot encode Re-authenticate, which only a client sends [MQTT-3.15.2-1]",
-    "[v5][auth][encoder]") {
+TEST_CASE("v5 AUTH: the server cannot encode Re-authenticate, which only a client sends [MQTT-3.15.2-1]", "[v5][auth][encoder]") {
   Factory server = GENERATE(a_connecting_server, a_connected_server);
   EndpointPtr endpoint = server();
   mqtt_codec_connection_state before = endpoint->codec.connection_state;
@@ -508,8 +515,7 @@ TEST_CASE("v5 AUTH: the server cannot encode Re-authenticate, which only a clien
   REQUIRE(endpoint->codec.connection_state == before);
 }
 
-TEST_CASE("v5 AUTH: the encoder cannot encode a Reason Code that AUTH does not allow [MQTT-3.15.2-1]",
-    "[v5][auth][encoder]") {
+TEST_CASE("v5 AUTH: the encoder cannot encode a Reason Code that AUTH does not allow [MQTT-3.15.2-1]", "[v5][auth][encoder]") {
   bool client = GENERATE(false, true);
   int code = GENERATE(from_range(INVALID_CODES));
   EndpointPtr endpoint = sender(client);
@@ -569,8 +575,12 @@ TEST_CASE("v5 AUTH: the encoder writes a Reason String and User Properties in or
 TEST_CASE("v5 AUTH: the server cannot encode an AUTH when the CONNECT had no Authentication Method "
           "[MQTT-4.12.0-6]",
     "[v5][auth][encoder]") {
-  Factory server = GENERATE(Factory([] { return server_after(connect_v5()); }),
-      Factory([] { return connected_server(5); }));
+  Factory server = GENERATE(Factory([] {
+    return server_after(connect_v5());
+  }),
+      Factory([] {
+        return connected_server(5);
+      }));
   EndpointPtr endpoint = server();
   mqtt_codec_connection_state before = endpoint->codec.connection_state;
 
@@ -584,8 +594,12 @@ TEST_CASE("v5 AUTH: the server cannot encode an AUTH when the CONNECT had no Aut
 TEST_CASE("v5 AUTH: the client cannot encode an AUTH when its CONNECT had no Authentication Method "
           "[MQTT-4.12.0-7]",
     "[v5][auth][encoder]") {
-  Factory client = GENERATE(Factory([] { return client_after(connect_message(5)); }),
-      Factory([] { return connected_client(5); }));
+  Factory client = GENERATE(Factory([] {
+    return client_after(connect_message(5));
+  }),
+      Factory([] {
+        return connected_client(5);
+      }));
   uint8_t code = GENERATE(0x18, 0x19);
   EndpointPtr endpoint = client();
   mqtt_codec_connection_state before = endpoint->codec.connection_state;

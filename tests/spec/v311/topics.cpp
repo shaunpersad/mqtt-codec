@@ -1,12 +1,17 @@
-#include <catch_amalgamated.hpp>
 #include "../../_support/harness.h"
+
+#include <catch_amalgamated.hpp>
 
 using Events = std::vector<std::string>;
 
 namespace {
 
-const Factory a_connected_server = [] { return connected_server(4); };
-const Factory a_connected_client = [] { return connected_client(4); };
+const Factory a_connected_server = [] {
+  return connected_server(4);
+};
+const Factory a_connected_client = [] {
+  return connected_client(4);
+};
 
 const std::string QOS0_END = "publish_end dup=0 qos=0 retain=0 packet_identifier=0";
 
@@ -66,8 +71,17 @@ TEST_CASE("v3.1.1 topics: the decoder accepts Topic Names of one or more charact
           "and a leading $ [MQTT-4.7.3-1]",
     "[v311][topics][decoder]") {
   int side = GENERATE(0, 1);
-  std::string topic = GENERATE("/", "a", " ", "a b", "/finance", "sport/", "a//b", "sport/tennis/player1", "$SYS/broker",
-      "ACCOUNTS/Accounts", "caf\xc3\xa9");
+  std::string topic = GENERATE("/",
+      "a",
+      " ",
+      "a b",
+      "/finance",
+      "sport/",
+      "a//b",
+      "sport/tennis/player1",
+      "$SYS/broker",
+      "ACCOUNTS/Accounts",
+      "caf\xc3\xa9");
   const Factory &receiver = side == 0 ? a_connected_server : a_connected_client;
 
   Decoded result = decode_checked(receiver, packet(0x30, str(topic)));
@@ -77,8 +91,7 @@ TEST_CASE("v3.1.1 topics: the decoder accepts Topic Names of one or more charact
   REQUIRE(result.events == Events{ "publish_begin", "topic_name=" + quote(topic), "payload=\"\"", QOS0_END });
 }
 
-TEST_CASE("v3.1.1 topics: the decoder accepts a Topic Name of 65,535 bytes [MQTT-4.7.3-3]",
-    "[v311][topics][decoder]") {
+TEST_CASE("v3.1.1 topics: the decoder accepts a Topic Name of 65,535 bytes [MQTT-4.7.3-3]", "[v311][topics][decoder]") {
   std::string topic(65535, 'a');
   Bytes bytes = packet(0x30, str(topic) + raw("p"));
 
@@ -89,8 +102,7 @@ TEST_CASE("v3.1.1 topics: the decoder accepts a Topic Name of 65,535 bytes [MQTT
   REQUIRE(result.events == Events{ "publish_begin", "topic_name=\"" + topic + "\"", "payload=\"p\"", QOS0_END });
 }
 
-TEST_CASE("v3.1.1 topics: the encoder writes a Topic Name of 65,535 bytes [MQTT-4.7.3-3]",
-    "[v311][topics][encoder]") {
+TEST_CASE("v3.1.1 topics: the encoder writes a Topic Name of 65,535 bytes [MQTT-4.7.3-3]", "[v311][topics][encoder]") {
   static const std::string topic(65535, 'a');
   mqtt_publish_message publish{};
   publish.topic_name = utf8(topic);
@@ -102,8 +114,7 @@ TEST_CASE("v3.1.1 topics: the encoder writes a Topic Name of 65,535 bytes [MQTT-
   REQUIRE(encoded.bytes == hex("30 81 80 04 ff ff") + raw(topic));
 }
 
-TEST_CASE("v3.1.1 topics: the decoder rejects a wildcard anywhere in a Topic Name [MQTT-4.7.1-1]",
-    "[v311][topics][decoder]") {
+TEST_CASE("v3.1.1 topics: the decoder rejects a wildcard anywhere in a Topic Name [MQTT-4.7.1-1]", "[v311][topics][decoder]") {
   int side = GENERATE(0, 1);
   auto row = GENERATE(table<std::string, size_t>(
       { { "sport/tennis/#", 13 }, { "sport/+/player1", 6 }, { "sport+", 5 }, { "a#", 1 }, { "#", 0 } }));
@@ -144,8 +155,7 @@ TEST_CASE("v3.1.1 topics: the server accepts valid Topic Filters in an UNSUBSCRI
 
   INFO("topic filter " << filter);
   REQUIRE(result.result == MQTT_RESULT_DONE);
-  REQUIRE(result.events ==
-          Events{ "unsubscribe_begin", "topic_filter=" + quote(filter), "unsubscribe_end packet_identifier=1" });
+  REQUIRE(result.events == Events{ "unsubscribe_begin", "topic_filter=" + quote(filter), "unsubscribe_end packet_identifier=1" });
 }
 
 TEST_CASE("v3.1.1 topics: the server rejects a misplaced wildcard in a SUBSCRIBE [MQTT-4.7.1-2] [MQTT-4.7.1-3]",
@@ -190,8 +200,7 @@ TEST_CASE("v3.1.1 topics: the server rejects U+0000 in a Topic Filter [MQTT-4.7.
   REQUIRE(result.events == Events{ packet_type == 0 ? "subscribe_begin" : "unsubscribe_begin" });
 }
 
-TEST_CASE("v3.1.1 topics: the client encodes valid Topic Filters [MQTT-4.7.1-2] [MQTT-4.7.1-3]",
-    "[v311][topics][encoder]") {
+TEST_CASE("v3.1.1 topics: the client encodes valid Topic Filters [MQTT-4.7.1-2] [MQTT-4.7.1-3]", "[v311][topics][encoder]") {
   std::string filter = GENERATE(from_range(std::begin(VALID_FILTERS), std::end(VALID_FILTERS)));
   mqtt_subscription subscriptions[] = { mqtt_subscription{} };
   subscriptions[0].topic_filter = utf8(filter);
@@ -216,8 +225,8 @@ TEST_CASE("v3.1.1 topics: the client encodes valid Topic Filters [MQTT-4.7.1-2] 
   REQUIRE(unsubscribed.bytes == unsubscribe_with(filter));
 }
 
-TEST_CASE("v3.1.1 topics: the client cannot encode a misplaced wildcard [MQTT-4.7.1-2] [MQTT-4.7.1-3]",
-    "[v311][topics][encoder]") {
+TEST_CASE(
+    "v3.1.1 topics: the client cannot encode a misplaced wildcard [MQTT-4.7.1-2] [MQTT-4.7.1-3]", "[v311][topics][encoder]") {
   auto row = GENERATE(invalid_filters());
   const std::string &filter = std::get<0>(row);
   mqtt_subscription subscriptions[] = { mqtt_subscription{} };

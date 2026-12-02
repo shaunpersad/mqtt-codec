@@ -131,7 +131,7 @@ mqtt_message message_of(const mqtt_subscribe_message &body);
 mqtt_message message_of(mqtt_packet_type type, const mqtt_suback_message &body); /* SUBACK or UNSUBACK */
 mqtt_message message_of(const mqtt_unsubscribe_message &body);
 mqtt_message message_of(mqtt_packet_type type, const mqtt_reason_message &body); /* DISCONNECT or AUTH */
-mqtt_message message_of(mqtt_packet_type type); /* PINGREQ or PINGRESP */
+mqtt_message message_of(mqtt_packet_type type);                                  /* PINGREQ or PINGRESP */
 
 /* Views of a string literal or other storage that outlives the message. */
 mqtt_utf8_string utf8(const char *text);

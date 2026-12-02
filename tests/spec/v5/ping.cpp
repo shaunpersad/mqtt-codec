@@ -1,12 +1,17 @@
-#include <catch_amalgamated.hpp>
 #include "../../_support/harness.h"
+
+#include <catch_amalgamated.hpp>
 
 using Events = std::vector<std::string>;
 
 namespace {
 
-const Factory a_connected_server = [] { return connected_server(5); };
-const Factory a_connected_client = [] { return connected_client(5); };
+const Factory a_connected_server = [] {
+  return connected_server(5);
+};
+const Factory a_connected_client = [] {
+  return connected_client(5);
+};
 
 } // namespace
 
@@ -32,7 +37,9 @@ TEST_CASE("v5 PINGREQ: the server decodes several PINGREQ packets in a row", "[v
 }
 
 TEST_CASE("v5 PINGREQ: the server decodes a PINGREQ before it sends CONNACK", "[v5][ping][decoder]") {
-  Factory connecting = [] { return server_after(connect_v5()); };
+  Factory connecting = [] {
+    return server_after(connect_v5());
+  };
 
   Decoded result = decode_checked(connecting, hex("c0 00"));
 
@@ -75,7 +82,10 @@ TEST_CASE("v5 PINGRESP: the client decodes a PINGRESP", "[v5][ping][decoder]") {
 
 TEST_CASE("v5 PINGRESP: the server rejects a PINGRESP from the client", "[v5][ping][decoder]") {
   bool connecting = GENERATE(false, true);
-  Factory make = connecting ? Factory([] { return server_after(connect_v5()); }) : a_connected_server;
+  Factory make = connecting ? Factory([] {
+    return server_after(connect_v5());
+  })
+                            : a_connected_server;
 
   Decoded result = decode_checked(make, hex("d0 00"));
 
@@ -88,7 +98,9 @@ TEST_CASE("v5 PINGRESP: the server rejects a PINGRESP from the client", "[v5][pi
 }
 
 TEST_CASE("v5 PINGRESP: the client rejects a PINGRESP before CONNACK", "[v5][ping][decoder]") {
-  Factory waiting = [] { return client_after(connect_message(5)); };
+  Factory waiting = [] {
+    return client_after(connect_message(5));
+  };
 
   Decoded result = decode_checked(waiting, hex("d0 00"));
 

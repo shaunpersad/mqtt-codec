@@ -234,8 +234,8 @@ static void check_error_reply(mqtt_codec *codec, mqtt_codec_connection_state bef
   size_t length = 0;
   int connack = codec->mode == MQTT_CODEC_MODE_SERVER &&
                 (before == MQTT_CODEC_CONNECTION_STATE_NEW || before == MQTT_CODEC_CONNECTION_STATE_CONNECTING);
-  int disconnect = !connack && codec->protocol_version == MQTT_PROTOCOL_VERSION_5 &&
-                   before != MQTT_CODEC_CONNECTION_STATE_NEW;
+  int disconnect =
+      !connack && codec->protocol_version == MQTT_PROTOCOL_VERSION_5 && before != MQTT_CODEC_CONNECTION_STATE_NEW;
   int reply = mqtt_codec_error_reply(codec, &message);
   FUZZ_CHECK(reply == (connack || disconnect));
   if (reply) {
@@ -243,8 +243,11 @@ static void check_error_reply(mqtt_codec *codec, mqtt_codec_connection_state bef
     FUZZ_CHECK(message.type == (connack ? MQTT_PACKET_TYPE_CONNACK : MQTT_PACKET_TYPE_DISCONNECT));
     result = mqtt_codec_encode(codec, &message, out, sizeof(out), &length);
     if (result != MQTT_RESULT_DONE) {
-      fprintf(stderr, "error reply for 0x%02x refused with 0x%02x: %.*s\n", (unsigned)codec->decoder.reason_code,
-          (unsigned)codec->encoder.reason_code, (int)codec->encoder.reason_string.length,
+      fprintf(stderr,
+          "error reply for 0x%02x refused with 0x%02x: %.*s\n",
+          (unsigned)codec->decoder.reason_code,
+          (unsigned)codec->encoder.reason_code,
+          (int)codec->encoder.reason_string.length,
           (const char *)codec->encoder.reason_string.data);
     }
     FUZZ_CHECK(result == MQTT_RESULT_DONE);

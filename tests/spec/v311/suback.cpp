@@ -1,11 +1,14 @@
-#include <catch_amalgamated.hpp>
 #include "../../_support/harness.h"
+
+#include <catch_amalgamated.hpp>
 
 using Events = std::vector<std::string>;
 
 namespace {
 
-const Factory a_connected_client = [] { return connected_client(4); };
+const Factory a_connected_client = [] {
+  return connected_client(4);
+};
 
 mqtt_suback_message suback_of(uint16_t packet_identifier, const mqtt_byte *codes, size_t count) {
   mqtt_suback_message suback{};
@@ -21,8 +24,7 @@ mqtt_suback_message suback_of(uint16_t packet_identifier, const mqtt_byte *codes
  * DECODER
  */
 
-TEST_CASE("v3.1.1 SUBACK: the client decodes every allowed return code in order [MQTT-3.9.3-2]",
-    "[v311][suback][decoder]") {
+TEST_CASE("v3.1.1 SUBACK: the client decodes every allowed return code in order [MQTT-3.9.3-2]", "[v311][suback][decoder]") {
   Decoded result = decode_checked(a_connected_client, hex("90 06 00 0a 00 01 02 80"));
 
   REQUIRE(result.result == MQTT_RESULT_DONE);
@@ -37,9 +39,10 @@ TEST_CASE("v3.1.1 SUBACK: the client decodes every allowed return code in order 
 }
 
 TEST_CASE("v3.1.1 SUBACK: the client decodes a single return code [MQTT-3.9.3-2]", "[v311][suback][decoder]") {
-  auto row = GENERATE(table<uint8_t, std::string>(
-      { { 0x00, "reason_code=0x00" }, { 0x01, "reason_code=0x01" }, { 0x02, "reason_code=0x02" },
-          { 0x80, "reason_code=0x80" } }));
+  auto row = GENERATE(table<uint8_t, std::string>({ { 0x00, "reason_code=0x00" },
+      { 0x01, "reason_code=0x01" },
+      { 0x02, "reason_code=0x02" },
+      { 0x80, "reason_code=0x80" } }));
 
   Decoded result = decode_checked(a_connected_client, hex("90 03 ff ff") + u8(std::get<0>(row)));
 
@@ -61,8 +64,8 @@ TEST_CASE("v3.1.1 SUBACK: the client rejects a reserved return code [MQTT-3.9.3-
   REQUIRE(result.state == MQTT_CODEC_CONNECTION_STATE_CLOSED);
 }
 
-TEST_CASE("v3.1.1 SUBACK: the client rejects a reserved return code after an allowed one [MQTT-3.9.3-2]",
-    "[v311][suback][decoder]") {
+TEST_CASE(
+    "v3.1.1 SUBACK: the client rejects a reserved return code after an allowed one [MQTT-3.9.3-2]", "[v311][suback][decoder]") {
   Decoded result = decode_checked(a_connected_client, hex("90 04 00 0a 01 03"));
 
   REQUIRE(result.result == MQTT_RESULT_ERROR);
@@ -81,8 +84,7 @@ TEST_CASE("v3.1.1 SUBACK: the client rejects a SUBACK with no return codes", "[v
   REQUIRE(result.state == MQTT_CODEC_CONNECTION_STATE_CLOSED);
 }
 
-TEST_CASE("v3.1.1 SUBACK: the client rejects a SUBACK with no room for the Packet Identifier",
-    "[v311][suback][decoder]") {
+TEST_CASE("v3.1.1 SUBACK: the client rejects a SUBACK with no room for the Packet Identifier", "[v311][suback][decoder]") {
   std::string bytes = GENERATE("90 00", "90 01 00");
 
   Decoded result = decode_checked(a_connected_client, hex(bytes));
@@ -94,8 +96,7 @@ TEST_CASE("v3.1.1 SUBACK: the client rejects a SUBACK with no room for the Packe
   REQUIRE(result.state == MQTT_CODEC_CONNECTION_STATE_CLOSED);
 }
 
-TEST_CASE("v3.1.1 SUBACK: the client rejects set fixed header flags [MQTT-2.2.2-1] [MQTT-2.2.2-2]",
-    "[v311][suback][decoder]") {
+TEST_CASE("v3.1.1 SUBACK: the client rejects set fixed header flags [MQTT-2.2.2-1] [MQTT-2.2.2-2]", "[v311][suback][decoder]") {
   uint8_t first_byte = GENERATE(0x91, 0x92, 0x94, 0x98, 0x9F);
 
   Decoded result = decode_checked(a_connected_client, u8(first_byte) + hex("03 00 0a 00"));
@@ -117,7 +118,9 @@ TEST_CASE("v3.1.1 SUBACK: the client rejects Packet Identifier 0", "[v311][subac
 }
 
 TEST_CASE("v3.1.1 SUBACK: the server rejects a SUBACK from the client", "[v311][suback][decoder]") {
-  Factory server = [] { return connected_server(4); };
+  Factory server = [] {
+    return connected_server(4);
+  };
 
   Decoded result = decode_checked(server, hex("90 03 00 0a 00"));
 
@@ -204,9 +207,7 @@ TEST_CASE("v3.1.1 SUBACK: a client decodes what a server encodes", "[v311][subac
   Decoded result = send(*pair.server, *pair.client, message_of(MQTT_PACKET_TYPE_SUBACK, suback_of(300, codes, 3)));
 
   REQUIRE(result.result == MQTT_RESULT_DONE);
-  REQUIRE(result.events == Events{ "suback_begin",
-                               "reason_code=0x02",
-                               "reason_code=0x80",
-                               "reason_code=0x00",
-                               "suback_end packet_identifier=300" });
+  REQUIRE(
+      result.events ==
+      Events{ "suback_begin", "reason_code=0x02", "reason_code=0x80", "reason_code=0x00", "suback_end packet_identifier=300" });
 }

@@ -1,12 +1,17 @@
-#include <catch_amalgamated.hpp>
 #include "../../_support/harness.h"
+
+#include <catch_amalgamated.hpp>
 
 using Events = std::vector<std::string>;
 
 namespace {
 
-const Factory a_connected_server = [] { return connected_server(5); };
-const Factory a_connected_client = [] { return connected_client(5); };
+const Factory a_connected_server = [] {
+  return connected_server(5);
+};
+const Factory a_connected_client = [] {
+  return connected_client(5);
+};
 
 const std::string PUBLISH_END = "publish_end dup=0 qos=0 retain=0 packet_identifier=0";
 
@@ -41,8 +46,9 @@ Events unsubscribe_events(const std::string &filter) {
 }
 
 Events publish_events(const std::string &name) {
-  return Events{ "publish_begin", "topic_name=" + quote(name), "publish_properties_begin length=0", "payload=\"x\"",
-    PUBLISH_END };
+  return Events{
+    "publish_begin", "topic_name=" + quote(name), "publish_properties_begin length=0", "payload=\"x\"", PUBLISH_END
+  };
 }
 
 mqtt_message subscribe_message(const mqtt_utf8_string &filter, mqtt_subscription *storage) {
@@ -303,8 +309,8 @@ TEST_CASE("v5 Topic Filter: the client cannot encode a null character in a Topic
   REQUIRE(encoded.reason_code == MQTT_REASON_CODE_MALFORMED_PACKET);
 }
 
-TEST_CASE("v5 Topic Filter: the server accepts a Topic Filter of 65535 bytes in a SUBSCRIBE [MQTT-4.7.3-3]",
-    "[v5][topics][decoder]") {
+TEST_CASE(
+    "v5 Topic Filter: the server accepts a Topic Filter of 65535 bytes in a SUBSCRIBE [MQTT-4.7.3-3]", "[v5][topics][decoder]") {
   std::string filter = std::string(65533, 'a') + "/#";
 
   Decoded result = decode_checked(a_connected_server, subscribe_with(str(filter)));
@@ -324,8 +330,7 @@ TEST_CASE("v5 Topic Filter: the server accepts a Topic Filter of 65535 bytes in 
   REQUIRE(result.events == unsubscribe_events(filter));
 }
 
-TEST_CASE("v5 Topic Filter: the client encodes a Topic Filter of 65535 bytes [MQTT-4.7.3-3]",
-    "[v5][topics][encoder]") {
+TEST_CASE("v5 Topic Filter: the client encodes a Topic Filter of 65535 bytes [MQTT-4.7.3-3]", "[v5][topics][encoder]") {
   std::string filter = "+/" + std::string(65533, 'c');
   EndpointPtr client = connected_client(5);
   mqtt_subscription storage;
@@ -421,8 +426,7 @@ TEST_CASE("v5 Topic Name: neither side can encode a wildcard character in a Topi
   REQUIRE(encoded.reason_code == MQTT_REASON_CODE_PROTOCOL_ERROR);
 }
 
-TEST_CASE("v5 Topic Name: the server rejects an empty Topic Name without a Topic Alias [MQTT-4.7.3-1]",
-    "[v5][topics][decoder]") {
+TEST_CASE("v5 Topic Name: the server rejects an empty Topic Name without a Topic Alias [MQTT-4.7.3-1]", "[v5][topics][decoder]") {
   Decoded result = decode_checked(a_connected_server, publish_with(str("")));
 
   REQUIRE(result.result == MQTT_RESULT_ERROR);
@@ -430,8 +434,8 @@ TEST_CASE("v5 Topic Name: the server rejects an empty Topic Name without a Topic
   REQUIRE(result.state == MQTT_CODEC_CONNECTION_STATE_CLOSED);
 }
 
-TEST_CASE("v5 Topic Name: the client cannot encode an empty Topic Name without a Topic Alias [MQTT-4.7.3-1]",
-    "[v5][topics][encoder]") {
+TEST_CASE(
+    "v5 Topic Name: the client cannot encode an empty Topic Name without a Topic Alias [MQTT-4.7.3-1]", "[v5][topics][encoder]") {
   EndpointPtr client = connected_client(5);
 
   Encoded encoded = encode(*client, publish_message(utf8("")));
@@ -440,12 +444,11 @@ TEST_CASE("v5 Topic Name: the client cannot encode an empty Topic Name without a
   REQUIRE(encoded.reason_code == MQTT_REASON_CODE_PROTOCOL_ERROR);
 }
 
-TEST_CASE("v5 Topic Name: both sides reject a null character in a Topic Name [MQTT-4.7.3-2] [MQTT-1.5.4-2]",
-    "[v5][topics][decoder]") {
+TEST_CASE(
+    "v5 Topic Name: both sides reject a null character in a Topic Name [MQTT-4.7.3-2] [MQTT-1.5.4-2]", "[v5][topics][decoder]") {
   bool server = GENERATE(true, false);
 
-  Decoded result =
-      decode_checked(server ? a_connected_server : a_connected_client, publish_with(u16(3) + hex("61 00 62")));
+  Decoded result = decode_checked(server ? a_connected_server : a_connected_client, publish_with(u16(3) + hex("61 00 62")));
 
   INFO("server " << server);
   REQUIRE(result.result == MQTT_RESULT_ERROR);

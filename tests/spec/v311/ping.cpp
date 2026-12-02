@@ -1,12 +1,17 @@
-#include <catch_amalgamated.hpp>
 #include "../../_support/harness.h"
+
+#include <catch_amalgamated.hpp>
 
 using Events = std::vector<std::string>;
 
 namespace {
 
-const Factory a_connected_server = [] { return connected_server(4); };
-const Factory a_connected_client = [] { return connected_client(4); };
+const Factory a_connected_server = [] {
+  return connected_server(4);
+};
+const Factory a_connected_client = [] {
+  return connected_client(4);
+};
 
 } // namespace
 
@@ -32,7 +37,9 @@ TEST_CASE("v3.1.1 PINGREQ: the server decodes several PINGREQ packets in one inp
 }
 
 TEST_CASE("v3.1.1 PINGREQ: the server decodes a PINGREQ before it sends CONNACK", "[v311][ping][decoder]") {
-  Factory connecting = [] { return server_after(connect_v311()); };
+  Factory connecting = [] {
+    return server_after(connect_v311());
+  };
 
   Decoded result = decode_checked(connecting, hex("c0 00"));
 
@@ -51,8 +58,8 @@ TEST_CASE("v3.1.1 PINGRESP: the client decodes a PINGRESP", "[v311][ping][decode
 }
 
 TEST_CASE("v3.1.1 PINGREQ, PINGRESP: the decoder rejects a Remaining Length other than 0", "[v311][ping][decoder]") {
-  auto row = GENERATE(table<int, std::string>({ { 0, "c0 01 00" }, { 0, "c0 02 00 00" }, { 1, "d0 01 00" },
-      { 1, "d0 02 00 00" } }));
+  auto row =
+      GENERATE(table<int, std::string>({ { 0, "c0 01 00" }, { 0, "c0 02 00 00" }, { 1, "d0 01 00" }, { 1, "d0 02 00 00" } }));
   const Factory &receiver = std::get<0>(row) == 0 ? a_connected_server : a_connected_client;
 
   Decoded result = decode_checked(receiver, hex(std::get<1>(row)));
@@ -142,8 +149,8 @@ TEST_CASE("v3.1.1 PINGRESP: the client cannot encode a PINGRESP", "[v311][ping][
   REQUIRE(encoded.reason_code == MQTT_REASON_CODE_PROTOCOL_ERROR);
 }
 
-TEST_CASE("v3.1.1 PINGREQ, PINGRESP: a PINGREQ and its PINGRESP pass between client and server",
-    "[v311][ping][encoder][decoder]") {
+TEST_CASE(
+    "v3.1.1 PINGREQ, PINGRESP: a PINGREQ and its PINGRESP pass between client and server", "[v311][ping][encoder][decoder]") {
   Pair pair = connected_pair(4);
 
   Decoded request = send(*pair.client, *pair.server, message_of(MQTT_PACKET_TYPE_PINGREQ));

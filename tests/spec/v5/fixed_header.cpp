@@ -1,13 +1,20 @@
-#include <catch_amalgamated.hpp>
 #include "../../_support/harness.h"
+
+#include <catch_amalgamated.hpp>
 
 using Events = std::vector<std::string>;
 
 namespace {
 
-const Factory a_new_server = [] { return new_server(); };
-const Factory a_connected_server = [] { return connected_server(5); };
-const Factory a_connected_client = [] { return connected_client(5); };
+const Factory a_new_server = [] {
+  return new_server();
+};
+const Factory a_connected_server = [] {
+  return connected_server(5);
+};
+const Factory a_connected_client = [] {
+  return connected_client(5);
+};
 
 const std::string PUBLISH_END = "publish_end dup=0 qos=0 retain=0 packet_identifier=0";
 
@@ -153,7 +160,9 @@ std::vector<Received> received_packets() {
             "keep_alive=60" } },
     { "CONNACK",
         0x20,
-        [] { return client_after(connect_message(5)); },
+        [] {
+          return client_after(connect_message(5));
+        },
         hex("03 00 00 00"),
         MQTT_RESULT_DONE,
         { "connack_begin", "connack_properties_begin length=0", "connack_end session_present=0 reason_code=0x00" } },
@@ -217,10 +226,7 @@ std::vector<Received> received_packets() {
         client_awaiting_unsuback,
         hex("04 00 01 00 00"),
         MQTT_RESULT_DONE,
-        { "unsuback_begin",
-            "unsuback_properties_begin length=0",
-            "reason_code=0x00",
-            "unsuback_end packet_identifier=1" } },
+        { "unsuback_begin", "unsuback_properties_begin length=0", "reason_code=0x00", "unsuback_end packet_identifier=1" } },
     { "PINGREQ", 0xC0, a_connected_server, hex("00"), MQTT_RESULT_DONE, { "pingreq" } },
     { "PINGRESP", 0xD0, a_connected_client, hex("00"), MQTT_RESULT_DONE, { "pingresp" } },
     { "DISCONNECT",
@@ -231,13 +237,12 @@ std::vector<Received> received_packets() {
         { "disconnect_begin", "disconnect_end reason_code=0x00" } },
     { "AUTH",
         0xF0,
-        [] { return server_after(ENHANCED_CONNECT); },
+        [] {
+          return server_after(ENHANCED_CONNECT);
+        },
         hex("06 18 04 15 00 01 61"),
         MQTT_RESULT_DONE,
-        { "auth_begin",
-            "auth_properties_begin length=4",
-            "property authentication_method=\"a\"",
-            "auth_end reason_code=0x18" } },
+        { "auth_begin", "auth_properties_begin length=4", "property authentication_method=\"a\"", "auth_end reason_code=0x18" } },
   };
 }
 
@@ -317,8 +322,8 @@ TEST_CASE("v5 fixed header: the decoder rejects every other flag value as a Malf
   REQUIRE(result.state == MQTT_CODEC_CONNECTION_STATE_CLOSED);
 }
 
-TEST_CASE("v5 fixed header: the server accepts every PUBLISH flag combination with QoS 0, 1, or 2",
-    "[v5][fixed_header][decoder]") {
+TEST_CASE(
+    "v5 fixed header: the server accepts every PUBLISH flag combination with QoS 0, 1, or 2", "[v5][fixed_header][decoder]") {
   uint8_t flags = static_cast<uint8_t>(GENERATE(0x0, 0x1, 0x2, 0x3, 0x4, 0x5, 0xA, 0xB, 0xC, 0xD));
   unsigned dup = (flags >> 3) & 1u;
   unsigned qos = (flags >> 1) & 3u;
@@ -334,13 +339,12 @@ TEST_CASE("v5 fixed header: the server accepts every PUBLISH flag combination wi
                                "topic_name=\"t\"",
                                "publish_properties_begin length=0",
                                "payload=\"x\"",
-                               "publish_end dup=" + std::to_string(dup) + " qos=" + std::to_string(qos) +
-                                   " retain=" + std::to_string(retain) +
-                                   " packet_identifier=" + std::to_string(qos == 0 ? 0 : 7) });
+                               "publish_end dup=" + std::to_string(dup) + " qos=" + std::to_string(qos) + " retain=" +
+                                   std::to_string(retain) + " packet_identifier=" + std::to_string(qos == 0 ? 0 : 7) });
 }
 
-TEST_CASE("v5 fixed header: the decoder rejects PUBLISH QoS 3 and DUP on QoS 0 as a Malformed Packet",
-    "[v5][fixed_header][decoder]") {
+TEST_CASE(
+    "v5 fixed header: the decoder rejects PUBLISH QoS 3 and DUP on QoS 0 as a Malformed Packet", "[v5][fixed_header][decoder]") {
   uint8_t first_byte = static_cast<uint8_t>(GENERATE(0x36, 0x37, 0x3E, 0x3F, 0x38, 0x39));
   Factory make = GENERATE_COPY(a_connected_server, a_connected_client);
   Bytes bytes = packet(first_byte, str("t") + u16(1) + props() + raw("x"));
@@ -495,8 +499,8 @@ TEST_CASE("v5 fixed header: the client cannot encode PUBLISH QoS 3 or DUP on QoS
  * REMAINING LENGTH
  */
 
-TEST_CASE("v5 fixed header: the server decodes a Remaining Length of 1, 2, and 3 bytes [MQTT-1.5.5-1]",
-    "[v5][fixed_header][decoder]") {
+TEST_CASE(
+    "v5 fixed header: the server decodes a Remaining Length of 1, 2, and 3 bytes [MQTT-1.5.5-1]", "[v5][fixed_header][decoder]") {
   auto c = GENERATE(values<std::pair<size_t, const char *>>({
       { 4, "04" },
       { 127, "7f" },
@@ -513,15 +517,13 @@ TEST_CASE("v5 fixed header: the server decodes a Remaining Length of 1, 2, and 3
   INFO("Remaining Length " << c.first);
   REQUIRE(result.result == MQTT_RESULT_DONE);
   REQUIRE(result.consumed == bytes.size());
-  REQUIRE(result.events == Events{ "publish_begin",
-                               "topic_name=\"t\"",
-                               "publish_properties_begin length=0",
-                               "payload=\"" + payload + "\"",
-                               PUBLISH_END });
+  REQUIRE(
+      result.events ==
+      Events{
+          "publish_begin", "topic_name=\"t\"", "publish_properties_begin length=0", "payload=\"" + payload + "\"", PUBLISH_END });
 }
 
-TEST_CASE("v5 fixed header: the server decodes a Remaining Length of 4 bytes [MQTT-1.5.5-1]",
-    "[v5][fixed_header][decoder]") {
+TEST_CASE("v5 fixed header: the server decodes a Remaining Length of 4 bytes [MQTT-1.5.5-1]", "[v5][fixed_header][decoder]") {
   auto c = GENERATE(values<std::pair<size_t, const char *>>({ { 2097151, "ff ff 7f" }, { 2097152, "80 80 80 01" } }));
   std::string payload(c.first - 4, 'p');
   Bytes bytes = u8(0x30) + hex(c.second) + str("t") + props() + raw(payload);
@@ -533,15 +535,13 @@ TEST_CASE("v5 fixed header: the server decodes a Remaining Length of 4 bytes [MQ
   INFO("Remaining Length " << c.first);
   REQUIRE(result.result == MQTT_RESULT_DONE);
   REQUIRE(result.consumed == bytes.size());
-  REQUIRE(result.events == Events{ "publish_begin",
-                               "topic_name=\"t\"",
-                               "publish_properties_begin length=0",
-                               "payload=\"" + payload + "\"",
-                               PUBLISH_END });
+  REQUIRE(
+      result.events ==
+      Events{
+          "publish_begin", "topic_name=\"t\"", "publish_properties_begin length=0", "payload=\"" + payload + "\"", PUBLISH_END });
 }
 
-TEST_CASE("v5 fixed header: the server accepts the largest Remaining Length, 268,435,455",
-    "[v5][fixed_header][decoder]") {
+TEST_CASE("v5 fixed header: the server accepts the largest Remaining Length, 268,435,455", "[v5][fixed_header][decoder]") {
   /* Only the start of the packet. The decoder accepts input that ends inside a packet. */
   Bytes bytes = hex("30 ff ff ff 7f") + str("t") + props() + repeat('p', 100);
 
@@ -553,8 +553,8 @@ TEST_CASE("v5 fixed header: the server accepts the largest Remaining Length, 268
   REQUIRE(result.state == MQTT_CODEC_CONNECTION_STATE_CONNECTED);
 }
 
-TEST_CASE("v5 fixed header: the decoder rejects a Remaining Length of 5 bytes as a Malformed Packet",
-    "[v5][fixed_header][decoder]") {
+TEST_CASE(
+    "v5 fixed header: the decoder rejects a Remaining Length of 5 bytes as a Malformed Packet", "[v5][fixed_header][decoder]") {
   Bytes bytes = GENERATE(hex("30 80 80 80 80 01"), hex("c0 ff ff ff ff 7f"), hex("c0 80 80 80 80 00"));
 
   Decoded result = decode_checked(a_connected_server, bytes);
@@ -587,8 +587,7 @@ TEST_CASE("v5 fixed header: the decoder rejects a Remaining Length not in the fe
   REQUIRE(result.events.empty());
 }
 
-TEST_CASE("v5 fixed header: the server rejects a Remaining Length that ends inside a field",
-    "[v5][fixed_header][decoder]") {
+TEST_CASE("v5 fixed header: the server rejects a Remaining Length that ends inside a field", "[v5][fixed_header][decoder]") {
   /* The Remaining Length ends after the length of the first Topic Filter, which asks for 5 bytes. */
   Bytes bytes = hex("82 05 00 01 00 00 05") + raw("abcde") + u8(0);
 
@@ -601,17 +600,16 @@ TEST_CASE("v5 fixed header: the server rejects a Remaining Length that ends insi
   REQUIRE(result.state == MQTT_CODEC_CONNECTION_STATE_CLOSED);
 }
 
-TEST_CASE("v5 fixed header: the decoder rejects a Remaining Length longer than the packet's fields",
-    "[v5][fixed_header][decoder]") {
+TEST_CASE(
+    "v5 fixed header: the decoder rejects a Remaining Length longer than the packet's fields", "[v5][fixed_header][decoder]") {
   TooLong c = GENERATE(values<TooLong>({
       { "CONNACK",
-          [] { return client_after(connect_message(5)); },
+          [] {
+            return client_after(connect_message(5));
+          },
           hex("20 04 00 00 00 00"),
           { "connack_begin", "connack_properties_begin length=0" } },
-      { "PUBACK",
-          server_awaiting_puback,
-          hex("40 05 00 01 00 00 00"),
-          { "puback_begin", "puback_properties_begin length=0" } },
+      { "PUBACK", server_awaiting_puback, hex("40 05 00 01 00 00 00"), { "puback_begin", "puback_properties_begin length=0" } },
   }));
 
   Decoded result = decode_checked(c.make, c.bytes);
@@ -625,8 +623,8 @@ TEST_CASE("v5 fixed header: the decoder rejects a Remaining Length longer than t
   REQUIRE(result.state == MQTT_CODEC_CONNECTION_STATE_CLOSED);
 }
 
-TEST_CASE("v5 fixed header: the client encodes a Remaining Length of 1 to 4 bytes [MQTT-1.5.5-1]",
-    "[v5][fixed_header][encoder]") {
+TEST_CASE(
+    "v5 fixed header: the client encodes a Remaining Length of 1 to 4 bytes [MQTT-1.5.5-1]", "[v5][fixed_header][encoder]") {
   auto c = GENERATE(values<std::pair<size_t, const char *>>({
       { 127, "7f" },
       { 128, "80 01" },
@@ -648,8 +646,7 @@ TEST_CASE("v5 fixed header: the client encodes a Remaining Length of 1 to 4 byte
   REQUIRE(encoded.bytes == u8(0x30) + hex(c.second) + hex("00 01 74 00"));
 }
 
-TEST_CASE("v5 fixed header: the client cannot encode a Remaining Length above 268,435,455",
-    "[v5][fixed_header][encoder]") {
+TEST_CASE("v5 fixed header: the client cannot encode a Remaining Length above 268,435,455", "[v5][fixed_header][encoder]") {
   mqtt_publish_message publish = publish_of(0, 0);
   publish.payload = mqtt_payload{ 268435452u, nullptr };
   EndpointPtr client = connected_client(5);
@@ -664,10 +661,13 @@ TEST_CASE("v5 fixed header: the client cannot encode a Remaining Length above 26
  * MAXIMUM PACKET SIZE FROM THE SETTINGS
  */
 
-TEST_CASE("v5 fixed header: the server accepts a packet equal to settings.maximum_packet_size",
-    "[v5][fixed_header][decoder]") {
+TEST_CASE("v5 fixed header: the server accepts a packet equal to settings.maximum_packet_size", "[v5][fixed_header][decoder]") {
   auto c = GENERATE(values<std::pair<mqtt_int4, const char *>>({ { 30, "1c" }, { 200, "c5 01" } }));
-  Factory limited = [c] { return connected_server(5, [c](mqtt_codec_settings &s) { s.maximum_packet_size = c.first; }); };
+  Factory limited = [c] {
+    return connected_server(5, [c](mqtt_codec_settings &s) {
+      s.maximum_packet_size = c.first;
+    });
+  };
   Bytes rl = hex(c.second);
   std::string payload(c.first - 1 - rl.size() - 4, 'p');
   Bytes bytes = u8(0x30) + rl + str("t") + props() + raw(payload);
@@ -683,7 +683,11 @@ TEST_CASE("v5 fixed header: the server accepts a packet equal to settings.maximu
 TEST_CASE("v5 fixed header: the server rejects a packet one byte larger than settings.maximum_packet_size",
     "[v5][fixed_header][decoder]") {
   auto c = GENERATE(values<std::pair<mqtt_int4, const char *>>({ { 30, "1d" }, { 200, "c6 01" } }));
-  Factory limited = [c] { return connected_server(5, [c](mqtt_codec_settings &s) { s.maximum_packet_size = c.first; }); };
+  Factory limited = [c] {
+    return connected_server(5, [c](mqtt_codec_settings &s) {
+      s.maximum_packet_size = c.first;
+    });
+  };
   Bytes rl = hex(c.second);
   std::string payload(c.first + 1 - 1 - rl.size() - 4, 'p');
   Bytes bytes = u8(0x30) + rl + str("t") + props() + raw(payload);
@@ -699,9 +703,13 @@ TEST_CASE("v5 fixed header: the server rejects a packet one byte larger than set
   REQUIRE(result.state == MQTT_CODEC_CONNECTION_STATE_CLOSED);
 }
 
-TEST_CASE("v5 fixed header: the client rejects a packet larger than settings.maximum_packet_size",
-    "[v5][fixed_header][decoder]") {
-  Factory limited = [] { return connected_client(5, [](mqtt_codec_settings &s) { s.maximum_packet_size = 8; }); };
+TEST_CASE(
+    "v5 fixed header: the client rejects a packet larger than settings.maximum_packet_size", "[v5][fixed_header][decoder]") {
+  Factory limited = [] {
+    return connected_client(5, [](mqtt_codec_settings &s) {
+      s.maximum_packet_size = 8;
+    });
+  };
   Bytes fits = hex("30 06 00 01 74 00 78 79");
   Bytes too_large = hex("30 07 00 01 74 00 78 79 7a");
 
@@ -765,9 +773,6 @@ TEST_CASE("v5 fixed header: the server decodes a packet split across three calls
   REQUIRE(events_2 == Events{ "publish_begin" });
   REQUIRE(result_3 == MQTT_RESULT_DONE);
   REQUIRE(parsed_3 == 5);
-  REQUIRE(server->recorder.events == Events{ "publish_begin",
-                                         "topic_name=\"t\"",
-                                         "publish_properties_begin length=0",
-                                         "payload=\"xy\"",
-                                         PUBLISH_END });
+  REQUIRE(server->recorder.events ==
+          Events{ "publish_begin", "topic_name=\"t\"", "publish_properties_begin length=0", "payload=\"xy\"", PUBLISH_END });
 }

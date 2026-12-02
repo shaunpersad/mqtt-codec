@@ -1,5 +1,6 @@
-#include <catch_amalgamated.hpp>
 #include "../../_support/harness.h"
+
+#include <catch_amalgamated.hpp>
 
 using Events = std::vector<std::string>;
 
@@ -17,11 +18,19 @@ using Events = std::vector<std::string>;
 
 namespace {
 
-const Factory a_new_server = [] { return new_server(); };
-const Factory a_connected_server = [] { return connected_server(5); };
-const Factory a_connected_client = [] { return connected_client(5); };
+const Factory a_new_server = [] {
+  return new_server();
+};
+const Factory a_connected_server = [] {
+  return connected_server(5);
+};
+const Factory a_connected_client = [] {
+  return connected_client(5);
+};
 const Factory a_strict_server = [] {
-  return new_server([](mqtt_codec_settings &s) { s.reject_utf8_control_characters = 1; });
+  return new_server([](mqtt_codec_settings &s) {
+    s.reject_utf8_control_characters = 1;
+  });
 };
 
 const std::string MINIMAL_END = "connect_end protocol_version=5 clean_start=1 will=0 will_qos=0 will_retain=0 "
@@ -185,8 +194,7 @@ mqtt_publish_message publish_message(const mqtt_properties *properties) {
  * TWO BYTE INTEGER
  */
 
-TEST_CASE("v5 data types: the server decodes a Two Byte Integer property in big-endian order",
-    "[v5][data_types][decoder]") {
+TEST_CASE("v5 data types: the server decodes a Two Byte Integer property in big-endian order", "[v5][data_types][decoder]") {
   auto c = GENERATE(values<std::pair<const char *, int>>({
       { "00 00", 0 },
       { "00 01", 1 },
@@ -208,8 +216,8 @@ TEST_CASE("v5 data types: the server decodes a Two Byte Integer property in big-
                                MINIMAL_END });
 }
 
-TEST_CASE("v5 data types: the server decodes the Keep Alive at both ends of the Two Byte Integer range",
-    "[v5][data_types][decoder]") {
+TEST_CASE(
+    "v5 data types: the server decodes the Keep Alive at both ends of the Two Byte Integer range", "[v5][data_types][decoder]") {
   auto c = GENERATE(values<std::pair<const char *, int>>({ { "00 00", 0 }, { "ff ff", 65535 } }));
   Bytes bytes = packet(0x10, str("MQTT") + u8(5) + u8(0x02) + hex(c.first) + props() + str("c"));
 
@@ -224,8 +232,8 @@ TEST_CASE("v5 data types: the server decodes the Keep Alive at both ends of the 
                                    std::to_string(c.second) });
 }
 
-TEST_CASE("v5 data types: the server rejects a Two Byte Integer property cut off by the Property Length",
-    "[v5][data_types][decoder]") {
+TEST_CASE(
+    "v5 data types: the server rejects a Two Byte Integer property cut off by the Property Length", "[v5][data_types][decoder]") {
   /* The Property Length covers the identifier and one byte of the value. */
   Bytes bytes = packet(0x10, str("MQTT") + u8(5) + u8(0x02) + u16(60) + hex("02 22 00") + str("c"));
 
@@ -257,8 +265,7 @@ TEST_CASE("v5 data types: the client encodes a Two Byte Integer in big-endian or
  * FOUR BYTE INTEGER
  */
 
-TEST_CASE("v5 data types: the server decodes a Four Byte Integer property in big-endian order",
-    "[v5][data_types][decoder]") {
+TEST_CASE("v5 data types: the server decodes a Four Byte Integer property in big-endian order", "[v5][data_types][decoder]") {
   auto c = GENERATE(values<std::pair<const char *, std::string>>({
       { "00 00 00 00", "0" },
       { "00 00 00 01", "1" },
@@ -321,8 +328,8 @@ TEST_CASE("v5 data types: the client encodes the largest Four Byte Integer", "[v
  * VARIABLE BYTE INTEGER
  */
 
-TEST_CASE("v5 data types: the client decodes a Variable Byte Integer of 1 to 4 bytes [MQTT-1.5.5-1]",
-    "[v5][data_types][decoder]") {
+TEST_CASE(
+    "v5 data types: the client decodes a Variable Byte Integer of 1 to 4 bytes [MQTT-1.5.5-1]", "[v5][data_types][decoder]") {
   auto c = GENERATE(values<std::pair<const char *, std::string>>({
       { "01", "1" },
       { "7f", "127" },
@@ -370,9 +377,8 @@ TEST_CASE("v5 data types: the client rejects a Variable Byte Integer not in the 
   REQUIRE(result.result == MQTT_RESULT_ERROR);
   REQUIRE(result.reason_code == MQTT_REASON_CODE_MALFORMED_PACKET);
   REQUIRE(result.consumed == value_offset + c.second);
-  REQUIRE(result.events == Events{ "publish_begin",
-                               "topic_name=\"t\"",
-                               "publish_properties_begin length=" + std::to_string(1 + encoded.size()) });
+  REQUIRE(result.events ==
+          Events{ "publish_begin", "topic_name=\"t\"", "publish_properties_begin length=" + std::to_string(1 + encoded.size()) });
   REQUIRE(result.state == MQTT_CODEC_CONNECTION_STATE_CLOSED);
 }
 
@@ -390,8 +396,8 @@ TEST_CASE("v5 data types: the client rejects a Variable Byte Integer of 5 bytes"
   REQUIRE(result.events == Events{ "publish_begin", "topic_name=\"t\"", "publish_properties_begin length=6" });
 }
 
-TEST_CASE("v5 data types: the client rejects a Variable Byte Integer cut off by the Property Length",
-    "[v5][data_types][decoder]") {
+TEST_CASE(
+    "v5 data types: the client rejects a Variable Byte Integer cut off by the Property Length", "[v5][data_types][decoder]") {
   /* The Property Length is 2: the identifier, then a byte that asks for one more. */
   Bytes bytes = packet(0x30, str("t") + hex("02 0b 80") + raw("x"));
 
@@ -402,8 +408,8 @@ TEST_CASE("v5 data types: the client rejects a Variable Byte Integer cut off by 
   REQUIRE(result.events == Events{ "publish_begin", "topic_name=\"t\"", "publish_properties_begin length=2" });
 }
 
-TEST_CASE("v5 data types: the server decodes a Property Length of 1, 2, and 3 bytes [MQTT-1.5.5-1]",
-    "[v5][data_types][decoder]") {
+TEST_CASE(
+    "v5 data types: the server decodes a Property Length of 1, 2, and 3 bytes [MQTT-1.5.5-1]", "[v5][data_types][decoder]") {
   auto c = GENERATE(values<std::pair<size_t, const char *>>({
       { 127, "7f" },
       { 128, "80 01" },
@@ -429,8 +435,8 @@ TEST_CASE("v5 data types: the server decodes a Property Length of 1, 2, and 3 by
                                PUBLISH_END });
 }
 
-TEST_CASE("v5 data types: the server rejects a Property Length not in the fewest bytes [MQTT-1.5.5-1]",
-    "[v5][data_types][decoder]") {
+TEST_CASE(
+    "v5 data types: the server rejects a Property Length not in the fewest bytes [MQTT-1.5.5-1]", "[v5][data_types][decoder]") {
   auto c = GENERATE(values<std::pair<const char *, size_t>>({ { "80 00", 1 }, { "81 00", 1 }, { "80 80 00", 2 } }));
   Bytes length = hex(c.first);
   Bytes bytes = packet(0x30, str("t") + length + raw("x"));
@@ -446,8 +452,8 @@ TEST_CASE("v5 data types: the server rejects a Property Length not in the fewest
   REQUIRE(result.events == Events{ "publish_begin", "topic_name=\"t\"" });
 }
 
-TEST_CASE("v5 data types: the client encodes a Variable Byte Integer in the fewest bytes [MQTT-1.5.5-1]",
-    "[v5][data_types][encoder]") {
+TEST_CASE(
+    "v5 data types: the client encodes a Variable Byte Integer in the fewest bytes [MQTT-1.5.5-1]", "[v5][data_types][encoder]") {
   auto c = GENERATE(values<std::pair<mqtt_intv, const char *>>({
       { 1, "01" },
       { 127, "7f" },
@@ -465,12 +471,11 @@ TEST_CASE("v5 data types: the client encodes a Variable Byte Integer in the fewe
 
   INFO("Subscription Identifier " << c.first);
   REQUIRE(encoded.result == MQTT_RESULT_DONE);
-  REQUIRE(encoded.bytes == packet(0x82, u16(1) + u8(static_cast<uint8_t>(1 + value.size())) + u8(0x0B) + value +
-                                            str("a") + u8(0x00)));
+  REQUIRE(encoded.bytes ==
+          packet(0x82, u16(1) + u8(static_cast<uint8_t>(1 + value.size())) + u8(0x0B) + value + str("a") + u8(0x00)));
 }
 
-TEST_CASE("v5 data types: the client cannot encode a Variable Byte Integer above 268,435,455",
-    "[v5][data_types][encoder]") {
+TEST_CASE("v5 data types: the client cannot encode a Variable Byte Integer above 268,435,455", "[v5][data_types][encoder]") {
   mqtt_intv value = GENERATE(268435456u, 0xFFFFFFFFu);
   EndpointPtr client = connected_client(5);
 
@@ -500,22 +505,21 @@ TEST_CASE("v5 data types: the client encodes a 2-byte Property Length [MQTT-1.5.
  * UTF-8 ENCODED STRING
  */
 
-TEST_CASE("v5 data types: the server accepts well-formed UTF-8 of 1 to 4 bytes per character",
-    "[v5][data_types][decoder]") {
+TEST_CASE("v5 data types: the server accepts well-formed UTF-8 of 1 to 4 bytes per character", "[v5][data_types][decoder]") {
   Valid c = GENERATE(from_range(WELL_FORMED));
 
   Decoded result = decode_checked(a_new_server, connect_with_client_identifier(c.text));
 
   INFO(c.what);
   REQUIRE(result.result == MQTT_RESULT_DONE);
-  REQUIRE(result.events == Events{ "connect_begin",
-                               "connect_properties_begin length=0",
-                               "client_identifier=" + quote(as_string(c.text)),
-                               MINIMAL_END });
+  REQUIRE(
+      result.events ==
+      Events{
+          "connect_begin", "connect_properties_begin length=0", "client_identifier=" + quote(as_string(c.text)), MINIMAL_END });
 }
 
-TEST_CASE("v5 data types: the server rejects ill-formed UTF-8 as a Malformed Packet [MQTT-1.5.4-1]",
-    "[v5][data_types][decoder]") {
+TEST_CASE(
+    "v5 data types: the server rejects ill-formed UTF-8 as a Malformed Packet [MQTT-1.5.4-1]", "[v5][data_types][decoder]") {
   Ill c = GENERATE(from_range(ILL_FORMED));
 
   Decoded result = decode_checked(a_new_server, connect_with_client_identifier(c.text));
@@ -528,8 +532,8 @@ TEST_CASE("v5 data types: the server rejects ill-formed UTF-8 as a Malformed Pac
   REQUIRE(result.state == MQTT_CODEC_CONNECTION_STATE_CLOSED);
 }
 
-TEST_CASE("v5 data types: the server rejects an encoded surrogate as a Malformed Packet [MQTT-1.5.4-1]",
-    "[v5][data_types][decoder]") {
+TEST_CASE(
+    "v5 data types: the server rejects an encoded surrogate as a Malformed Packet [MQTT-1.5.4-1]", "[v5][data_types][decoder]") {
   Ill c = GENERATE(from_range(SURROGATES));
 
   Decoded result = decode_checked(a_new_server, connect_with_client_identifier(c.text));
@@ -541,8 +545,8 @@ TEST_CASE("v5 data types: the server rejects an encoded surrogate as a Malformed
   REQUIRE(result.events == Events{ "connect_begin", "connect_properties_begin length=0" });
 }
 
-TEST_CASE("v5 data types: the server rejects an encoded U+0000 as a Malformed Packet [MQTT-1.5.4-2]",
-    "[v5][data_types][decoder]") {
+TEST_CASE(
+    "v5 data types: the server rejects an encoded U+0000 as a Malformed Packet [MQTT-1.5.4-2]", "[v5][data_types][decoder]") {
   Ill c = GENERATE(from_range(NULLS));
 
   Decoded result = decode_checked(a_new_server, connect_with_client_identifier(c.text));
@@ -563,10 +567,10 @@ TEST_CASE("v5 data types: the client rejects ill-formed UTF-8 in a Topic Name an
   Bytes topic = field == 0 ? u16(static_cast<uint16_t>(text.size())) + text : str("t");
   Bytes properties = field == 0 ? Bytes{} : u8(field == 1 ? 0x03 : 0x08) + u16(static_cast<uint16_t>(text.size())) + text;
   Bytes bytes = packet(0x30, topic + props(properties) + raw("x"));
-  Events before = field == 0 ? Events{ "publish_begin" }
-                             : Events{ "publish_begin",
-                                   "topic_name=\"t\"",
-                                   "publish_properties_begin length=" + std::to_string(properties.size()) };
+  Events before =
+      field == 0
+          ? Events{ "publish_begin" }
+          : Events{ "publish_begin", "topic_name=\"t\"", "publish_properties_begin length=" + std::to_string(properties.size()) };
 
   Decoded result = decode_checked(a_connected_client, bytes);
 
@@ -576,8 +580,7 @@ TEST_CASE("v5 data types: the client rejects ill-formed UTF-8 in a Topic Name an
   REQUIRE(result.events == before);
 }
 
-TEST_CASE("v5 data types: the server rejects a string length that runs past the end of the packet",
-    "[v5][data_types][decoder]") {
+TEST_CASE("v5 data types: the server rejects a string length that runs past the end of the packet", "[v5][data_types][decoder]") {
   /* The Topic Name asks for 3 bytes, and the Remaining Length leaves 2. */
   Bytes bytes = hex("30 04 00 03 74 6f") + hex("c0 00");
 
@@ -589,8 +592,7 @@ TEST_CASE("v5 data types: the server rejects a string length that runs past the 
   REQUIRE(result.events == Events{ "publish_begin" });
 }
 
-TEST_CASE("v5 data types: the server rejects a string length that runs past the Property Length",
-    "[v5][data_types][decoder]") {
+TEST_CASE("v5 data types: the server rejects a string length that runs past the Property Length", "[v5][data_types][decoder]") {
   /* The Content Type asks for 5 bytes, and the Property Length leaves 1. The packet has more bytes after it. */
   Bytes bytes = packet(0x30, str("t") + hex("04 03 00 05 61") + raw("bcdex"));
 
@@ -610,24 +612,20 @@ TEST_CASE("v5 data types: the server accepts a UTF-8 Encoded String of 65,535 by
 
   REQUIRE(result.result == MQTT_RESULT_DONE);
   REQUIRE(result.consumed == bytes.size());
-  REQUIRE(result.events == Events{ "connect_begin",
-                               "connect_properties_begin length=0",
-                               "client_identifier=\"" + text + "\"",
-                               MINIMAL_END });
+  REQUIRE(result.events ==
+          Events{ "connect_begin", "connect_properties_begin length=0", "client_identifier=\"" + text + "\"", MINIMAL_END });
 }
 
-TEST_CASE("v5 data types: the server keeps a byte order mark anywhere in a string [MQTT-1.5.4-3]",
-    "[v5][data_types][decoder]") {
+TEST_CASE("v5 data types: the server keeps a byte order mark anywhere in a string [MQTT-1.5.4-3]", "[v5][data_types][decoder]") {
   Bytes text = GENERATE(hex("ef bb bf"), hex("61 ef bb bf 62"), hex("61 ef bb bf"), hex("ef bb bf ef bb bf"));
 
   Decoded result = decode_checked(a_new_server, connect_with_client_identifier(text));
 
   INFO("text " << to_hex(text));
   REQUIRE(result.result == MQTT_RESULT_DONE);
-  REQUIRE(result.events == Events{ "connect_begin",
-                               "connect_properties_begin length=0",
-                               "client_identifier=" + quote(as_string(text)),
-                               MINIMAL_END });
+  REQUIRE(
+      result.events ==
+      Events{ "connect_begin", "connect_properties_begin length=0", "client_identifier=" + quote(as_string(text)), MINIMAL_END });
 }
 
 TEST_CASE("v5 data types: the client keeps a byte order mark in a Topic Name and a User Property [MQTT-1.5.4-3]",
@@ -647,18 +645,17 @@ TEST_CASE("v5 data types: the client keeps a byte order mark in a Topic Name and
                                PUBLISH_END });
 }
 
-TEST_CASE("v5 data types: the server accepts control characters and non-characters by default",
-    "[v5][data_types][decoder]") {
+TEST_CASE("v5 data types: the server accepts control characters and non-characters by default", "[v5][data_types][decoder]") {
   Ill c = GENERATE(from_range(DISALLOWED));
 
   Decoded result = decode_checked(a_new_server, connect_with_client_identifier(c.text));
 
   INFO(c.what << ": " << to_hex(c.text));
   REQUIRE(result.result == MQTT_RESULT_DONE);
-  REQUIRE(result.events == Events{ "connect_begin",
-                               "connect_properties_begin length=0",
-                               "client_identifier=" + quote(as_string(c.text)),
-                               MINIMAL_END });
+  REQUIRE(
+      result.events ==
+      Events{
+          "connect_begin", "connect_properties_begin length=0", "client_identifier=" + quote(as_string(c.text)), MINIMAL_END });
 }
 
 TEST_CASE("v5 data types: with reject_utf8_control_characters, the server rejects control characters and "
@@ -675,18 +672,18 @@ TEST_CASE("v5 data types: with reject_utf8_control_characters, the server reject
   REQUIRE(result.events == Events{ "connect_begin", "connect_properties_begin length=0" });
 }
 
-TEST_CASE("v5 data types: with reject_utf8_control_characters, the server accepts every other character",
-    "[v5][data_types][decoder]") {
+TEST_CASE(
+    "v5 data types: with reject_utf8_control_characters, the server accepts every other character", "[v5][data_types][decoder]") {
   Valid c = GENERATE(from_range(WELL_FORMED));
 
   Decoded result = decode_checked(a_strict_server, connect_with_client_identifier(c.text));
 
   INFO(c.what);
   REQUIRE(result.result == MQTT_RESULT_DONE);
-  REQUIRE(result.events == Events{ "connect_begin",
-                               "connect_properties_begin length=0",
-                               "client_identifier=" + quote(as_string(c.text)),
-                               MINIMAL_END });
+  REQUIRE(
+      result.events ==
+      Events{
+          "connect_begin", "connect_properties_begin length=0", "client_identifier=" + quote(as_string(c.text)), MINIMAL_END });
 }
 
 TEST_CASE("v5 data types: with reject_utf8_control_characters, the server rejects a control character in a User "
@@ -727,8 +724,7 @@ TEST_CASE("v5 data types: the client encodes a UTF-8 Encoded String of 65,535 by
   REQUIRE(encoded.bytes == hex("10 8c 80 04 00 04 4d 51 54 54 05 02 00 3c 00 ff ff") + text);
 }
 
-TEST_CASE("v5 data types: the client encodes control characters and non-characters by default",
-    "[v5][data_types][encoder]") {
+TEST_CASE("v5 data types: the client encodes control characters and non-characters by default", "[v5][data_types][encoder]") {
   static const Bytes text = hex("01 7f c2 80 ef bf bf");
   EndpointPtr client = new_client();
 
@@ -738,8 +734,7 @@ TEST_CASE("v5 data types: the client encodes control characters and non-characte
   REQUIRE(encoded.bytes == hex("10 14 00 04 4d 51 54 54 05 02 00 3c 00 00 07") + text);
 }
 
-TEST_CASE("v5 data types: the client cannot encode ill-formed UTF-8 [MQTT-1.5.4-1] [MQTT-1.5.4-2]",
-    "[v5][data_types][encoder]") {
+TEST_CASE("v5 data types: the client cannot encode ill-formed UTF-8 [MQTT-1.5.4-1] [MQTT-1.5.4-2]", "[v5][data_types][encoder]") {
   Ill c = GENERATE(from_range(ILL_FORMED), from_range(SURROGATES), from_range(NULLS));
   EndpointPtr client = new_client();
 
@@ -774,8 +769,8 @@ TEST_CASE("v5 data types: the client cannot encode ill-formed UTF-8 in a Topic N
   REQUIRE(encoded.reason_code == MQTT_REASON_CODE_MALFORMED_PACKET);
 }
 
-TEST_CASE("v5 data types: the server cannot encode ill-formed UTF-8 in a Reason String [MQTT-1.5.4-1]",
-    "[v5][data_types][encoder]") {
+TEST_CASE(
+    "v5 data types: the server cannot encode ill-formed UTF-8 in a Reason String [MQTT-1.5.4-1]", "[v5][data_types][encoder]") {
   static const Bytes text = hex("72 c3");
   mqtt_properties properties{};
   properties.present = MQTT_PROPERTY(0x1F);
@@ -844,8 +839,8 @@ TEST_CASE("v5 data types: the server accepts Binary Data of 65,535 bytes", "[v5]
                                "username=0 password=1 keep_alive=60" });
 }
 
-TEST_CASE("v5 data types: the server rejects a Binary Data length that runs past the Property Length",
-    "[v5][data_types][decoder]") {
+TEST_CASE(
+    "v5 data types: the server rejects a Binary Data length that runs past the Property Length", "[v5][data_types][decoder]") {
   /* The Correlation Data asks for 5 bytes, and the Property Length leaves 1. */
   Bytes bytes = packet(0x30, str("t") + hex("04 09 00 05 61") + raw("bcdex"));
 
@@ -857,8 +852,8 @@ TEST_CASE("v5 data types: the server rejects a Binary Data length that runs past
   REQUIRE(result.events == Events{ "publish_begin", "topic_name=\"t\"", "publish_properties_begin length=4" });
 }
 
-TEST_CASE("v5 data types: the server rejects a Binary Data length that runs past the end of the packet",
-    "[v5][data_types][decoder]") {
+TEST_CASE(
+    "v5 data types: the server rejects a Binary Data length that runs past the end of the packet", "[v5][data_types][decoder]") {
   /* The Password asks for 4 bytes, and the packet ends after its length. */
   Bytes bytes = connect_v5(props(), 0x42, str("c") + hex("00 04"));
 
@@ -939,12 +934,10 @@ TEST_CASE("v5 data types: the server rejects a UTF-8 String Pair with an ill-for
   REQUIRE(result.result == MQTT_RESULT_ERROR);
   REQUIRE(result.reason_code == MQTT_REASON_CODE_MALFORMED_PACKET);
   REQUIRE(result.consumed == bad_offset);
-  REQUIRE(result.events ==
-          Events{ "connect_begin", "connect_properties_begin length=" + std::to_string(user.size()) });
+  REQUIRE(result.events == Events{ "connect_begin", "connect_properties_begin length=" + std::to_string(user.size()) });
 }
 
-TEST_CASE("v5 data types: the server rejects a UTF-8 String Pair with no value [MQTT-1.5.7-1]",
-    "[v5][data_types][decoder]") {
+TEST_CASE("v5 data types: the server rejects a UTF-8 String Pair with no value [MQTT-1.5.7-1]", "[v5][data_types][decoder]") {
   /* The Property Length ends after the name. */
   Bytes bytes = packet(0x10, str("MQTT") + u8(5) + u8(0x02) + u16(60) + hex("04 26 00 01 6b") + str("c"));
 

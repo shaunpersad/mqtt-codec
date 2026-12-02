@@ -1,11 +1,14 @@
-#include <catch_amalgamated.hpp>
 #include "../../_support/harness.h"
+
+#include <catch_amalgamated.hpp>
 
 using Events = std::vector<std::string>;
 
 namespace {
 
-const Factory a_new_server = [] { return new_server(); };
+const Factory a_new_server = [] {
+  return new_server();
+};
 
 /* Decodes bytes that must fail, and requires the error. */
 void must_fail(Endpoint &endpoint, const Bytes &bytes) {
@@ -61,8 +64,7 @@ TEST_CASE("v5 errors: the server closes the connection after a Malformed Packet 
   REQUIRE(server->codec.connection_state == MQTT_CODEC_CONNECTION_STATE_CLOSED);
 }
 
-TEST_CASE("v5 errors: the server closes the connection after an error in the CONNECT [MQTT-4.13.1-1]",
-    "[v5][errors][decoder]") {
+TEST_CASE("v5 errors: the server closes the connection after an error in the CONNECT [MQTT-4.13.1-1]", "[v5][errors][decoder]") {
   Bytes bytes = connect_v5(props(), 0x03) + hex("c0 00");
 
   Decoded result = decode_checked(a_new_server, bytes);
@@ -78,7 +80,9 @@ TEST_CASE("v5 errors: the client closes the connection after a CONNACK with a Re
           "[MQTT-4.13.2-1]",
     "[v5][errors][decoder]") {
   uint8_t reason_code = static_cast<uint8_t>(GENERATE(0x80, 0x81, 0x87, 0x9F));
-  Factory waiting = [] { return client_after(connect_message(5)); };
+  Factory waiting = [] {
+    return client_after(connect_message(5));
+  };
   Bytes bytes = packet(0x20, u8(0) + u8(reason_code) + props()) + hex("d0 00");
 
   Decoded result = decode_checked(waiting, bytes);
@@ -159,8 +163,7 @@ TEST_CASE("v5 errors: the server can refuse a bad packet that arrives before its
   REQUIRE(encoded.bytes == hex("20 03 00 82 00"));
 }
 
-TEST_CASE("v5 errors: the server answers an unsupported Protocol Version with an MQTT 3.1.1 CONNACK",
-    "[v5][errors][encoder]") {
+TEST_CASE("v5 errors: the server answers an unsupported Protocol Version with an MQTT 3.1.1 CONNACK", "[v5][errors][encoder]") {
   EndpointPtr server = new_server();
   must_fail(*server, packet(0x10, str("MQTT") + u8(6) + u8(0x02) + u16(60) + props() + str("c")));
 
@@ -265,8 +268,7 @@ const Bytes ALIAS_PUBLISH = hex("30 07 00 01 74 03 23 00 01 78");
 
 } // namespace
 
-TEST_CASE("v5 errors: the error reply before the CONNACK is a CONNACK that carries the Reason Code",
-    "[v5][errors][encoder]") {
+TEST_CASE("v5 errors: the error reply before the CONNACK is a CONNACK that carries the Reason Code", "[v5][errors][encoder]") {
   EndpointPtr server = new_server();
   must_fail(*server, connect_v5(props(), 0x03));
 
@@ -301,8 +303,7 @@ TEST_CASE("v5 errors: the error reply to an unsupported Protocol Version is an M
   REQUIRE(reply.bytes == hex("20 02 00 01"));
 }
 
-TEST_CASE("v5 errors: the error reply after the CONNACK is a DISCONNECT that carries the Reason Code",
-    "[v5][errors][encoder]") {
+TEST_CASE("v5 errors: the error reply after the CONNACK is a DISCONNECT that carries the Reason Code", "[v5][errors][encoder]") {
   SECTION("server") {
     EndpointPtr server = connected_server(5);
     must_fail(*server, BAD_PUBLISH);
@@ -321,8 +322,8 @@ TEST_CASE("v5 errors: the error reply after the CONNACK is a DISCONNECT that car
   }
 }
 
-TEST_CASE("v5 errors: the error reply carries 0x80 for a callback error that the DISCONNECT cannot carry",
-    "[v5][errors][encoder]") {
+TEST_CASE(
+    "v5 errors: the error reply carries 0x80 for a callback error that the DISCONNECT cannot carry", "[v5][errors][encoder]") {
   // 0x9E (Shared Subscriptions not supported) is a DISCONNECT Reason Code that only a server sends.
   EndpointPtr client = connected_client(5, [](mqtt_codec_settings &settings) {
     settings.on_pingresp = [](mqtt_codec *codec) {
@@ -337,10 +338,15 @@ TEST_CASE("v5 errors: the error reply carries 0x80 for a callback error that the
   REQUIRE(reply.bytes == hex("e0 01 80"));
 }
 
-TEST_CASE("v5 errors: there is no error reply on an MQTT 3.1.1 connection after the CONNACK",
-    "[v5][errors][encoder]") {
-  EndpointPtr endpoint = GENERATE(as<std::function<EndpointPtr()>>{}, [] { return connected_server(4); },
-      [] { return connected_client(4); })();
+TEST_CASE("v5 errors: there is no error reply on an MQTT 3.1.1 connection after the CONNACK", "[v5][errors][encoder]") {
+  EndpointPtr endpoint = GENERATE(
+      as<std::function<EndpointPtr()>>{},
+      [] {
+        return connected_server(4);
+      },
+      [] {
+        return connected_client(4);
+      })();
   mqtt_message reply{};
   must_fail(*endpoint, hex("f0 00"));
 

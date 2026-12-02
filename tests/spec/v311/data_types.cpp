@@ -1,14 +1,21 @@
-#include <catch_amalgamated.hpp>
 #include "../../_support/harness.h"
+
+#include <catch_amalgamated.hpp>
 
 using Events = std::vector<std::string>;
 
 namespace {
 
-const Factory a_connected_server = [] { return connected_server(4); };
-const Factory a_connected_client = [] { return connected_client(4); };
+const Factory a_connected_server = [] {
+  return connected_server(4);
+};
+const Factory a_connected_client = [] {
+  return connected_client(4);
+};
 const Factory a_strict_server = [] {
-  return connected_server(4, [](mqtt_codec_settings &s) { s.reject_utf8_control_characters = 1; });
+  return connected_server(4, [](mqtt_codec_settings &s) {
+    s.reject_utf8_control_characters = 1;
+  });
 };
 
 const Factory &receiver(int side) {
@@ -44,11 +51,21 @@ mqtt_publish_message header_only(size_t payload_length) {
  * UTF-8 ENCODED STRINGS
  */
 
-TEST_CASE("v3.1.1 data types: the decoder accepts well-formed UTF-8 of every length [MQTT-1.5.3-1]",
-    "[v311][data_types][decoder]") {
+TEST_CASE(
+    "v3.1.1 data types: the decoder accepts well-formed UTF-8 of every length [MQTT-1.5.3-1]", "[v311][data_types][decoder]") {
   int side = GENERATE(0, 1);
-  std::string text = GENERATE("7e", "c2 a0", "c3 a9", "df bf", "e0 a0 80", "e2 82 ac", "ed 9f bf", "ee 80 80",
-      "ef bf bd", "f0 90 80 80", "f0 9f 98 80", "f4 8f bf bd");
+  std::string text = GENERATE("7e",
+      "c2 a0",
+      "c3 a9",
+      "df bf",
+      "e0 a0 80",
+      "e2 82 ac",
+      "ed 9f bf",
+      "ee 80 80",
+      "ef bf bd",
+      "f0 90 80 80",
+      "f0 9f 98 80",
+      "f4 8f bf bd");
   Bytes topic = hex(text);
 
   Decoded result = decode_checked(receiver(side), publish_with_topic(topic));
@@ -138,8 +155,8 @@ TEST_CASE("v3.1.1 data types: the decoder rejects an encoded U+0000 [MQTT-1.5.3-
   REQUIRE(result.state == MQTT_CODEC_CONNECTION_STATE_CLOSED);
 }
 
-TEST_CASE("v3.1.1 data types: the decoder keeps a byte order mark wherever it appears [MQTT-1.5.3-3]",
-    "[v311][data_types][decoder]") {
+TEST_CASE(
+    "v3.1.1 data types: the decoder keeps a byte order mark wherever it appears [MQTT-1.5.3-3]", "[v311][data_types][decoder]") {
   int side = GENERATE(0, 1);
   std::string text = GENERATE("ef bb bf 61", "61 ef bb bf", "61 ef bb bf 62", "ef bb bf");
   Bytes topic = hex(text);
@@ -151,10 +168,10 @@ TEST_CASE("v3.1.1 data types: the decoder keeps a byte order mark wherever it ap
   REQUIRE(result.events == Events{ "publish_begin", topic_event(topic), "payload=\"\"", QOS0_END });
 }
 
-TEST_CASE("v3.1.1 data types: the decoder accepts control characters and non-characters by default",
-    "[v311][data_types][decoder]") {
-  std::string text = GENERATE("01", "1f", "7f", "c2 80", "c2 9f", "ef b7 90", "ef b7 af", "ef bf be", "ef bf bf",
-      "f0 9f bf bf", "f4 8f bf bf");
+TEST_CASE(
+    "v3.1.1 data types: the decoder accepts control characters and non-characters by default", "[v311][data_types][decoder]") {
+  std::string text =
+      GENERATE("01", "1f", "7f", "c2 80", "c2 9f", "ef b7 90", "ef b7 af", "ef bf be", "ef bf bf", "f0 9f bf bf", "f4 8f bf bf");
   Bytes topic = hex(text);
 
   Decoded result = decode_checked(a_connected_server, publish_with_topic(topic));
@@ -167,8 +184,8 @@ TEST_CASE("v3.1.1 data types: the decoder accepts control characters and non-cha
 TEST_CASE("v3.1.1 data types: the decoder rejects control characters and non-characters when the setting asks for "
           "it",
     "[v311][data_types][decoder]") {
-  std::string text = GENERATE("01", "1f", "61 7f", "c2 80", "c2 9f", "ef b7 90", "ef b7 af", "ef bf be", "ef bf bf",
-      "f0 9f bf bf", "f4 8f bf bf");
+  std::string text = GENERATE(
+      "01", "1f", "61 7f", "c2 80", "c2 9f", "ef b7 90", "ef b7 af", "ef bf be", "ef bf bf", "f0 9f bf bf", "f4 8f bf bf");
   Bytes topic = hex(text);
 
   Decoded result = decode_checked(a_strict_server, publish_with_topic(topic));
@@ -179,8 +196,8 @@ TEST_CASE("v3.1.1 data types: the decoder rejects control characters and non-cha
   REQUIRE(result.events == Events{ "publish_begin" });
 }
 
-TEST_CASE("v3.1.1 data types: the strict decoder accepts the code points next to the control ranges",
-    "[v311][data_types][decoder]") {
+TEST_CASE(
+    "v3.1.1 data types: the strict decoder accepts the code points next to the control ranges", "[v311][data_types][decoder]") {
   std::string text = GENERATE("20", "7e", "c2 a0", "ef b7 8f", "ef b7 b0", "ef bf bd");
   Bytes topic = hex(text);
 
@@ -191,8 +208,8 @@ TEST_CASE("v3.1.1 data types: the strict decoder accepts the code points next to
   REQUIRE(result.events == Events{ "publish_begin", topic_event(topic), "payload=\"\"", QOS0_END });
 }
 
-TEST_CASE("v3.1.1 data types: the decoder reads the string length as a big-endian Two Byte Integer",
-    "[v311][data_types][decoder]") {
+TEST_CASE(
+    "v3.1.1 data types: the decoder reads the string length as a big-endian Two Byte Integer", "[v311][data_types][decoder]") {
   std::string topic(300, 't');
   Bytes bytes = hex("30 af 02 01 2c") + raw(topic) + raw("p");
 
@@ -237,8 +254,8 @@ TEST_CASE("v3.1.1 data types: the encoder refuses ill-formed UTF-8 and U+0000 [M
 
 TEST_CASE("v3.1.1 data types: the decoder reads each size of Remaining Length", "[v311][data_types][decoder]") {
   /* The Remaining Length bytes come from Table 2.4 of the specification. */
-  auto row = GENERATE(table<uint32_t, std::string>(
-      { { 3, "03" }, { 127, "7f" }, { 128, "80 01" }, { 16383, "ff 7f" }, { 16384, "80 80 01" } }));
+  auto row = GENERATE(
+      table<uint32_t, std::string>({ { 3, "03" }, { 127, "7f" }, { 128, "80 01" }, { 16383, "ff 7f" }, { 16384, "80 80 01" } }));
   uint32_t remaining_length = std::get<0>(row);
   std::string payload(remaining_length - 3, 'x');
   Bytes bytes = hex("30 " + std::get<1>(row)) + str("a") + raw(payload) + hex("c0 00");
@@ -248,14 +265,12 @@ TEST_CASE("v3.1.1 data types: the decoder reads each size of Remaining Length", 
   INFO("remaining length " << remaining_length);
   REQUIRE(result.result == MQTT_RESULT_DONE);
   REQUIRE(result.consumed == bytes.size());
-  REQUIRE(result.events ==
-          Events{ "publish_begin", "topic_name=\"a\"", "payload=\"" + payload + "\"", QOS0_END, "pingreq" });
+  REQUIRE(result.events == Events{ "publish_begin", "topic_name=\"a\"", "payload=\"" + payload + "\"", QOS0_END, "pingreq" });
 }
 
-TEST_CASE("v3.1.1 data types: the decoder reads a large Remaining Length up to 268,435,455",
-    "[v311][data_types][decoder]") {
-  auto row = GENERATE(table<uint32_t, std::string>(
-      { { 2097151, "ff ff 7f" }, { 2097152, "80 80 80 01" }, { 268435455, "ff ff ff 7f" } }));
+TEST_CASE("v3.1.1 data types: the decoder reads a large Remaining Length up to 268,435,455", "[v311][data_types][decoder]") {
+  auto row = GENERATE(
+      table<uint32_t, std::string>({ { 2097151, "ff ff 7f" }, { 2097152, "80 80 80 01" }, { 268435455, "ff ff ff 7f" } }));
   Bytes bytes = hex("30 " + std::get<1>(row)) + str("a") + raw("xy");
   EndpointPtr server = connected_server(4);
 
@@ -270,8 +285,7 @@ TEST_CASE("v3.1.1 data types: the decoder reads a large Remaining Length up to 2
   REQUIRE(server->codec.decoder.packet.remaining_length == std::get<0>(row));
 }
 
-TEST_CASE("v3.1.1 data types: the decoder rejects a Remaining Length of more than 4 bytes",
-    "[v311][data_types][decoder]") {
+TEST_CASE("v3.1.1 data types: the decoder rejects a Remaining Length of more than 4 bytes", "[v311][data_types][decoder]") {
   std::string bytes = GENERATE("30 ff ff ff ff 01", "c0 80 80 80 80 00", "e0 80 80 80 80 01");
 
   Decoded result = decode_checked(a_connected_server, hex(bytes));
@@ -284,8 +298,7 @@ TEST_CASE("v3.1.1 data types: the decoder rejects a Remaining Length of more tha
   REQUIRE(result.state == MQTT_CODEC_CONNECTION_STATE_CLOSED);
 }
 
-TEST_CASE("v3.1.1 data types: the decoder rejects a Remaining Length not in the fewest bytes",
-    "[v311][data_types][decoder]") {
+TEST_CASE("v3.1.1 data types: the decoder rejects a Remaining Length not in the fewest bytes", "[v311][data_types][decoder]") {
   auto row = GENERATE(table<std::string, size_t>({ { "c0 80 00", 2 },
       { "c0 80 80 00", 3 },
       { "c0 80 80 80 00", 4 },
@@ -301,8 +314,8 @@ TEST_CASE("v3.1.1 data types: the decoder rejects a Remaining Length not in the 
   REQUIRE(result.events.empty());
 }
 
-TEST_CASE("v3.1.1 data types: the encoder writes each size of Remaining Length in the fewest bytes",
-    "[v311][data_types][encoder]") {
+TEST_CASE(
+    "v3.1.1 data types: the encoder writes each size of Remaining Length in the fewest bytes", "[v311][data_types][encoder]") {
   /* The Remaining Length bytes come from Table 2.4 of the specification. */
   auto row = GENERATE(table<uint32_t, std::string>({ { 3, "03" },
       { 127, "7f" },
@@ -321,8 +334,7 @@ TEST_CASE("v3.1.1 data types: the encoder writes each size of Remaining Length i
   REQUIRE(encoded.bytes == hex("30 " + std::get<1>(row) + " 00 01 61"));
 }
 
-TEST_CASE("v3.1.1 data types: the encoder refuses a Remaining Length above 268,435,455",
-    "[v311][data_types][encoder]") {
+TEST_CASE("v3.1.1 data types: the encoder refuses a Remaining Length above 268,435,455", "[v311][data_types][encoder]") {
   size_t payload_length = GENERATE(268435453u, 268435460u);
   EndpointPtr client = connected_client(4);
 

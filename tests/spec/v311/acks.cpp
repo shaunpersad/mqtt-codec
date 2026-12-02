@@ -1,12 +1,17 @@
-#include <catch_amalgamated.hpp>
 #include "../../_support/harness.h"
+
+#include <catch_amalgamated.hpp>
 
 using Events = std::vector<std::string>;
 
 namespace {
 
-const Factory a_connected_server = [] { return connected_server(4); };
-const Factory a_connected_client = [] { return connected_client(4); };
+const Factory a_connected_server = [] {
+  return connected_server(4);
+};
+const Factory a_connected_client = [] {
+  return connected_client(4);
+};
 
 /* Side 0 is the server and side 1 is the client. The acknowledgements travel in both directions. */
 const Factory &receiver(int side) {
@@ -70,8 +75,7 @@ TEST_CASE("v3.1.1 PUBACK, PUBREC, PUBREL, PUBCOMP: the decoder reads the Packet 
 
   INFO(name << " " << std::get<0>(row));
   REQUIRE(result.result == MQTT_RESULT_DONE);
-  REQUIRE(result.events ==
-          Events{ name + "_begin", name + "_end packet_identifier=" + std::get<1>(row) + " reason_code=0x00" });
+  REQUIRE(result.events == Events{ name + "_begin", name + "_end packet_identifier=" + std::get<1>(row) + " reason_code=0x00" });
 }
 
 TEST_CASE("v3.1.1 PUBACK, PUBREC, PUBREL, PUBCOMP: the decoder rejects a Remaining Length other than 2, including "
@@ -139,7 +143,9 @@ TEST_CASE("v3.1.1 PUBACK, PUBREC, PUBREL, PUBCOMP: the decoder rejects Packet Id
 
 TEST_CASE("v3.1.1 PUBACK, PUBREC, PUBREL, PUBCOMP: the server decodes an acknowledgement before it sends CONNACK",
     "[v311][acks][decoder]") {
-  Factory connecting = [] { return server_after(connect_v311()); };
+  Factory connecting = [] {
+    return server_after(connect_v311());
+  };
   auto ack = GENERATE(all_acks());
   const std::string &name = std::get<2>(ack);
 
@@ -229,8 +235,7 @@ TEST_CASE("v3.1.1 PUBACK: a QoS 1 exchange passes between client and server", "[
   REQUIRE(acknowledged.events == Events{ "puback_begin", "puback_end packet_identifier=9 reason_code=0x00" });
 }
 
-TEST_CASE("v3.1.1 PUBREC, PUBREL, PUBCOMP: a QoS 2 exchange passes between server and client",
-    "[v311][acks][encoder][decoder]") {
+TEST_CASE("v3.1.1 PUBREC, PUBREL, PUBCOMP: a QoS 2 exchange passes between server and client", "[v311][acks][encoder][decoder]") {
   Pair pair = connected_pair(4);
   mqtt_publish_message publish{};
   publish.qos = 2;

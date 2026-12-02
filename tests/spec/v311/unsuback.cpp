@@ -1,11 +1,14 @@
-#include <catch_amalgamated.hpp>
 #include "../../_support/harness.h"
+
+#include <catch_amalgamated.hpp>
 
 using Events = std::vector<std::string>;
 
 namespace {
 
-const Factory a_connected_client = [] { return connected_client(4); };
+const Factory a_connected_client = [] {
+  return connected_client(4);
+};
 
 mqtt_suback_message unsuback_of(uint16_t packet_identifier) {
   mqtt_suback_message unsuback{};
@@ -19,8 +22,8 @@ mqtt_suback_message unsuback_of(uint16_t packet_identifier) {
  * DECODER
  */
 
-TEST_CASE("v3.1.1 UNSUBACK: the client decodes an UNSUBACK with no payload, and reports UNSUBACK events",
-    "[v311][unsuback][decoder]") {
+TEST_CASE(
+    "v3.1.1 UNSUBACK: the client decodes an UNSUBACK with no payload, and reports UNSUBACK events", "[v311][unsuback][decoder]") {
   Decoded result = decode_checked(a_connected_client, hex("b0 02 00 0b"));
 
   REQUIRE(result.result == MQTT_RESULT_DONE);
@@ -29,8 +32,8 @@ TEST_CASE("v3.1.1 UNSUBACK: the client decodes an UNSUBACK with no payload, and 
   REQUIRE(result.state == MQTT_CODEC_CONNECTION_STATE_CONNECTED);
 }
 
-TEST_CASE("v3.1.1 UNSUBACK: the client decodes the Packet Identifier as a big-endian Two Byte Integer",
-    "[v311][unsuback][decoder]") {
+TEST_CASE(
+    "v3.1.1 UNSUBACK: the client decodes the Packet Identifier as a big-endian Two Byte Integer", "[v311][unsuback][decoder]") {
   Decoded result = decode_checked(a_connected_client, hex("b0 02 ff ff"));
 
   REQUIRE(result.result == MQTT_RESULT_DONE);
@@ -50,8 +53,8 @@ TEST_CASE("v3.1.1 UNSUBACK: the client rejects a Remaining Length other than 2, 
   REQUIRE(result.state == MQTT_CODEC_CONNECTION_STATE_CLOSED);
 }
 
-TEST_CASE("v3.1.1 UNSUBACK: the client rejects set fixed header flags [MQTT-2.2.2-1] [MQTT-2.2.2-2]",
-    "[v311][unsuback][decoder]") {
+TEST_CASE(
+    "v3.1.1 UNSUBACK: the client rejects set fixed header flags [MQTT-2.2.2-1] [MQTT-2.2.2-2]", "[v311][unsuback][decoder]") {
   uint8_t first_byte = GENERATE(0xB1, 0xB2, 0xB4, 0xB8, 0xBF);
 
   Decoded result = decode_checked(a_connected_client, u8(first_byte) + hex("02 00 0b"));
@@ -74,7 +77,9 @@ TEST_CASE("v3.1.1 UNSUBACK: the client rejects Packet Identifier 0", "[v311][uns
 }
 
 TEST_CASE("v3.1.1 UNSUBACK: the server rejects an UNSUBACK from the client", "[v311][unsuback][decoder]") {
-  Factory server = [] { return connected_server(4); };
+  Factory server = [] {
+    return connected_server(4);
+  };
 
   Decoded result = decode_checked(server, hex("b0 02 00 0b"));
 

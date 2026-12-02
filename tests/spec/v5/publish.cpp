@@ -1,6 +1,6 @@
-#include <catch_amalgamated.hpp>
 #include "../../_support/harness.h"
 
+#include <catch_amalgamated.hpp>
 #include <numeric>
 #include <set>
 #include <tuple>
@@ -9,8 +9,12 @@ using Events = std::vector<std::string>;
 
 namespace {
 
-const Factory a_connected_server = [] { return connected_server(5); };
-const Factory a_connected_client = [] { return connected_client(5); };
+const Factory a_connected_server = [] {
+  return connected_server(5);
+};
+const Factory a_connected_client = [] {
+  return connected_client(5);
+};
 
 /* The receiver in a decoder test: a server receives client PUBLISH packets, and a client receives server ones. */
 Factory receiver(mqtt_codec_mode mode) {
@@ -27,8 +31,8 @@ const char *role(mqtt_codec_mode mode) {
 }
 
 std::string publish_end(int dup, int qos, int retain, int packet_identifier) {
-  return "publish_end dup=" + std::to_string(dup) + " qos=" + std::to_string(qos) +
-         " retain=" + std::to_string(retain) + " packet_identifier=" + std::to_string(packet_identifier);
+  return "publish_end dup=" + std::to_string(dup) + " qos=" + std::to_string(qos) + " retain=" + std::to_string(retain) +
+         " packet_identifier=" + std::to_string(packet_identifier);
 }
 
 Events concat(Events left, const Events &right) {
@@ -116,8 +120,8 @@ EndpointPtr told(mqtt_codec_mode mode, const Bytes &properties) {
   return mode == MQTT_CODEC_MODE_SERVER ? server_told(properties) : client_told(properties);
 }
 
-mqtt_publish_message publish_message(const char *topic, unsigned qos = 0, mqtt_int2 packet_identifier = 0,
-    const char *payload = "") {
+mqtt_publish_message publish_message(
+    const char *topic, unsigned qos = 0, mqtt_int2 packet_identifier = 0, const char *payload = "") {
   mqtt_publish_message message{};
   message.qos = qos & 3u;
   message.topic_name = utf8(topic);
@@ -133,16 +137,22 @@ const Bytes CLIENT_PROPERTIES = prop_byte(0x01, 1) + prop_u32(0x02, 3600) + prop
 
 /* Every property that a server can put in a PUBLISH, with three Subscription Identifiers. */
 const Bytes SERVER_PROPERTIES = prop_byte(0x01, 0) + prop_u32(0x02, 0) + prop_str(0x03, "") + prop_str(0x08, "r") +
-                                prop_bin(0x09, {}) + prop_vbi(0x0B, 5) + prop_vbi(0x0B, 268435455) +
-                                prop_vbi(0x0B, 5) + prop_u16(0x23, 5) + prop_user("", "");
+                                prop_bin(0x09, {}) + prop_vbi(0x0B, 5) + prop_vbi(0x0B, 268435455) + prop_vbi(0x0B, 5) +
+                                prop_u16(0x23, 5) + prop_user("", "");
 
-const Configure validate_payloads = [](mqtt_codec_settings &s) { s.validate_utf8_payloads = 1; };
+const Configure validate_payloads = [](mqtt_codec_settings &s) {
+  s.validate_utf8_payloads = 1;
+};
 
 Factory validating(mqtt_codec_mode mode) {
   if (mode == MQTT_CODEC_MODE_SERVER) {
-    return [] { return connected_server(5, validate_payloads); };
+    return [] {
+      return connected_server(5, validate_payloads);
+    };
   }
-  return [] { return connected_client(5, validate_payloads); };
+  return [] {
+    return connected_client(5, validate_payloads);
+  };
 }
 
 /* Records the length and total length of every payload chunk. */
@@ -159,8 +169,8 @@ mqtt_result record_payload_chunk(mqtt_codec *, const mqtt_byte *, size_t length,
  * DECODER: FIXED HEADER AND VARIABLE HEADER
  */
 
-TEST_CASE("v5 PUBLISH: the receiver decodes a QoS 0 PUBLISH, which has no Packet Identifier [MQTT-3.3.2-1]",
-    "[v5][publish][decoder]") {
+TEST_CASE(
+    "v5 PUBLISH: the receiver decodes a QoS 0 PUBLISH, which has no Packet Identifier [MQTT-3.3.2-1]", "[v5][publish][decoder]") {
   mqtt_codec_mode mode = GENERATE(MQTT_CODEC_MODE_SERVER, MQTT_CODEC_MODE_CLIENT);
   Bytes bytes = hex("30 08 00 03 61 2f 62 00 68 69");
 
@@ -177,8 +187,8 @@ TEST_CASE("v5 PUBLISH: the receiver decodes a QoS 0 PUBLISH, which has no Packet
   REQUIRE(result.state == MQTT_CODEC_CONNECTION_STATE_CONNECTED);
 }
 
-TEST_CASE("v5 PUBLISH: the receiver decodes the Packet Identifier of a QoS 1 PUBLISH after the Topic Name",
-    "[v5][publish][decoder]") {
+TEST_CASE(
+    "v5 PUBLISH: the receiver decodes the Packet Identifier of a QoS 1 PUBLISH after the Topic Name", "[v5][publish][decoder]") {
   mqtt_codec_mode mode = GENERATE(MQTT_CODEC_MODE_SERVER, MQTT_CODEC_MODE_CLIENT);
   Bytes bytes = hex("32 0a 00 03 61 2f 62 00 0a 00 68 69");
 
@@ -206,8 +216,8 @@ TEST_CASE("v5 PUBLISH: the receiver decodes the RETAIN flag of a QoS 0 PUBLISH",
   REQUIRE(result.events.back() == publish_end(0, 0, retain, 0));
 }
 
-TEST_CASE("v5 PUBLISH: the receiver decodes the DUP, QoS, and RETAIN flags of a QoS 1 or QoS 2 PUBLISH",
-    "[v5][publish][decoder]") {
+TEST_CASE(
+    "v5 PUBLISH: the receiver decodes the DUP, QoS, and RETAIN flags of a QoS 1 or QoS 2 PUBLISH", "[v5][publish][decoder]") {
   mqtt_codec_mode mode = GENERATE(MQTT_CODEC_MODE_SERVER, MQTT_CODEC_MODE_CLIENT);
   int first_byte, dup, qos, retain;
   std::tie(first_byte, dup, qos, retain) = GENERATE(table<int, int, int, int>({ { 0x32, 0, 1, 0 },
@@ -246,8 +256,8 @@ TEST_CASE("v5 PUBLISH: the receiver rejects QoS 3 as a Malformed Packet [MQTT-3.
   REQUIRE(result.state == MQTT_CODEC_CONNECTION_STATE_CLOSED);
 }
 
-TEST_CASE("v5 PUBLISH: the receiver rejects DUP 1 on a QoS 0 PUBLISH as a Malformed Packet [MQTT-3.3.1-2]",
-    "[v5][publish][decoder]") {
+TEST_CASE(
+    "v5 PUBLISH: the receiver rejects DUP 1 on a QoS 0 PUBLISH as a Malformed Packet [MQTT-3.3.1-2]", "[v5][publish][decoder]") {
   mqtt_codec_mode mode = GENERATE(MQTT_CODEC_MODE_SERVER, MQTT_CODEC_MODE_CLIENT);
   uint8_t first_byte = GENERATE(0x38, 0x39);
   Bytes bytes = packet(first_byte, str("a") + props());
@@ -262,8 +272,8 @@ TEST_CASE("v5 PUBLISH: the receiver rejects DUP 1 on a QoS 0 PUBLISH as a Malfor
   REQUIRE(result.state == MQTT_CODEC_CONNECTION_STATE_CLOSED);
 }
 
-TEST_CASE("v5 PUBLISH: the receiver accepts a Topic Name with any valid UTF-8 characters [MQTT-3.3.2-1]",
-    "[v5][publish][decoder]") {
+TEST_CASE(
+    "v5 PUBLISH: the receiver accepts a Topic Name with any valid UTF-8 characters [MQTT-3.3.2-1]", "[v5][publish][decoder]") {
   mqtt_codec_mode mode = GENERATE(MQTT_CODEC_MODE_SERVER, MQTT_CODEC_MODE_CLIENT);
   Bytes topic = hex("00 0c 2f 61 20 62 2f c3 bc 2f f0 9f 98 80");
 
@@ -278,8 +288,7 @@ TEST_CASE("v5 PUBLISH: the receiver accepts a Topic Name with any valid UTF-8 ch
                                publish_end(0, 0, 0, 0) });
 }
 
-TEST_CASE("v5 PUBLISH: the receiver rejects a Topic Name that is not valid UTF-8 [MQTT-3.3.2-1]",
-    "[v5][publish][decoder]") {
+TEST_CASE("v5 PUBLISH: the receiver rejects a Topic Name that is not valid UTF-8 [MQTT-3.3.2-1]", "[v5][publish][decoder]") {
   mqtt_codec_mode mode = GENERATE(MQTT_CODEC_MODE_SERVER, MQTT_CODEC_MODE_CLIENT);
   Bytes topic = GENERATE(hex("00 01 ff"),
       hex("00 02 61 80"),
@@ -303,8 +312,8 @@ TEST_CASE("v5 PUBLISH: the receiver rejects a wildcard in the Topic Name as a Pr
   mqtt_codec_mode mode = GENERATE(MQTT_CODEC_MODE_SERVER, MQTT_CODEC_MODE_CLIENT);
   std::string topic;
   int wildcard_offset;
-  std::tie(topic, wildcard_offset) = GENERATE(table<std::string, int>(
-      { { "+", 4 }, { "#", 4 }, { "a/+", 6 }, { "a/#", 6 }, { "a/+/b", 6 }, { "+/a", 4 }, { "a#", 5 } }));
+  std::tie(topic, wildcard_offset) = GENERATE(
+      table<std::string, int>({ { "+", 4 }, { "#", 4 }, { "a/+", 6 }, { "a/#", 6 }, { "a/+/b", 6 }, { "+/a", 4 }, { "a#", 5 } }));
 
   Decoded result = decode_checked(receiver(mode), packet(0x30, str(topic) + props()));
 
@@ -316,8 +325,8 @@ TEST_CASE("v5 PUBLISH: the receiver rejects a wildcard in the Topic Name as a Pr
   REQUIRE(result.state == MQTT_CODEC_CONNECTION_STATE_CLOSED);
 }
 
-TEST_CASE("v5 PUBLISH: the receiver rejects an empty Topic Name without a Topic Alias as a Protocol Error",
-    "[v5][publish][decoder]") {
+TEST_CASE(
+    "v5 PUBLISH: the receiver rejects an empty Topic Name without a Topic Alias as a Protocol Error", "[v5][publish][decoder]") {
   mqtt_codec_mode mode = GENERATE(MQTT_CODEC_MODE_SERVER, MQTT_CODEC_MODE_CLIENT);
 
   Decoded result = decode_checked(receiver(mode), packet(0x30, str("") + props(prop_u32(0x02, 5)) + raw("x")));
@@ -325,15 +334,13 @@ TEST_CASE("v5 PUBLISH: the receiver rejects an empty Topic Name without a Topic 
   INFO("receiver " << role(mode));
   REQUIRE(result.result == MQTT_RESULT_ERROR);
   REQUIRE(result.reason_code == MQTT_REASON_CODE_PROTOCOL_ERROR);
-  REQUIRE(result.events == Events{ "publish_begin",
-                               "topic_name=\"\"",
-                               "publish_properties_begin length=5",
-                               "property message_expiry_interval=5" });
+  REQUIRE(
+      result.events ==
+      Events{ "publish_begin", "topic_name=\"\"", "publish_properties_begin length=5", "property message_expiry_interval=5" });
   REQUIRE(result.state == MQTT_CODEC_CONNECTION_STATE_CLOSED);
 }
 
-TEST_CASE("v5 PUBLISH: the receiver rejects Packet Identifier 0 on a QoS 1 or QoS 2 PUBLISH",
-    "[v5][publish][decoder]") {
+TEST_CASE("v5 PUBLISH: the receiver rejects Packet Identifier 0 on a QoS 1 or QoS 2 PUBLISH", "[v5][publish][decoder]") {
   mqtt_codec_mode mode = GENERATE(MQTT_CODEC_MODE_SERVER, MQTT_CODEC_MODE_CLIENT);
   uint8_t first_byte = GENERATE(0x32, 0x34);
   Bytes bytes = packet(first_byte, str("a") + u16(0) + props());
@@ -370,8 +377,8 @@ TEST_CASE("v5 PUBLISH: the receiver rejects a PUBLISH that ends before its field
  * DECODER: PAYLOAD
  */
 
-TEST_CASE("v5 PUBLISH: the receiver reads the payload as the rest of the packet, with no length prefix",
-    "[v5][publish][decoder]") {
+TEST_CASE(
+    "v5 PUBLISH: the receiver reads the payload as the rest of the packet, with no length prefix", "[v5][publish][decoder]") {
   mqtt_codec_mode mode = GENERATE(MQTT_CODEC_MODE_SERVER, MQTT_CODEC_MODE_CLIENT);
   Bytes bytes = packet(0x30, str("a") + props() + str("hi")) + packet(0x30, str("b") + props() + raw("x"));
 
@@ -440,10 +447,12 @@ TEST_CASE("v5 PUBLISH: the receiver decodes a payload larger than 65,535 bytes",
                                publish_end(0, 0, 0, 0) });
 }
 
-TEST_CASE("v5 PUBLISH: the receiver delivers a large payload in chunks that carry the full size_t length",
-    "[v5][publish][decoder]") {
+TEST_CASE(
+    "v5 PUBLISH: the receiver delivers a large payload in chunks that carry the full size_t length", "[v5][publish][decoder]") {
   payload_chunks.clear();
-  EndpointPtr server = connected_server(5, [](mqtt_codec_settings &s) { s.on_publish_payload = record_payload_chunk; });
+  EndpointPtr server = connected_server(5, [](mqtt_codec_settings &s) {
+    s.on_publish_payload = record_payload_chunk;
+  });
   Bytes bytes = packet(0x30, str("a") + props() + large_payload());
   Bytes first(bytes.begin(), bytes.begin() + 30000);
   Bytes second(bytes.begin() + 30000, bytes.begin() + 60000);
@@ -476,15 +485,14 @@ TEST_CASE("v5 PUBLISH: the receiver rejects a payload that is not UTF-8 when the
   INFO("receiver " << role(mode) << ", payload " << to_hex(payload));
   REQUIRE(result.result == MQTT_RESULT_ERROR);
   REQUIRE(result.reason_code == MQTT_REASON_CODE_PAYLOAD_FORMAT_INVALID);
-  REQUIRE(result.events == Events{ "publish_begin",
-                               "topic_name=\"a\"",
-                               "publish_properties_begin length=2",
-                               "property payload_format_indicator=1" });
+  REQUIRE(
+      result.events ==
+      Events{ "publish_begin", "topic_name=\"a\"", "publish_properties_begin length=2", "property payload_format_indicator=1" });
   REQUIRE(result.state == MQTT_CODEC_CONNECTION_STATE_CLOSED);
 }
 
-TEST_CASE("v5 PUBLISH: the receiver reports the offset of the first byte that is not UTF-8 in a payload",
-    "[v5][publish][decoder]") {
+TEST_CASE(
+    "v5 PUBLISH: the receiver reports the offset of the first byte that is not UTF-8 in a payload", "[v5][publish][decoder]") {
   Bytes bytes = packet(0x30, str("a") + props(prop_byte(0x01, 1)) + raw("ok") + hex("ff") + raw("no"));
 
   Decoded result = decode_checked(validating(MQTT_CODEC_MODE_SERVER), bytes);
@@ -520,8 +528,7 @@ TEST_CASE("v5 PUBLISH: the receiver accepts a payload that is not UTF-8 without 
   Events property_events;
   std::tie(properties, property_events) = GENERATE(table<Bytes, Events>({
       { Bytes{}, Events{ "publish_properties_begin length=0" } },
-      { prop_byte(0x01, 0),
-          Events{ "publish_properties_begin length=2", "property payload_format_indicator=0" } },
+      { prop_byte(0x01, 0), Events{ "publish_properties_begin length=2", "property payload_format_indicator=0" } },
   }));
   Bytes bytes = packet(0x30, str("a") + props(properties) + hex("ff fe"));
 
@@ -533,8 +540,7 @@ TEST_CASE("v5 PUBLISH: the receiver accepts a payload that is not UTF-8 without 
                                Events{ "payload=\"\\xff\\xfe\"", publish_end(0, 0, 0, 0) }));
 }
 
-TEST_CASE("v5 PUBLISH: the receiver accepts a payload that is not UTF-8 when validation is off",
-    "[v5][publish][decoder]") {
+TEST_CASE("v5 PUBLISH: the receiver accepts a payload that is not UTF-8 when validation is off", "[v5][publish][decoder]") {
   mqtt_codec_mode mode = GENERATE(MQTT_CODEC_MODE_SERVER, MQTT_CODEC_MODE_CLIENT);
   Bytes bytes = packet(0x30, str("a") + props(prop_byte(0x01, 1)) + hex("ff fe"));
 
@@ -554,9 +560,11 @@ TEST_CASE("v5 PUBLISH: the receiver accepts a payload that is not UTF-8 when val
  * DECODER: PROPERTIES
  */
 
-TEST_CASE("v5 PUBLISH: the server decodes every property a client can send [MQTT-3.3.2-13] [MQTT-3.3.2-19]",
-    "[v5][publish][decoder]") {
-  Factory alias_server = [] { return server_announcing(0x22, 10); };
+TEST_CASE(
+    "v5 PUBLISH: the server decodes every property a client can send [MQTT-3.3.2-13] [MQTT-3.3.2-19]", "[v5][publish][decoder]") {
+  Factory alias_server = [] {
+    return server_announcing(0x22, 10);
+  };
   Bytes bytes = packet(0x32, str("a/b") + u16(7) + props(CLIENT_PROPERTIES) + raw("hi"));
 
   Decoded result = decode_checked(alias_server, bytes);
@@ -579,7 +587,9 @@ TEST_CASE("v5 PUBLISH: the server decodes every property a client can send [MQTT
 
 TEST_CASE("v5 PUBLISH: the client decodes every property a server can send, with repeated Subscription Identifiers",
     "[v5][publish][decoder]") {
-  Factory alias_client = [] { return client_announcing(0x22, 5); };
+  Factory alias_client = [] {
+    return client_announcing(0x22, 5);
+  };
   Bytes bytes = packet(0x30, str("a") + props(SERVER_PROPERTIES) + raw("x"));
 
   Decoded result = decode_checked(alias_client, bytes);
@@ -602,8 +612,7 @@ TEST_CASE("v5 PUBLISH: the client decodes every property a server can send, with
                                publish_end(0, 0, 0, 0) });
 }
 
-TEST_CASE("v5 PUBLISH: the receiver accepts properties in any order and reports them in wire order",
-    "[v5][publish][decoder]") {
+TEST_CASE("v5 PUBLISH: the receiver accepts properties in any order and reports them in wire order", "[v5][publish][decoder]") {
   mqtt_codec_mode mode = GENERATE(MQTT_CODEC_MODE_SERVER, MQTT_CODEC_MODE_CLIENT);
   Bytes properties = prop_user("b", "2") + prop_u32(0x02, 0xFFFFFFFF) + prop_user("a", "1") + prop_byte(0x01, 0);
 
@@ -623,7 +632,9 @@ TEST_CASE("v5 PUBLISH: the receiver accepts properties in any order and reports 
 }
 
 TEST_CASE("v5 PUBLISH: the receiver rejects a PUBLISH property repeated", "[v5][publish][decoder]") {
-  Factory alias_server = [] { return server_announcing(0x22, 10); };
+  Factory alias_server = [] {
+    return server_announcing(0x22, 10);
+  };
   Bytes property;
   std::string event;
   std::tie(property, event) = GENERATE(table<Bytes, std::string>({
@@ -641,14 +652,13 @@ TEST_CASE("v5 PUBLISH: the receiver rejects a PUBLISH property repeated", "[v5][
   INFO("property " << to_hex(property));
   REQUIRE(result.result == MQTT_RESULT_ERROR);
   REQUIRE(result.reason_code == MQTT_REASON_CODE_PROTOCOL_ERROR);
-  REQUIRE(result.events == Events{ "publish_begin",
-                               "topic_name=\"a\"",
-                               "publish_properties_begin length=" + std::to_string(2 * property.size()),
-                               event });
+  REQUIRE(
+      result.events ==
+      Events{
+          "publish_begin", "topic_name=\"a\"", "publish_properties_begin length=" + std::to_string(2 * property.size()), event });
 }
 
-TEST_CASE("v5 PUBLISH: the server rejects a Subscription Identifier from a client [MQTT-3.3.4-6]",
-    "[v5][publish][decoder]") {
+TEST_CASE("v5 PUBLISH: the server rejects a Subscription Identifier from a client [MQTT-3.3.4-6]", "[v5][publish][decoder]") {
   Bytes bytes = packet(0x30, str("a") + props(prop_vbi(0x0B, 1)) + raw("x"));
 
   Decoded result = decode_checked(a_connected_server, bytes);
@@ -708,9 +718,8 @@ TEST_CASE("v5 PUBLISH: the receiver rejects a property that PUBLISH does not all
   INFO("receiver " << role(mode) << ", property " << to_hex(property));
   REQUIRE(result.result == MQTT_RESULT_ERROR);
   REQUIRE(result.reason_code == MQTT_REASON_CODE_MALFORMED_PACKET);
-  REQUIRE(result.events == Events{ "publish_begin",
-                               "topic_name=\"a\"",
-                               "publish_properties_begin length=" + std::to_string(property.size()) });
+  REQUIRE(result.events ==
+          Events{ "publish_begin", "topic_name=\"a\"", "publish_properties_begin length=" + std::to_string(property.size()) });
 }
 
 TEST_CASE("v5 PUBLISH: the receiver rejects an unknown property identifier", "[v5][publish][decoder]") {
@@ -737,8 +746,7 @@ TEST_CASE("v5 PUBLISH: the receiver rejects a Payload Format Indicator other tha
   REQUIRE(result.events == Events{ "publish_begin", "topic_name=\"a\"", "publish_properties_begin length=2" });
 }
 
-TEST_CASE("v5 PUBLISH: the receiver rejects a wildcard in the Response Topic [MQTT-3.3.2-14]",
-    "[v5][publish][decoder]") {
+TEST_CASE("v5 PUBLISH: the receiver rejects a wildcard in the Response Topic [MQTT-3.3.2-14]", "[v5][publish][decoder]") {
   mqtt_codec_mode mode = GENERATE(MQTT_CODEC_MODE_SERVER, MQTT_CODEC_MODE_CLIENT);
   std::string topic = GENERATE("reply/#", "+", "a/+/b", "#");
   Bytes bytes = packet(0x30, str("a") + props(prop_str(0x08, topic)) + raw("x"));
@@ -748,9 +756,8 @@ TEST_CASE("v5 PUBLISH: the receiver rejects a wildcard in the Response Topic [MQ
   INFO("receiver " << role(mode) << ", response topic " << topic);
   REQUIRE(result.result == MQTT_RESULT_ERROR);
   REQUIRE(result.reason_code == MQTT_REASON_CODE_PROTOCOL_ERROR);
-  REQUIRE(result.events == Events{ "publish_begin",
-                               "topic_name=\"a\"",
-                               "publish_properties_begin length=" + std::to_string(3 + topic.size()) });
+  REQUIRE(result.events ==
+          Events{ "publish_begin", "topic_name=\"a\"", "publish_properties_begin length=" + std::to_string(3 + topic.size()) });
 }
 
 TEST_CASE("v5 PUBLISH: the receiver rejects a Response Topic or Content Type that is not valid UTF-8 "
@@ -770,9 +777,8 @@ TEST_CASE("v5 PUBLISH: the receiver rejects a Response Topic or Content Type tha
   INFO("receiver " << role(mode) << ", property " << to_hex(property));
   REQUIRE(result.result == MQTT_RESULT_ERROR);
   REQUIRE(result.reason_code == MQTT_REASON_CODE_MALFORMED_PACKET);
-  REQUIRE(result.events == Events{ "publish_begin",
-                               "topic_name=\"a\"",
-                               "publish_properties_begin length=" + std::to_string(property.size()) });
+  REQUIRE(result.events ==
+          Events{ "publish_begin", "topic_name=\"a\"", "publish_properties_begin length=" + std::to_string(property.size()) });
 }
 
 /**
@@ -782,7 +788,9 @@ TEST_CASE("v5 PUBLISH: the receiver rejects a Response Topic or Content Type tha
 TEST_CASE("v5 PUBLISH: the server accepts every Topic Alias from 1 to the Topic Alias Maximum it sent "
           "[MQTT-3.3.2-12]",
     "[v5][publish][decoder]") {
-  Factory alias_server = [] { return server_announcing(0x22, 10); };
+  Factory alias_server = [] {
+    return server_announcing(0x22, 10);
+  };
   int alias = GENERATE(1, 2, 9, 10);
   Bytes bytes = packet(0x30, str("a/b") + props(prop_u16(0x23, static_cast<uint16_t>(alias))) + raw("x"));
 
@@ -801,7 +809,9 @@ TEST_CASE("v5 PUBLISH: the server accepts every Topic Alias from 1 to the Topic 
 TEST_CASE("v5 PUBLISH: the client accepts every Topic Alias from 1 to the Topic Alias Maximum it sent "
           "[MQTT-3.3.2-10]",
     "[v5][publish][decoder]") {
-  Factory alias_client = [] { return client_announcing(0x22, 5); };
+  Factory alias_client = [] {
+    return client_announcing(0x22, 5);
+  };
   int alias = GENERATE(1, 5);
   Bytes bytes = packet(0x30, str("a/b") + props(prop_u16(0x23, static_cast<uint16_t>(alias))) + raw("x"));
 
@@ -816,8 +826,12 @@ TEST_CASE("v5 PUBLISH: the receiver accepts an empty Topic Name with a Topic Ali
           "application",
     "[v5][publish][decoder]") {
   mqtt_codec_mode mode = GENERATE(MQTT_CODEC_MODE_SERVER, MQTT_CODEC_MODE_CLIENT);
-  Factory alias_receiver = mode == MQTT_CODEC_MODE_SERVER ? Factory([] { return server_announcing(0x22, 10); })
-                                                          : Factory([] { return client_announcing(0x22, 10); });
+  Factory alias_receiver = mode == MQTT_CODEC_MODE_SERVER ? Factory([] {
+    return server_announcing(0x22, 10);
+  })
+                                                          : Factory([] {
+                                                              return client_announcing(0x22, 10);
+                                                            });
   Bytes bytes = packet(0x32, str("") + u16(3) + props(prop_u16(0x23, 4)) + raw("x"));
 
   Decoded result = decode_checked(alias_receiver, bytes);
@@ -834,8 +848,12 @@ TEST_CASE("v5 PUBLISH: the receiver accepts an empty Topic Name with a Topic Ali
 
 TEST_CASE("v5 PUBLISH: the receiver rejects Topic Alias 0 [MQTT-3.3.2-8]", "[v5][publish][decoder]") {
   mqtt_codec_mode mode = GENERATE(MQTT_CODEC_MODE_SERVER, MQTT_CODEC_MODE_CLIENT);
-  Factory alias_receiver = mode == MQTT_CODEC_MODE_SERVER ? Factory([] { return server_announcing(0x22, 10); })
-                                                          : Factory([] { return client_announcing(0x22, 10); });
+  Factory alias_receiver = mode == MQTT_CODEC_MODE_SERVER ? Factory([] {
+    return server_announcing(0x22, 10);
+  })
+                                                          : Factory([] {
+                                                              return client_announcing(0x22, 10);
+                                                            });
   Bytes bytes = packet(0x30, str("a") + props(prop_u16(0x23, 0)) + raw("x"));
 
   Decoded result = decode_checked(alias_receiver, bytes);
@@ -848,11 +866,14 @@ TEST_CASE("v5 PUBLISH: the receiver rejects Topic Alias 0 [MQTT-3.3.2-8]", "[v5]
   REQUIRE(result.state == MQTT_CODEC_CONNECTION_STATE_CLOSED);
 }
 
-TEST_CASE("v5 PUBLISH: the receiver rejects a Topic Alias above the Topic Alias Maximum it sent",
-    "[v5][publish][decoder]") {
+TEST_CASE("v5 PUBLISH: the receiver rejects a Topic Alias above the Topic Alias Maximum it sent", "[v5][publish][decoder]") {
   mqtt_codec_mode mode = GENERATE(MQTT_CODEC_MODE_SERVER, MQTT_CODEC_MODE_CLIENT);
-  Factory alias_receiver = mode == MQTT_CODEC_MODE_SERVER ? Factory([] { return server_announcing(0x22, 10); })
-                                                          : Factory([] { return client_announcing(0x22, 10); });
+  Factory alias_receiver = mode == MQTT_CODEC_MODE_SERVER ? Factory([] {
+    return server_announcing(0x22, 10);
+  })
+                                                          : Factory([] {
+                                                              return client_announcing(0x22, 10);
+                                                            });
   int alias = GENERATE(11, 0xFFFF);
   Bytes bytes = packet(0x30, str("a") + props(prop_u16(0x23, static_cast<uint16_t>(alias))) + raw("x"));
 
@@ -865,13 +886,16 @@ TEST_CASE("v5 PUBLISH: the receiver rejects a Topic Alias above the Topic Alias 
   REQUIRE(result.events == Events{ "publish_begin", "topic_name=\"a\"", "publish_properties_begin length=3" });
 }
 
-TEST_CASE("v5 PUBLISH: the receiver rejects any Topic Alias when it sent no Topic Alias Maximum, or 0",
-    "[v5][publish][decoder]") {
+TEST_CASE(
+    "v5 PUBLISH: the receiver rejects any Topic Alias when it sent no Topic Alias Maximum, or 0", "[v5][publish][decoder]") {
   mqtt_codec_mode mode = GENERATE(MQTT_CODEC_MODE_SERVER, MQTT_CODEC_MODE_CLIENT);
   int announced = GENERATE(-1, 0);
-  Factory make = mode == MQTT_CODEC_MODE_SERVER
-                     ? (announced < 0 ? a_connected_server : Factory([] { return server_announcing(0x22, 0); }))
-                     : (announced < 0 ? a_connected_client : Factory([] { return client_announcing(0x22, 0); }));
+  Factory make = mode == MQTT_CODEC_MODE_SERVER ? (announced < 0 ? a_connected_server : Factory([] {
+    return server_announcing(0x22, 0);
+  }))
+                                                : (announced < 0 ? a_connected_client : Factory([] {
+                                                    return client_announcing(0x22, 0);
+                                                  }));
   Bytes bytes = packet(0x30, str("a") + props(prop_u16(0x23, 1)) + raw("x"));
 
   Decoded result = decode_checked(make, bytes);
@@ -886,11 +910,14 @@ TEST_CASE("v5 PUBLISH: the receiver rejects any Topic Alias when it sent no Topi
  * DECODER: ANNOUNCED LIMITS
  */
 
-TEST_CASE("v5 PUBLISH: the receiver accepts a PUBLISH equal to the Maximum Packet Size it sent",
-    "[v5][publish][decoder]") {
+TEST_CASE("v5 PUBLISH: the receiver accepts a PUBLISH equal to the Maximum Packet Size it sent", "[v5][publish][decoder]") {
   mqtt_codec_mode mode = GENERATE(MQTT_CODEC_MODE_SERVER, MQTT_CODEC_MODE_CLIENT);
-  Factory small = mode == MQTT_CODEC_MODE_SERVER ? Factory([] { return server_announcing(0x27, 20); })
-                                                 : Factory([] { return client_announcing(0x27, 20); });
+  Factory small = mode == MQTT_CODEC_MODE_SERVER ? Factory([] {
+    return server_announcing(0x27, 20);
+  })
+                                                 : Factory([] {
+                                                     return client_announcing(0x27, 20);
+                                                   });
   Bytes bytes = packet(0x30, str("a") + props() + repeat('x', 14));
 
   Decoded result = decode_checked(small, bytes);
@@ -901,11 +928,14 @@ TEST_CASE("v5 PUBLISH: the receiver accepts a PUBLISH equal to the Maximum Packe
   REQUIRE(result.events.back() == publish_end(0, 0, 0, 0));
 }
 
-TEST_CASE("v5 PUBLISH: the receiver rejects a PUBLISH larger than the Maximum Packet Size it sent",
-    "[v5][publish][decoder]") {
+TEST_CASE("v5 PUBLISH: the receiver rejects a PUBLISH larger than the Maximum Packet Size it sent", "[v5][publish][decoder]") {
   mqtt_codec_mode mode = GENERATE(MQTT_CODEC_MODE_SERVER, MQTT_CODEC_MODE_CLIENT);
-  Factory small = mode == MQTT_CODEC_MODE_SERVER ? Factory([] { return server_announcing(0x27, 20); })
-                                                 : Factory([] { return client_announcing(0x27, 20); });
+  Factory small = mode == MQTT_CODEC_MODE_SERVER ? Factory([] {
+    return server_announcing(0x27, 20);
+  })
+                                                 : Factory([] {
+                                                     return client_announcing(0x27, 20);
+                                                   });
   Bytes bytes = packet(0x30, str("a") + props() + repeat('x', 15));
 
   Decoded result = decode_checked(small, bytes);
@@ -923,8 +953,12 @@ TEST_CASE("v5 PUBLISH: the server rejects a QoS above the Maximum QoS it sent", 
   int maximum_qos, first_byte;
   std::tie(maximum_qos, first_byte) =
       GENERATE(table<int, int>({ { 0, 0x32 }, { 0, 0x34 }, { 0, 0x3D }, { 1, 0x34 }, { 1, 0x35 } }));
-  Factory limited = maximum_qos == 0 ? Factory([] { return server_announcing(0x24, 0); })
-                                     : Factory([] { return server_announcing(0x24, 1); });
+  Factory limited = maximum_qos == 0 ? Factory([] {
+    return server_announcing(0x24, 0);
+  })
+                                     : Factory([] {
+                                         return server_announcing(0x24, 1);
+                                       });
   Bytes bytes = packet(static_cast<uint8_t>(first_byte), str("a") + u16(1) + props());
 
   Decoded result = decode_checked(limited, bytes);
@@ -940,8 +974,12 @@ TEST_CASE("v5 PUBLISH: the server rejects a QoS above the Maximum QoS it sent", 
 TEST_CASE("v5 PUBLISH: the server accepts a QoS up to the Maximum QoS it sent", "[v5][publish][decoder]") {
   int maximum_qos, qos;
   std::tie(maximum_qos, qos) = GENERATE(table<int, int>({ { 0, 0 }, { 1, 0 }, { 1, 1 } }));
-  Factory limited = maximum_qos == 0 ? Factory([] { return server_announcing(0x24, 0); })
-                                     : Factory([] { return server_announcing(0x24, 1); });
+  Factory limited = maximum_qos == 0 ? Factory([] {
+    return server_announcing(0x24, 0);
+  })
+                                     : Factory([] {
+                                         return server_announcing(0x24, 1);
+                                       });
   Bytes bytes = qos == 0 ? packet(0x30, str("a") + props()) : packet(0x32, str("a") + u16(1) + props());
 
   Decoded result = decode_checked(limited, bytes);
@@ -953,7 +991,9 @@ TEST_CASE("v5 PUBLISH: the server accepts a QoS up to the Maximum QoS it sent", 
 
 TEST_CASE("v5 SUBSCRIBE: a server with a Maximum QoS of 0 accepts a SUBSCRIBE that requests QoS 2 [MQTT-3.2.2-10]",
     "[v5][publish][decoder]") {
-  Factory limited = [] { return server_announcing(0x24, 0); };
+  Factory limited = [] {
+    return server_announcing(0x24, 0);
+  };
   Bytes bytes = packet(0x82, u16(1) + props() + str("a/b") + u8(0x02));
 
   Decoded result = decode_checked(limited, bytes);
@@ -967,7 +1007,9 @@ TEST_CASE("v5 SUBSCRIBE: a server with a Maximum QoS of 0 accepts a SUBSCRIBE th
 }
 
 TEST_CASE("v5 PUBLISH: the server rejects RETAIN 1 after it sent Retain Available 0", "[v5][publish][decoder]") {
-  Factory no_retain = [] { return server_announcing(0x25, 0); };
+  Factory no_retain = [] {
+    return server_announcing(0x25, 0);
+  };
   Bytes bytes = GENERATE(packet(0x31, str("a") + props()), packet(0x33, str("a") + u16(1) + props()));
 
   Decoded result = decode_checked(no_retain, bytes);
@@ -981,7 +1023,9 @@ TEST_CASE("v5 PUBLISH: the server rejects RETAIN 1 after it sent Retain Availabl
 }
 
 TEST_CASE("v5 PUBLISH: the server accepts RETAIN 0 after it sent Retain Available 0", "[v5][publish][decoder]") {
-  Factory no_retain = [] { return server_announcing(0x25, 0); };
+  Factory no_retain = [] {
+    return server_announcing(0x25, 0);
+  };
 
   Decoded result = decode_checked(no_retain, packet(0x30, str("a") + props()));
 
@@ -994,7 +1038,9 @@ TEST_CASE("v5 PUBLISH: the server accepts RETAIN 0 after it sent Retain Availabl
  */
 
 TEST_CASE("v5 PUBLISH: the client rejects a PUBLISH before the CONNACK", "[v5][publish][decoder]") {
-  Factory connecting = [] { return client_after(connect_message(5)); };
+  Factory connecting = [] {
+    return client_after(connect_message(5));
+  };
 
   Decoded result = decode_checked(connecting, packet(0x30, str("a") + props()));
 
@@ -1005,7 +1051,9 @@ TEST_CASE("v5 PUBLISH: the client rejects a PUBLISH before the CONNACK", "[v5][p
 }
 
 TEST_CASE("v5 PUBLISH: the server accepts a PUBLISH before it sends the CONNACK", "[v5][publish][decoder]") {
-  Factory connecting = [] { return server_after(connect_v5()); };
+  Factory connecting = [] {
+    return server_after(connect_v5());
+  };
 
   Decoded result = decode_checked(connecting, packet(0x32, str("a") + u16(1) + props()));
 
@@ -1045,11 +1093,8 @@ TEST_CASE("v5 PUBLISH: the sender encodes a QoS 1 PUBLISH with its Packet Identi
 TEST_CASE("v5 PUBLISH: the sender encodes the DUP, QoS, and RETAIN flags", "[v5][publish][encoder]") {
   mqtt_codec_mode mode = GENERATE(MQTT_CODEC_MODE_SERVER, MQTT_CODEC_MODE_CLIENT);
   int first_byte, dup, qos, retain;
-  std::tie(first_byte, dup, qos, retain) = GENERATE(table<int, int, int, int>({ { 0x31, 0, 0, 1 },
-      { 0x33, 0, 1, 1 },
-      { 0x34, 0, 2, 0 },
-      { 0x3A, 1, 1, 0 },
-      { 0x3D, 1, 2, 1 } }));
+  std::tie(first_byte, dup, qos, retain) = GENERATE(table<int, int, int, int>(
+      { { 0x31, 0, 0, 1 }, { 0x33, 0, 1, 1 }, { 0x34, 0, 2, 0 }, { 0x3A, 1, 1, 0 }, { 0x3D, 1, 2, 1 } }));
   mqtt_publish_message message = publish_message("a", static_cast<unsigned>(qos), 0xFFFF, "x");
   message.dup = static_cast<unsigned>(dup) & 1u;
   message.retain = static_cast<unsigned>(retain) & 1u;
@@ -1116,8 +1161,7 @@ TEST_CASE("v5 PUBLISH: the server encodes every property a server can send, with
   REQUIRE(encoded.bytes == packet(0x30, str("a") + props(SERVER_PROPERTIES) + raw("x")));
 }
 
-TEST_CASE("v5 PUBLISH: the sender encodes an empty property list as a Property Length of 0",
-    "[v5][publish][encoder]") {
+TEST_CASE("v5 PUBLISH: the sender encodes an empty property list as a Property Length of 0", "[v5][publish][encoder]") {
   mqtt_codec_mode mode = GENERATE(MQTT_CODEC_MODE_SERVER, MQTT_CODEC_MODE_CLIENT);
   mqtt_properties empty{};
   mqtt_publish_message message = publish_message("a/b", 0, 0, "hi");
@@ -1131,8 +1175,7 @@ TEST_CASE("v5 PUBLISH: the sender encodes an empty property list as a Property L
   REQUIRE(encoded.bytes == hex("30 08 00 03 61 2f 62 00 68 69"));
 }
 
-TEST_CASE("v5 PUBLISH: the sender encodes an empty payload and a payload with every byte value",
-    "[v5][publish][encoder]") {
+TEST_CASE("v5 PUBLISH: the sender encodes an empty payload and a payload with every byte value", "[v5][publish][encoder]") {
   mqtt_codec_mode mode = GENERATE(MQTT_CODEC_MODE_SERVER, MQTT_CODEC_MODE_CLIENT);
   static const Bytes empty;
   static const Bytes all = every_byte();
@@ -1173,8 +1216,7 @@ TEST_CASE("v5 PUBLISH: the sender leaves out a payload with NULL data, and the p
   Bytes header(whole.begin(), whole.end() - 5);
 
   size_t length = 0;
-  REQUIRE(mqtt_codec_encode(&pair.client->codec, &whole_message, nullptr, 0, &length) ==
-          MQTT_RESULT_BUFFER_TOO_SMALL);
+  REQUIRE(mqtt_codec_encode(&pair.client->codec, &whole_message, nullptr, 0, &length) == MQTT_RESULT_BUFFER_TOO_SMALL);
   REQUIRE(length == header.size());
   Encoded encoded = encode(*pair.client, whole_message);
   REQUIRE(encoded.result == MQTT_RESULT_DONE);
@@ -1190,8 +1232,7 @@ TEST_CASE("v5 PUBLISH: the sender leaves out a payload with NULL data, and the p
                                publish_end(0, 1, 0, 1) });
 }
 
-TEST_CASE("v5 PUBLISH: the sender counts a large payload with NULL data in the Remaining Length",
-    "[v5][publish][encoder]") {
+TEST_CASE("v5 PUBLISH: the sender counts a large payload with NULL data in the Remaining Length", "[v5][publish][encoder]") {
   mqtt_codec_mode mode = GENERATE(MQTT_CODEC_MODE_SERVER, MQTT_CODEC_MODE_CLIENT);
   mqtt_publish_message message = publish_message("a");
   message.payload = mqtt_payload{ LARGE, nullptr };
@@ -1232,8 +1273,7 @@ TEST_CASE("v5 PUBLISH: the sender cannot encode DUP 1 on a QoS 0 PUBLISH [MQTT-3
   REQUIRE(encoded.reason_code == MQTT_REASON_CODE_MALFORMED_PACKET);
 }
 
-TEST_CASE("v5 PUBLISH: the sender cannot encode Packet Identifier 0 on a QoS 1 or QoS 2 PUBLISH",
-    "[v5][publish][encoder]") {
+TEST_CASE("v5 PUBLISH: the sender cannot encode Packet Identifier 0 on a QoS 1 or QoS 2 PUBLISH", "[v5][publish][encoder]") {
   mqtt_codec_mode mode = GENERATE(MQTT_CODEC_MODE_SERVER, MQTT_CODEC_MODE_CLIENT);
   unsigned qos = GENERATE(1u, 2u);
   EndpointPtr endpoint = sender(mode);
@@ -1247,8 +1287,7 @@ TEST_CASE("v5 PUBLISH: the sender cannot encode Packet Identifier 0 on a QoS 1 o
   REQUIRE(endpoint->codec.send_quota == quota);
 }
 
-TEST_CASE("v5 PUBLISH: the sender cannot encode a wildcard in the Topic Name [MQTT-3.3.2-2]",
-    "[v5][publish][encoder]") {
+TEST_CASE("v5 PUBLISH: the sender cannot encode a wildcard in the Topic Name [MQTT-3.3.2-2]", "[v5][publish][encoder]") {
   mqtt_codec_mode mode = GENERATE(MQTT_CODEC_MODE_SERVER, MQTT_CODEC_MODE_CLIENT);
   const char *topic = GENERATE("+", "#", "a/+", "a/#", "a/+/b", "a#");
   EndpointPtr endpoint = sender(mode);
@@ -1272,8 +1311,7 @@ TEST_CASE("v5 PUBLISH: the sender cannot encode an empty Topic Name without a To
   REQUIRE(encoded.reason_code == MQTT_REASON_CODE_PROTOCOL_ERROR);
 }
 
-TEST_CASE("v5 PUBLISH: the sender cannot encode a Topic Name that is not valid UTF-8 [MQTT-3.3.2-1]",
-    "[v5][publish][encoder]") {
+TEST_CASE("v5 PUBLISH: the sender cannot encode a Topic Name that is not valid UTF-8 [MQTT-3.3.2-1]", "[v5][publish][encoder]") {
   mqtt_codec_mode mode = GENERATE(MQTT_CODEC_MODE_SERVER, MQTT_CODEC_MODE_CLIENT);
   static const Bytes bad = hex("61 ff");
   static const Bytes null = hex("61 00 62");
@@ -1290,8 +1328,7 @@ TEST_CASE("v5 PUBLISH: the sender cannot encode a Topic Name that is not valid U
   REQUIRE(encoded.reason_code == MQTT_REASON_CODE_MALFORMED_PACKET);
 }
 
-TEST_CASE("v5 PUBLISH: the sender cannot encode a wildcard in the Response Topic [MQTT-3.3.2-14]",
-    "[v5][publish][encoder]") {
+TEST_CASE("v5 PUBLISH: the sender cannot encode a wildcard in the Response Topic [MQTT-3.3.2-14]", "[v5][publish][encoder]") {
   mqtt_codec_mode mode = GENERATE(MQTT_CODEC_MODE_SERVER, MQTT_CODEC_MODE_CLIENT);
   const char *topic = GENERATE("reply/#", "+");
   mqtt_properties properties{};
@@ -1329,8 +1366,7 @@ TEST_CASE("v5 PUBLISH: the sender cannot encode a Response Topic or Content Type
   REQUIRE(encoded.reason_code == MQTT_REASON_CODE_MALFORMED_PACKET);
 }
 
-TEST_CASE("v5 PUBLISH: the sender cannot encode a Payload Format Indicator other than 0 or 1",
-    "[v5][publish][encoder]") {
+TEST_CASE("v5 PUBLISH: the sender cannot encode a Payload Format Indicator other than 0 or 1", "[v5][publish][encoder]") {
   mqtt_codec_mode mode = GENERATE(MQTT_CODEC_MODE_SERVER, MQTT_CODEC_MODE_CLIENT);
   mqtt_properties properties{};
   properties.present = MQTT_PROPERTY(0x01);
@@ -1348,8 +1384,8 @@ TEST_CASE("v5 PUBLISH: the sender cannot encode a Payload Format Indicator other
 
 TEST_CASE("v5 PUBLISH: the sender cannot encode a property that PUBLISH does not allow", "[v5][publish][encoder]") {
   mqtt_codec_mode mode = GENERATE(MQTT_CODEC_MODE_SERVER, MQTT_CODEC_MODE_CLIENT);
-  int identifier = GENERATE(
-      0x11, 0x12, 0x13, 0x15, 0x16, 0x17, 0x18, 0x19, 0x1A, 0x1C, 0x1F, 0x21, 0x22, 0x24, 0x25, 0x27, 0x28, 0x29, 0x2A);
+  int identifier =
+      GENERATE(0x11, 0x12, 0x13, 0x15, 0x16, 0x17, 0x18, 0x19, 0x1A, 0x1C, 0x1F, 0x21, 0x22, 0x24, 0x25, 0x27, 0x28, 0x29, 0x2A);
   mqtt_properties properties{};
   properties.present = MQTT_PROPERTY(identifier);
   properties.session_expiry_interval = 1;
@@ -1413,8 +1449,7 @@ TEST_CASE("v5 PUBLISH: the server cannot encode a Subscription Identifier of 0",
   REQUIRE(encoded.reason_code == MQTT_REASON_CODE_PROTOCOL_ERROR);
 }
 
-TEST_CASE("v5 PUBLISH: the server cannot encode a Subscription Identifier above 268,435,455",
-    "[v5][publish][encoder]") {
+TEST_CASE("v5 PUBLISH: the server cannot encode a Subscription Identifier above 268,435,455", "[v5][publish][encoder]") {
   const mqtt_intv identifiers[] = { 268435456u };
   mqtt_properties properties{};
   properties.subscription_identifiers = identifiers;
@@ -1524,7 +1559,12 @@ TEST_CASE("v5 PUBLISH: the client cannot encode a PUBLISH larger than the server
     "[v5][publish][encoder]") {
   EndpointPtr client = client_told(prop_u32(0x27, 20));
 
-  Encoded encoded = encode(*client, message_of(publish_message("a", 1, 1, "xxxxxxxxxxxx" "x")));
+  Encoded encoded = encode(*client,
+      message_of(publish_message("a",
+          1,
+          1,
+          "xxxxxxxxxxxx"
+          "x")));
 
   REQUIRE(encoded.result == MQTT_RESULT_ERROR);
   REQUIRE(encoded.reason_code == MQTT_REASON_CODE_PACKET_TOO_LARGE);
@@ -1537,7 +1577,12 @@ TEST_CASE("v5 PUBLISH: the server cannot encode a PUBLISH larger than the client
     "[v5][publish][encoder]") {
   EndpointPtr server = server_told(prop_u32(0x27, 20));
 
-  Encoded encoded = encode(*server, message_of(publish_message("a", 1, 1, "xxxxxxxxxxxx" "x")));
+  Encoded encoded = encode(*server,
+      message_of(publish_message("a",
+          1,
+          1,
+          "xxxxxxxxxxxx"
+          "x")));
 
   REQUIRE(encoded.result == MQTT_RESULT_ERROR);
   REQUIRE(encoded.reason_code == MQTT_REASON_CODE_PACKET_TOO_LARGE);
@@ -1552,8 +1597,8 @@ TEST_CASE("v5 PUBLISH: the sender counts a payload with NULL data against the pe
   mqtt_codec_mode mode = GENERATE(MQTT_CODEC_MODE_SERVER, MQTT_CODEC_MODE_CLIENT);
   size_t payload_length;
   mqtt_result expected;
-  std::tie(payload_length, expected) = GENERATE(
-      table<size_t, mqtt_result>({ { 14, MQTT_RESULT_DONE }, { 15, MQTT_RESULT_ERROR }, { LARGE, MQTT_RESULT_ERROR } }));
+  std::tie(payload_length, expected) =
+      GENERATE(table<size_t, mqtt_result>({ { 14, MQTT_RESULT_DONE }, { 15, MQTT_RESULT_ERROR }, { LARGE, MQTT_RESULT_ERROR } }));
   mqtt_publish_message message = publish_message("a");
   message.payload = mqtt_payload{ payload_length, nullptr };
   EndpointPtr endpoint = told(mode, prop_u32(0x27, 20));
@@ -1565,8 +1610,7 @@ TEST_CASE("v5 PUBLISH: the sender counts a payload with NULL data against the pe
   REQUIRE(encoded.reason_code == (expected == MQTT_RESULT_DONE ? 0 : MQTT_REASON_CODE_PACKET_TOO_LARGE));
 }
 
-TEST_CASE("v5 PUBLISH: the client cannot encode a QoS above the server Maximum QoS [MQTT-3.2.2-11]",
-    "[v5][publish][encoder]") {
+TEST_CASE("v5 PUBLISH: the client cannot encode a QoS above the server Maximum QoS [MQTT-3.2.2-11]", "[v5][publish][encoder]") {
   int maximum_qos, qos;
   std::tie(maximum_qos, qos) = GENERATE(table<int, int>({ { 0, 1 }, { 0, 2 }, { 1, 2 } }));
   EndpointPtr client = client_told(prop_byte(0x24, static_cast<uint8_t>(maximum_qos)));
@@ -1579,8 +1623,7 @@ TEST_CASE("v5 PUBLISH: the client cannot encode a QoS above the server Maximum Q
   REQUIRE(client->codec.send_quota == 65535);
 }
 
-TEST_CASE("v5 PUBLISH: the client encodes a QoS up to the server Maximum QoS [MQTT-3.2.2-11]",
-    "[v5][publish][encoder]") {
+TEST_CASE("v5 PUBLISH: the client encodes a QoS up to the server Maximum QoS [MQTT-3.2.2-11]", "[v5][publish][encoder]") {
   int maximum_qos, qos;
   std::tie(maximum_qos, qos) = GENERATE(table<int, int>({ { 0, 0 }, { 1, 0 }, { 1, 1 } }));
   EndpointPtr client = client_told(prop_byte(0x24, static_cast<uint8_t>(maximum_qos)));

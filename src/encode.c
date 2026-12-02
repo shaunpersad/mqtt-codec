@@ -4,12 +4,12 @@
 
 #define P(identifier) MQTT_PROPERTY(MQTT_PROPERTY_IDENTIFIER_##identifier)
 
-#define TRY(expression)                                                                                               \
-  do {                                                                                                                \
-    mqtt_result try_result = (expression);                                                                            \
-    if (try_result != MQTT_RESULT_DONE) {                                                                             \
-      return try_result;                                                                                              \
-    }                                                                                                                 \
+#define TRY(expression)                                                                                                \
+  do {                                                                                                                 \
+    mqtt_result try_result = (expression);                                                                             \
+    if (try_result != MQTT_RESULT_DONE) {                                                                              \
+      return try_result;                                                                                               \
+    }                                                                                                                  \
   } while (0)
 
 static mqtt_result refuse(mqtt_codec *codec, mqtt_reason_code reason_code, const char *text) {
@@ -251,12 +251,10 @@ static mqtt_result check_properties(mqtt_codec *codec, const mqtt_properties *p,
   if (present & P(RESPONSE_TOPIC)) {
     TRY(check_topic_name(codec, p->response_topic));
   }
-  if ((present & (P(REASON_STRING) | P(USER_PROPERTY))) &&
-      mqtt_problem_information_forbidden(codec, context, sender)) {
+  if ((present & (P(REASON_STRING) | P(USER_PROPERTY))) && mqtt_problem_information_forbidden(codec, context, sender)) {
     return refuse(codec, MQTT_REASON_CODE_PROTOCOL_ERROR, "Request Problem Information 0 forbids this property");
   }
-  if ((present & P(SUBSCRIPTION_IDENTIFIER)) && context == MQTT_PROPERTIES_PUBLISH &&
-      sender == MQTT_SENDER_CLIENT) {
+  if ((present & P(SUBSCRIPTION_IDENTIFIER)) && context == MQTT_PROPERTIES_PUBLISH && sender == MQTT_SENDER_CLIENT) {
     return refuse(codec, MQTT_REASON_CODE_PROTOCOL_ERROR, "a client PUBLISH has a Subscription Identifier");
   }
   if ((present & P(SUBSCRIPTION_IDENTIFIER)) && context == MQTT_PROPERTIES_SUBSCRIBE &&
@@ -486,8 +484,8 @@ static mqtt_result check_subscribe(mqtt_codec *codec, const mqtt_subscribe_messa
     const mqtt_subscription *subscription = &s->subscriptions[i];
     mqtt_subscription_options o = subscription->options;
     mqtt_private_topic_state topic;
-    TRY(check_topic(codec, subscription->topic_filter,
-        is_v5(codec) ? MQTT_TOPIC_FILTER_SHARED : MQTT_TOPIC_FILTER, &topic));
+    TRY(check_topic(
+        codec, subscription->topic_filter, is_v5(codec) ? MQTT_TOPIC_FILTER_SHARED : MQTT_TOPIC_FILTER, &topic));
     if (topic.shared && !codec->peer_limits.shared_subscription_available) {
       return refuse(
           codec, MQTT_REASON_CODE_SHARED_SUBSCRIPTIONS_NOT_SUPPORTED, "Shared Subscriptions are not supported");
@@ -512,8 +510,8 @@ static mqtt_result check_suback(mqtt_codec *codec, mqtt_packet_type type, const 
   TRY(check_packet_identifier(codec, s->packet_identifier));
   TRY(check_version_properties(codec, s->properties));
   if (is_v5(codec)) {
-    TRY(check_properties(codec, s->properties,
-        type == MQTT_PACKET_TYPE_SUBACK ? MQTT_PROPERTIES_SUBACK : MQTT_PROPERTIES_UNSUBACK));
+    TRY(check_properties(
+        codec, s->properties, type == MQTT_PACKET_TYPE_SUBACK ? MQTT_PROPERTIES_SUBACK : MQTT_PROPERTIES_UNSUBACK));
   }
   if (type == MQTT_PACKET_TYPE_UNSUBACK && !is_v5(codec)) {
     if (s->reason_codes_count) {
@@ -542,8 +540,7 @@ static mqtt_result check_unsubscribe(mqtt_codec *codec, const mqtt_unsubscribe_m
   }
   for (i = 0; i < u->topic_filters_count; i++) {
     mqtt_private_topic_state topic;
-    TRY(check_topic(
-        codec, u->topic_filters[i], is_v5(codec) ? MQTT_TOPIC_FILTER_SHARED : MQTT_TOPIC_FILTER, &topic));
+    TRY(check_topic(codec, u->topic_filters[i], is_v5(codec) ? MQTT_TOPIC_FILTER_SHARED : MQTT_TOPIC_FILTER, &topic));
   }
   return MQTT_RESULT_DONE;
 }
@@ -555,8 +552,8 @@ static mqtt_result check_reason_message(mqtt_codec *codec, mqtt_packet_type type
     return refuse(codec, MQTT_REASON_CODE_PROTOCOL_ERROR, "an AUTH before CONNACK must continue authentication");
   }
   if (is_v5(codec)) {
-    TRY(check_properties(codec, r->properties,
-        type == MQTT_PACKET_TYPE_AUTH ? MQTT_PROPERTIES_AUTH : MQTT_PROPERTIES_DISCONNECT));
+    TRY(check_properties(
+        codec, r->properties, type == MQTT_PACKET_TYPE_AUTH ? MQTT_PROPERTIES_AUTH : MQTT_PROPERTIES_DISCONNECT));
   }
   if (type == MQTT_PACKET_TYPE_AUTH && !(present_properties(r->properties) & P(AUTHENTICATION_METHOD))) {
     return refuse(codec, MQTT_REASON_CODE_PROTOCOL_ERROR, "the AUTH packet needs the Authentication Method");
@@ -629,8 +626,9 @@ static void put_connect(writer *w, const mqtt_connect_message *c) {
   int v5 = c->protocol_version == MQTT_PROTOCOL_VERSION_5;
   put_bytes(w, name, sizeof(name));
   put_byte(w, c->protocol_version);
-  put_byte(w, (mqtt_byte)((c->username_present << 7u) | (c->password_present << 6u) | (c->will_retain << 5u) |
-                          (c->will_qos << 3u) | (c->will << 2u) | (c->clean_start << 1u)));
+  put_byte(w,
+      (mqtt_byte)((c->username_present << 7u) | (c->password_present << 6u) | (c->will_retain << 5u) |
+                  (c->will_qos << 3u) | (c->will << 2u) | (c->clean_start << 1u)));
   put_int2(w, c->keep_alive);
   if (v5) {
     put_properties(w, c->properties);
@@ -706,8 +704,8 @@ static void put_body(writer *w, const mqtt_codec *codec, const mqtt_message *m) 
       for (i = 0; i < s->subscriptions_count; i++) {
         mqtt_subscription_options o = s->subscriptions[i].options;
         put_string(w, s->subscriptions[i].topic_filter.length, s->subscriptions[i].topic_filter.data);
-        put_byte(w,
-            (mqtt_byte)(o.qos | (o.no_local << 2u) | (o.retain_as_published << 3u) | (o.retain_handling << 4u)));
+        put_byte(
+            w, (mqtt_byte)(o.qos | (o.no_local << 2u) | (o.retain_as_published << 3u) | (o.retain_handling << 4u)));
       }
       break;
     }

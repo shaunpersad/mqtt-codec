@@ -4,7 +4,6 @@
  */
 
 #include <mqtt_codec/mqtt_codec.h>
-
 #include <stdio.h>
 #include <string.h>
 
@@ -22,8 +21,7 @@ static int fail(const char *what) {
 }
 
 int main(void) {
-  static const mqtt_byte connect[] = { 0x10, 0x0d, 0x00, 0x04, 'M', 'Q', 'T', 'T', 0x04, 0x02, 0x00, 0x3c, 0x00, 0x01,
-    'c' };
+  static const mqtt_byte connect[] = { 0x10, 0x0d, 0x00, 0x04, 'M', 'Q', 'T', 'T', 0x04, 0x02, 0x00, 0x3c, 0x00, 0x01, 'c' };
   static const mqtt_byte expected_connack[] = { 0x20, 0x02, 0x00, 0x00 };
   mqtt_codec_settings settings;
   mqtt_codec codec;
