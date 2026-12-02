@@ -48,19 +48,105 @@ The application does these things:
 
 ## Usage
 
-The API is under construction. See `src/mqtt.h` for the current types and `src/mqtt_codec.h` for the entry points.
+Include `mqtt_codec.h`. `src/mqtt.h` documents every type, setting, and callback.
 
-## Build and test
+### Set up a codec
 
-The build needs CMake 3.15 or later and a C99 and C++17 compiler.
+Each Network Connection gets its own `mqtt_codec`, as a client or as a server. The settings hold the callbacks, and the codec keeps a pointer to them, so the settings must outlive the codec. Several codecs can share one settings struct. The context pointer is for the application.
 
-```bash
-cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug
-cmake --build build
-./build/tests/tests_run
+```c
+#include "mqtt_codec.h"
+
+static mqtt_result on_topic_name(mqtt_codec *codec, const mqtt_byte *at, mqtt_int2 length, mqtt_int2 total) {
+  /* A field can arrive in chunks. `at` points into the buffer given to mqtt_codec_decode. */
+  connection *c = codec->context;
+  return append_topic(c, at, length, total) ? MQTT_RESULT_DONE : mqtt_codec_fail(codec, MQTT_REASON_CODE_QUOTA_EXCEEDED, "no room");
+}
+
+static mqtt_result on_publish_end(mqtt_codec *codec) {
+  /* Every field of codec->decoder.packet is final in the end callback. */
+  const mqtt_publish_packet *publish = &codec->decoder.packet.body.publish;
+  return deliver(codec->context, publish->flags.qos, publish->packet_identifier);
+}
+
+mqtt_codec_settings settings;
+mqtt_codec_settings_init(&settings);
+settings.maximum_packet_size = 64 * 1024;
+settings.on_publish_topic_name = on_topic_name;
+settings.on_publish_end = on_publish_end;
+
+mqtt_codec codec;
+mqtt_codec_init(&codec, MQTT_CODEC_MODE_SERVER, &settings, my_connection);
 ```
 
-The tests use [Catch2](https://github.com/catchorg/Catch2) v2, vendored in `tests/_catch`.
+### Decode
+
+Pass the bytes as they arrive from the network, in chunks of any size. The decoder keeps its place between calls, and it does not keep a pointer to the bytes after the call returns.
+
+```c
+mqtt_result result = mqtt_codec_decode(&codec, buffer, received);
+if (result == MQTT_RESULT_CLOSE_CONNECTION) {
+  /* A DISCONNECT, or a CONNACK that refused the connection. The bytes after it do not count. */
+  close_connection();
+} else if (result == MQTT_RESULT_ERROR) {
+  /* codec.decoder.reason_code and codec.decoder.reason_string describe the error. */
+  mqtt_message reply;
+  if (mqtt_codec_error_reply(&codec, &reply)) {
+    send_message(&codec, &reply);
+  }
+  close_connection();
+}
+```
+
+After an error or a close, every later call returns the same result. The error reply is the one packet that the encoder still accepts. It is a CONNACK when a server has not sent its CONNACK, and otherwise an MQTT 5.0 DISCONNECT. On MQTT 3.1.1 after the CONNACK, the protocol has no reply, and `mqtt_codec_error_reply` returns 0.
+
+### Encode
+
+Describe the packet in an `mqtt_message`. Call `mqtt_codec_encode` with no buffer to get the size, then call it again with a buffer of that size. The encoder checks the message against the protocol and the peer's limits first. When it refuses a message, nothing changes.
+
+```c
+static int send_message(mqtt_codec *codec, const mqtt_message *message) {
+  size_t length = 0;
+  mqtt_byte *out;
+  if (mqtt_codec_encode(codec, message, NULL, 0, &length) == MQTT_RESULT_ERROR) {
+    return 0; /* codec->encoder.reason_code says why. */
+  }
+  out = malloc(length);
+  if (mqtt_codec_encode(codec, message, out, length, &length) != MQTT_RESULT_DONE) {
+    free(out);
+    return 0;
+  }
+  write_all(out, length);
+  free(out);
+  return 1;
+}
+
+mqtt_message message = { 0 };
+message.type = MQTT_PACKET_TYPE_PUBLISH;
+message.body.publish.qos = 1;
+message.body.publish.packet_identifier = 7;
+message.body.publish.topic_name.data = (const mqtt_byte *)"sensors/1";
+message.body.publish.topic_name.length = 9;
+message.body.publish.payload.data = payload;
+message.body.publish.payload.length = payload_length;
+send_message(&codec, &message);
+```
+
+To send a large payload without a copy, set `payload.data` to NULL and keep `payload.length`. The encoder then writes everything except the payload, and the application sends the payload right after it.
+
+The codec updates the connection state only when `mqtt_codec_encode` returns `MQTT_RESULT_DONE`. Encode each packet when it is about to go on the wire, in the order that it goes.
+
+### Limits
+
+The codec reads the limits from the CONNECT and CONNACK packets that pass through it:
+
+- `codec.local_limits` holds what this side announced. The decoder enforces them.
+- `codec.peer_limits` holds what the peer announced. The encoder enforces them.
+- `codec.send_quota` is the number of QoS 1 and QoS 2 PUBLISH packets that this side can send before an acknowledgement.
+
+To announce a limit, set the property in the CONNECT or CONNACK message. For example, a client that sets `receive_maximum` to 10 in its CONNECT makes its decoder reject an eleventh unacknowledged QoS 1 or QoS 2 PUBLISH with 0x93 (Receive Maximum exceeded).
+
+`settings.maximum_packet_size` is the largest packet that the decoder accepts. When the CONNECT or CONNACK that this side sends announces a smaller Maximum Packet Size, the decoder uses that one.
 
 ## Specifications
 
