@@ -1,7 +1,9 @@
 name: CI
 
 on:
+  # A tag points to a commit that CI already checked on its branch.
   push:
+    branches: ['**']
   pull_request:
 
 jobs:
