@@ -1,0 +1,3 @@
+# Formatting-only commits, which git blame skips (git config blame.ignoreRevsFile .git-blame-ignore-revs).
+# Reformat the sources with clang-format 21
+ed0730013d74712101c001d579be81bcf12577e0

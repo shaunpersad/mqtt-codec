@@ -54,6 +54,19 @@ jobs:
       - name: Run the C checks
         run: ctest --preset c-only
 
+  format:
+    name: Formatting
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      # Pinned, because clang-format output can change between versions.
+      - name: Install clang-format
+        run: |
+          python3 -m venv "$RUNNER_TEMP/clang-format"
+          "$RUNNER_TEMP/clang-format/bin/pip" install clang-format==21.1.8
+      - name: Check the formatting
+        run: CLANG_FORMAT="$RUNNER_TEMP/clang-format/bin/clang-format" tools/format.sh check
+
   coverage:
     name: Spec coverage
     runs-on: ubuntu-latest

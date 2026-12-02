@@ -215,6 +215,16 @@ Each spec test name includes the IDs of the normative statements it covers. This
 python3 tests/spec/coverage/check.py
 ```
 
+### Formatting
+
+`.clang-format` defines the style. This script checks every C and C++ source, and `fix` reformats them:
+
+```bash
+tools/format.sh check
+```
+
+CI uses clang-format 21.1.8 (`pip install clang-format==21.1.8`). The clang-format in Xcode's toolchain gives the same output. Data tables that read better on a few lines sit between `/* clang-format off */` and `/* clang-format on */`.
+
 ### Fuzzing
 
 There are two fuzz targets in `fuzz/`:
