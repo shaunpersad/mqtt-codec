@@ -164,8 +164,7 @@ TEST_CASE("v3.1.1 SUBSCRIBE: the server rejects an empty Topic Filter [MQTT-4.7.
   REQUIRE(result.result == MQTT_RESULT_ERROR);
   REQUIRE(result.reason_code == MQTT_REASON_CODE_PROTOCOL_ERROR);
   REQUIRE(result.consumed == 5);
-  REQUIRE((result.events == Events{ "subscribe_begin" } ||
-           result.events == Events{ "subscribe_begin", "topic_filter=\"\"" }));
+  REQUIRE(result.events == Events{ "subscribe_begin" });
   REQUIRE(result.state == MQTT_CODEC_CONNECTION_STATE_CLOSED);
 }
 
@@ -185,8 +184,7 @@ TEST_CASE("v3.1.1 SUBSCRIBE: the server rejects a Topic Filter with no Requested
 
   REQUIRE(result.result == MQTT_RESULT_ERROR);
   REQUIRE(result.reason_code == MQTT_REASON_CODE_MALFORMED_PACKET);
-  REQUIRE((result.events == Events{ "subscribe_begin" } ||
-           result.events == Events{ "subscribe_begin", "topic_filter=\"a/b\"" }));
+  REQUIRE(result.events == Events{ "subscribe_begin", "topic_filter=\"a/b\"" });
   REQUIRE(result.state == MQTT_CODEC_CONNECTION_STATE_CLOSED);
 }
 

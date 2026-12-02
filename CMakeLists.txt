@@ -11,7 +11,9 @@ file(GLOB_RECURSE MQTT_CODEC_SOURCES CONFIGURE_DEPENDS src/*.c src/*.h)
 add_library(mqtt_codec STATIC ${MQTT_CODEC_SOURCES})
 target_include_directories(mqtt_codec PUBLIC src)
 if (CMAKE_C_COMPILER_ID MATCHES "Clang|GNU")
-  target_compile_options(mqtt_codec PRIVATE -Wall -Wextra -Wpedantic -Wshadow -Wconversion -Wno-sign-conversion)
+  # The decoder resumes inside a switch, so its AWAIT macro falls through into a case label on purpose.
+  target_compile_options(mqtt_codec PRIVATE -Wall -Wextra -Wpedantic -Wshadow -Wconversion -Wno-sign-conversion
+      -Wno-implicit-fallthrough)
 endif ()
 
 if (MQTT_CODEC_SANITIZE)

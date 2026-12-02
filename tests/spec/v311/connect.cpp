@@ -120,8 +120,7 @@ TEST_CASE("v3.1.1 CONNECT: the server rejects a zero-length Client Identifier wi
   REQUIRE(result.result == MQTT_RESULT_ERROR);
   REQUIRE(result.reason_code == MQTT_REASON_CODE_CLIENT_IDENTIFIER_NOT_VALID);
   REQUIRE(result.consumed == 13);
-  REQUIRE((result.events == Events{ "connect_begin" } ||
-           result.events == Events{ "connect_begin", "client_identifier=\"\"" }));
+  REQUIRE(result.events == Events{ "connect_begin" });
   REQUIRE(result.state == MQTT_CODEC_CONNECTION_STATE_CLOSED);
   REQUIRE(return_code_for(result.reason_code) == MQTT_CONNECT_RETURN_CODE_IDENTIFIER_REJECTED);
 }
@@ -521,8 +520,7 @@ TEST_CASE("v3.1.1 CONNECT: the server rejects an empty Will Topic [MQTT-4.7.3-1]
   REQUIRE(result.result == MQTT_RESULT_ERROR);
   REQUIRE(result.reason_code == MQTT_REASON_CODE_PROTOCOL_ERROR);
   REQUIRE(result.consumed == 16);
-  REQUIRE((result.events == Events{ "connect_begin", "client_identifier=\"c\"" } ||
-           result.events == Events{ "connect_begin", "client_identifier=\"c\"", "will_topic=\"\"" }));
+  REQUIRE(result.events == Events{ "connect_begin", "client_identifier=\"c\"" });
 }
 
 TEST_CASE("v3.1.1 CONNECT: the server rejects a Remaining Length shorter than the fields", "[v311][connect][decoder]") {
@@ -890,4 +888,51 @@ TEST_CASE("v3.1.1 CONNECT: the client cannot encode ill-formed UTF-8 [MQTT-3.1.3
   INFO("field " << field << " text " << to_hex(text));
   REQUIRE(encoded.result == MQTT_RESULT_ERROR);
   REQUIRE(encoded.reason_code == MQTT_REASON_CODE_MALFORMED_PACKET);
+}
+
+/**
+ * ANSWERING A REJECTED CONNECT
+ */
+
+TEST_CASE("v3.1.1 CONNECT: the server answers an unsupported Protocol Level with CONNACK return code 0x01 "
+          "[MQTT-3.1.2-2]",
+    "[v311][connect][encoder]") {
+  EndpointPtr server = new_server();
+  Decoded rejected = decode(*server, packet(0x10, str("MQTT") + u8(3) + u8(0x02) + u16(60) + str("c")));
+  mqtt_connack_message connack = connack_message();
+  connack.reason_code = return_code_for(rejected.reason_code);
+
+  Encoded encoded = encode(*server, message_of(connack));
+
+  REQUIRE(rejected.result == MQTT_RESULT_ERROR);
+  REQUIRE(encoded.result == MQTT_RESULT_DONE);
+  REQUIRE(encoded.bytes == hex("20 02 00 01"));
+  REQUIRE(server->codec.connection_state == MQTT_CODEC_CONNECTION_STATE_CLOSED);
+}
+
+TEST_CASE("v3.1.1 CONNECT: the server answers a zero-length Client Identifier with Clean Session 0 with CONNACK "
+          "return code 0x02 [MQTT-3.1.3-8]",
+    "[v311][connect][encoder]") {
+  EndpointPtr server = new_server();
+  Decoded rejected = decode(*server, connect_v311(0x00, str("")));
+  mqtt_connack_message connack = connack_message();
+  connack.reason_code = return_code_for(rejected.reason_code);
+
+  Encoded encoded = encode(*server, message_of(connack));
+
+  REQUIRE(rejected.result == MQTT_RESULT_ERROR);
+  REQUIRE(encoded.result == MQTT_RESULT_DONE);
+  REQUIRE(encoded.bytes == hex("20 02 00 02"));
+}
+
+TEST_CASE("v3.1.1 CONNECT: the server cannot send a DISCONNECT after an error", "[v311][connect][encoder]") {
+  EndpointPtr server = connected_server(4);
+  Decoded rejected = decode(*server, hex("32 07 00 01 74 00 00 00 78"));
+
+  Encoded encoded =
+      encode(*server, message_of(MQTT_PACKET_TYPE_DISCONNECT, mqtt_reason_message{ 0x00, nullptr }));
+
+  REQUIRE(rejected.result == MQTT_RESULT_ERROR);
+  REQUIRE(encoded.result == MQTT_RESULT_ERROR);
+  REQUIRE(encoded.reason_code == MQTT_REASON_CODE_PROTOCOL_ERROR);
 }

@@ -87,7 +87,7 @@ TEST_CASE("v3.1.1 PUBACK, PUBREC, PUBREL, PUBCOMP: the decoder rejects a Remaini
   INFO(role(side) << " decodes " << name << " with " << rest);
   REQUIRE(result.result == MQTT_RESULT_ERROR);
   REQUIRE(result.reason_code == MQTT_REASON_CODE_MALFORMED_PACKET);
-  REQUIRE((result.events.empty() || result.events == Events{ name + "_begin" }));
+  REQUIRE(result.events == Events{ name + "_begin" });
   REQUIRE(result.state == MQTT_CODEC_CONNECTION_STATE_CLOSED);
 }
 

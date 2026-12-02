@@ -24,7 +24,9 @@ void mqtt_codec_init(mqtt_codec *codec, mqtt_codec_mode mode, mqtt_codec_setting
  * - MQTT_RESULT_DONE when the decoder consumed every byte without an error. The bytes can end inside a packet.
  * - MQTT_RESULT_ERROR when the bytes break a rule of the protocol. decoder.reason_code and decoder.reason_string
  *   describe the error, and decoder.data_parsed is the offset of the byte that caused it. The connection state
- *   becomes MQTT_CODEC_CONNECTION_STATE_CLOSED.
+ *   becomes MQTT_CODEC_CONNECTION_STATE_CLOSED. The encoder then accepts one packet that reports the error to the
+ *   peer: a CONNACK that refuses the connection, if the server has not sent one, or else an MQTT 5.0 DISCONNECT
+ *   with a Reason Code of 0x80 or more.
  * - MQTT_RESULT_CLOSE_CONNECTION when the connection must close for a reason other than an error: the decoder read
  *   a whole DISCONNECT, or a CONNACK that refuses the connection. decoder.data_parsed is the offset after that
  *   packet, and the decoder ignores the bytes after it.

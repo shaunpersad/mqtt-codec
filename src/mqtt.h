@@ -432,7 +432,6 @@ typedef mqtt_result (*mqtt_utf8_string_cb)(
     mqtt_codec *codec, const mqtt_byte *at, mqtt_int2 length, mqtt_int2 total_length);
 typedef mqtt_result (*mqtt_payload_cb)(mqtt_codec *codec, const mqtt_byte *at, size_t length, size_t total_length);
 typedef mqtt_result (*mqtt_subscription_options_cb)(mqtt_codec *codec, mqtt_subscription_options options);
-typedef mqtt_result (*mqtt_decoder_state)(mqtt_codec *codec, mqtt_byte byte);
 
 /**
  * Every callback is optional.
@@ -581,6 +580,20 @@ typedef struct {
   unsigned int shared_subscription_available : 1;
 } mqtt_codec_limits;
 
+/* Private. The state of a Topic Name or Topic Filter check that reads one byte at a time. */
+typedef struct {
+  uint8_t kind;
+  uint8_t prefix;
+  unsigned int share_name : 1;
+  unsigned int level_start : 1;
+  unsigned int after_plus : 1;
+  unsigned int after_hash : 1;
+  unsigned int wildcard : 1;
+  unsigned int shared : 1;
+  mqtt_int2 length;
+  mqtt_int2 share_name_length;
+} mqtt_private_topic_state;
+
 /**
  * The caller allocates this struct and must not read or change fields marked private.
  */
@@ -588,7 +601,8 @@ struct mqtt_codec {
   /* Public, read only. */
   mqtt_codec_mode mode;
   mqtt_codec_connection_state connection_state;
-  mqtt_byte protocol_version; /* 0 until a CONNECT passes. */
+  /* 0 until a CONNECT passes. After the decoder rejects a CONNECT, the version of the CONNACK that can answer it. */
+  mqtt_byte protocol_version;
   mqtt_codec_settings *settings;
   void *context;
 
@@ -601,10 +615,12 @@ struct mqtt_codec {
 
   /* Private. Connection details that later packets depend on. */
   struct {
+    unsigned int clean_start : 1;
     unsigned int enhanced_authentication : 1;
     unsigned int request_problem_information : 1;
     unsigned int request_response_information : 1;
     unsigned int connect_session_expiry_zero : 1;
+    unsigned int error_reply : 2; /* The one packet the encoder can still send after a decoder error. */
     mqtt_int2 authentication_method_length;
     uint64_t authentication_method_hash;
   } session;
@@ -621,53 +637,54 @@ struct mqtt_codec {
     size_t data_parsed;
 
     /* Private. */
-    mqtt_decoder_state state;
     const mqtt_byte *data;
     size_t data_length;
-    mqtt_intv bytes_remaining;
-    mqtt_int2 inbound_quota_used;
     mqtt_result stop_result;
+    unsigned int header_started : 1;
+    unsigned int in_body : 1;
+    unsigned int in_properties : 1;
+    unsigned int fail_called : 1;
+    unsigned int field_started : 1;
+    unsigned int payload_started : 1;
+    unsigned int saw_authentication_method : 1;
+    unsigned int saw_authentication_data : 1;
+    unsigned int saw_topic_alias : 1;
+    unsigned int topic_name_empty : 1;
+    unsigned int shared_subscription : 1;
+    unsigned int string_pair_value : 1;
+    mqtt_byte payload_format_indicator;
+    uint16_t step;
+    uint16_t properties_step;
+    mqtt_intv bytes_remaining;
+    mqtt_intv properties_remaining;
+    mqtt_int2 inbound_quota_used;
 
-    mqtt_intv intv_value;
-    uint8_t intv_length;
-    mqtt_int2 int2_value;
-    uint8_t int2_length;
-    mqtt_int4 int4_value;
-    uint8_t int4_length;
+    uint32_t number;
+    uint8_t number_bytes;
+    uint32_t items;
 
     mqtt_int2 field_length;
     mqtt_int2 field_read;
-    uint8_t field_length_bytes;
+    unsigned int field_flags;
     size_t chunk_start;
-    unsigned int chunk_started : 1;
     size_t payload_length;
     size_t payload_read;
-
     uint32_t utf8_state;
     mqtt_utf8_code_point utf8_code_point;
-    mqtt_utf8_code_point previous_code_point;
-    unsigned int validate_payload_utf8 : 1;
-
-    unsigned int topic_name_empty : 1;
-    unsigned int string_pair_value : 1;
-    uint8_t topic_filter_position;
-    unsigned int shared_subscription : 1;
-    unsigned int shared_subscription_prefix : 1;
-    unsigned int share_name_done : 1;
-    unsigned int wildcard_subscription : 1;
-    uint32_t items;
+    uint64_t hash;
+    mqtt_private_topic_state topic;
 
     mqtt_intv current_property;
-    mqtt_intv properties_length;
     uint64_t seen_properties;
-    uint64_t allowed_properties;
-    uint64_t authentication_method_hash;
   } decoder;
 
   struct {
     /* Public, read only. The error after mqtt_codec_encode returns MQTT_RESULT_ERROR. */
     mqtt_reason_code reason_code;
     mqtt_utf8_string reason_string;
+
+    /* Private. QoS 1 and QoS 2 PUBLISH packets sent and not yet acknowledged. */
+    mqtt_int2 quota_used;
   } encoder;
 };
 

@@ -113,8 +113,7 @@ TEST_CASE("v3.1.1 UNSUBSCRIBE: the server rejects an empty Topic Filter [MQTT-4.
   REQUIRE(result.result == MQTT_RESULT_ERROR);
   REQUIRE(result.reason_code == MQTT_REASON_CODE_PROTOCOL_ERROR);
   REQUIRE(result.consumed == 5);
-  REQUIRE((result.events == Events{ "unsubscribe_begin" } ||
-           result.events == Events{ "unsubscribe_begin", "topic_filter=\"\"" }));
+  REQUIRE(result.events == Events{ "unsubscribe_begin" });
 }
 
 TEST_CASE("v3.1.1 UNSUBSCRIBE: the server rejects a misplaced wildcard [MQTT-4.7.1-3]",

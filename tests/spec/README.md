@@ -142,7 +142,12 @@ A Reason Code that the specification lists for the other sender only is a Protoc
    - A DISCONNECT passed, in either direction.
    - The decoder found an error.
 
-   In this state, `mqtt_codec_decode` returns `MQTT_RESULT_CLOSE_CONNECTION` (or `MQTT_RESULT_ERROR` after an error) and consumes nothing. `mqtt_codec_encode` returns `MQTT_RESULT_ERROR` with a Protocol Error.
+   In this state, `mqtt_codec_decode` returns `MQTT_RESULT_CLOSE_CONNECTION` (or `MQTT_RESULT_ERROR` after an error) and consumes nothing. `mqtt_codec_encode` returns `MQTT_RESULT_ERROR` with a Protocol Error, with one exception below.
+
+After the decoder finds an error, the encoder accepts one packet that reports it to the peer ([MQTT-4.13.1-1]):
+
+- A server that has not sent its CONNACK can send a CONNACK with a non-zero Reason Code. When the rejected CONNECT had no valid Protocol Version, the CONNACK uses the MQTT 3.1.1 format, so the server can send return code 0x01. `codec.protocol_version` then reads 4.
+- Otherwise, on an MQTT 5.0 connection, either side can send a DISCONNECT with a Reason Code of 0x80 or more.
 
 The decoder returns `MQTT_RESULT_CLOSE_CONNECTION` right after it reads a whole DISCONNECT, or a whole CONNACK that refuses the connection. `decoder.data_parsed` is then the offset after that packet.
 

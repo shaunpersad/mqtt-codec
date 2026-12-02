@@ -160,7 +160,7 @@ TEST_CASE("v3.1.1 CONNACK: the client rejects a Remaining Length other than 2", 
   INFO("bytes " << bytes);
   REQUIRE(result.result == MQTT_RESULT_ERROR);
   REQUIRE(result.reason_code == MQTT_REASON_CODE_MALFORMED_PACKET);
-  REQUIRE((result.events.empty() || result.events == Events{ "connack_begin" }));
+  REQUIRE(result.events == Events{ "connack_begin" });
   REQUIRE(result.state == MQTT_CODEC_CONNECTION_STATE_CLOSED);
 }
 

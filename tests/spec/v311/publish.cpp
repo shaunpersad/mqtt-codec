@@ -236,8 +236,7 @@ TEST_CASE("v3.1.1 PUBLISH: the decoder rejects an empty Topic Name [MQTT-4.7.3-1
   REQUIRE(result.result == MQTT_RESULT_ERROR);
   REQUIRE(result.reason_code == MQTT_REASON_CODE_PROTOCOL_ERROR);
   REQUIRE(result.consumed == 3);
-  REQUIRE((result.events == Events{ "publish_begin" } ||
-           result.events == Events{ "publish_begin", "topic_name=\"\"" }));
+  REQUIRE(result.events == Events{ "publish_begin" });
   REQUIRE(result.state == MQTT_CODEC_CONNECTION_STATE_CLOSED);
 }
 
@@ -276,7 +275,7 @@ TEST_CASE("v3.1.1 PUBLISH: the decoder rejects a Topic Name that runs past the p
   INFO("bytes " << bytes);
   REQUIRE(result.result == MQTT_RESULT_ERROR);
   REQUIRE(result.reason_code == MQTT_REASON_CODE_MALFORMED_PACKET);
-  REQUIRE((result.events.empty() || result.events == Events{ "publish_begin" }));
+  REQUIRE(result.events == Events{ "publish_begin" });
   REQUIRE(result.state == MQTT_CODEC_CONNECTION_STATE_CLOSED);
 }
 
@@ -289,8 +288,7 @@ TEST_CASE("v3.1.1 PUBLISH: the decoder rejects a QoS 1 or QoS 2 PUBLISH with no 
   INFO("bytes " << bytes);
   REQUIRE(result.result == MQTT_RESULT_ERROR);
   REQUIRE(result.reason_code == MQTT_REASON_CODE_MALFORMED_PACKET);
-  REQUIRE((result.events == Events{ "publish_begin" } ||
-           result.events == Events{ "publish_begin", "topic_name=\"a\"" }));
+  REQUIRE(result.events == Events{ "publish_begin", "topic_name=\"a\"" });
   REQUIRE(result.state == MQTT_CODEC_CONNECTION_STATE_CLOSED);
 }
 

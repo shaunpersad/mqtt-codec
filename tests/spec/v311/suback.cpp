@@ -90,7 +90,7 @@ TEST_CASE("v3.1.1 SUBACK: the client rejects a SUBACK with no room for the Packe
   INFO("bytes " << bytes);
   REQUIRE(result.result == MQTT_RESULT_ERROR);
   REQUIRE(result.reason_code == MQTT_REASON_CODE_MALFORMED_PACKET);
-  REQUIRE((result.events.empty() || result.events == Events{ "suback_begin" }));
+  REQUIRE(result.events == Events{ "suback_begin" });
   REQUIRE(result.state == MQTT_CODEC_CONNECTION_STATE_CLOSED);
 }
 
