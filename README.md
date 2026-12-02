@@ -44,72 +44,187 @@ Then use `find_package(mqtt_codec 1.0 REQUIRED)` in CMake, or `pkg-config --cfla
 
 ## Usage
 
-Each connection gets its own codec. The settings hold your callbacks and must outlive the codec. `include/mqtt_codec/mqtt.h` documents every type, setting, and callback.
+Each connection gets its own `mqtt_codec`. The settings hold your callbacks, and they must outlive the codec. `include/mqtt_codec/mqtt.h` documents every type, setting, and callback.
+
+The examples use two small helpers:
 
 ```c
 #include <mqtt_codec/mqtt_codec.h>
+#include <string.h>
 
-static mqtt_result on_publish_end(mqtt_codec *codec) {
-  const mqtt_publish_packet *publish = &codec->decoder.packet.body.publish;
-  return deliver(codec->context, publish->flags.qos, publish->packet_identifier);
+/* Encodes a message and writes it to the socket. Returns 0 when the message breaks a rule or is too large. */
+static int send_message(mqtt_codec *codec, const mqtt_message *message) {
+  mqtt_byte out[1024];
+  size_t length = 0;
+  if (mqtt_codec_encode(codec, message, out, sizeof out, &length) != MQTT_RESULT_DONE) {
+    return 0;
+  }
+  return write_all(codec->context, out, length);
+}
+
+static mqtt_utf8_string text(const char *value) {
+  mqtt_utf8_string string;
+  string.length = (mqtt_int2)strlen(value);
+  string.data = (const mqtt_byte *)value;
+  return string;
+}
+```
+
+### Connect as a client
+
+```c
+static mqtt_result on_connack_end(mqtt_codec *codec) {
+  /* After a refusal, mqtt_codec_decode returns MQTT_RESULT_CLOSE_CONNECTION. */
+  if (codec->decoder.packet.body.connack.reason_code == MQTT_REASON_CODE_SUCCESS) {
+    start_session(codec->context);
+  }
+  return MQTT_RESULT_DONE;
 }
 
 mqtt_codec_settings settings;
 mqtt_codec_settings_init(&settings);
-settings.on_publish_topic_name = on_topic_name;
-settings.on_publish_payload = on_payload;
-settings.on_publish_end = on_publish_end;
+settings.on_connack_end = on_connack_end;
 
 mqtt_codec codec;
-mqtt_codec_init(&codec, MQTT_CODEC_MODE_SERVER, &settings, my_connection);
+mqtt_codec_init(&codec, MQTT_CODEC_MODE_CLIENT, &settings, c);
+
+mqtt_properties properties = {0};
+properties.present = MQTT_PROPERTY(MQTT_PROPERTY_IDENTIFIER_RECEIVE_MAXIMUM);
+properties.receive_maximum = 16; /* The decoder now rejects a 17th unacknowledged QoS 1 or 2 PUBLISH. */
+
+mqtt_message connect = {0};
+connect.type = MQTT_PACKET_TYPE_CONNECT;
+connect.body.connect.protocol_version = MQTT_PROTOCOL_VERSION_5;
+connect.body.connect.clean_start = 1;
+connect.body.connect.keep_alive = 60;
+connect.body.connect.client_identifier = text("sensor-1");
+connect.body.connect.properties = &properties;
+send_message(&codec, &connect);
 ```
 
-### Decode
+### Accept or refuse a client
 
-Pass bytes as they arrive:
+A server checks the login in `on_connect_end` and answers right away. The codec has already applied the CONNECT, so the CONNACK encodes from inside the callback.
+
+```c
+static mqtt_result on_connect_username(
+    mqtt_codec *codec, const mqtt_byte *at, mqtt_int2 length, mqtt_int2 total_length) {
+  connection *c = codec->context;
+  if (total_length > sizeof c->username) {
+    return mqtt_codec_fail(codec, MQTT_REASON_CODE_BAD_USERNAME_OR_PASSWORD, "user name too long");
+  }
+  memcpy(c->username + c->username_length, at, length); /* A field can arrive in several chunks. */
+  c->username_length += length;
+  return MQTT_RESULT_DONE;
+}
+
+static mqtt_result on_connect_end(mqtt_codec *codec) {
+  connection *c = codec->context;
+  mqtt_message connack = {0};
+  if (!check_login(c)) {
+    /* The decoder stops here, before any packet the client sent after its CONNECT. */
+    return mqtt_codec_fail(codec, MQTT_REASON_CODE_BAD_USERNAME_OR_PASSWORD, "login failed");
+  }
+  connack.type = MQTT_PACKET_TYPE_CONNACK;
+  return send_message(codec, &connack) ? MQTT_RESULT_DONE : MQTT_RESULT_ERROR;
+}
+```
+
+`on_connect_password` collects the password the same way. When a callback fails, `mqtt_codec_error_reply` builds the CONNACK that refuses the client, in the client's protocol version. An MQTT 5.0 client that sends an empty Client Identifier must get an Assigned Client Identifier property in the CONNACK, or the encoder refuses it.
+
+### Receive a PUBLISH
+
+The topic and payload arrive in chunks that point into your input buffer. Copy what you need to keep. The end callback has the fixed-size fields, so it is the place to act and to acknowledge.
+
+```c
+static mqtt_result on_publish_begin(mqtt_codec *codec) {
+  connection *c = codec->context;
+  c->topic_length = 0;
+  c->payload_length = 0;
+  return MQTT_RESULT_DONE;
+}
+
+static mqtt_result on_publish_topic_name(
+    mqtt_codec *codec, const mqtt_byte *at, mqtt_int2 length, mqtt_int2 total_length) {
+  connection *c = codec->context;
+  if (total_length > sizeof c->topic) {
+    return mqtt_codec_fail(codec, MQTT_REASON_CODE_TOPIC_NAME_INVALID, "topic too long");
+  }
+  memcpy(c->topic + c->topic_length, at, length);
+  c->topic_length += length;
+  return MQTT_RESULT_DONE;
+}
+
+static mqtt_result on_publish_payload(mqtt_codec *codec, const mqtt_byte *at, size_t length, size_t total_length) {
+  connection *c = codec->context;
+  if (total_length > sizeof c->payload) {
+    return mqtt_codec_fail(codec, MQTT_REASON_CODE_PACKET_TOO_LARGE, "payload too large");
+  }
+  memcpy(c->payload + c->payload_length, at, length);
+  c->payload_length += length;
+  return MQTT_RESULT_DONE;
+}
+
+static mqtt_result on_publish_end(mqtt_codec *codec) {
+  connection *c = codec->context;
+  const mqtt_publish_packet *publish = &codec->decoder.packet.body.publish;
+  mqtt_message puback = {0};
+  deliver(c, c->topic, c->topic_length, c->payload, c->payload_length);
+  if (publish->flags.qos != 1) {
+    return MQTT_RESULT_DONE;
+  }
+  puback.type = MQTT_PACKET_TYPE_PUBACK;
+  puback.body.puback.packet_identifier = publish->packet_identifier;
+  return send_message(codec, &puback) ? MQTT_RESULT_DONE : MQTT_RESULT_ERROR;
+}
+```
+
+QoS 2 follows the same pattern: send a PUBREC from `on_publish_end`, then a PUBCOMP from `on_pubrel_end`.
+
+### Send a large PUBLISH
+
+Ask the encoder for the size first. To send a payload without copying it into the buffer, set `payload.data` to NULL. The encoder then writes everything except the payload, and you send the payload right after it.
+
+```c
+mqtt_message publish = {0};
+publish.type = MQTT_PACKET_TYPE_PUBLISH;
+publish.body.publish.qos = 1;
+publish.body.publish.packet_identifier = next_packet_identifier(c);
+publish.body.publish.topic_name = text("backups/today");
+publish.body.publish.payload.data = NULL;
+publish.body.publish.payload.length = file_size;
+
+size_t length = 0;
+if (mqtt_codec_encode(&codec, &publish, NULL, 0, &length) == MQTT_RESULT_ERROR) {
+  return codec.encoder.reason_code; /* The message breaks a rule, or a limit the peer announced. */
+}
+mqtt_byte *header = malloc(length);
+mqtt_codec_encode(&codec, &publish, header, length, &length);
+write_all(c, header, length);
+send_file(c, file, file_size);
+free(header);
+```
+
+The encoder refuses a QoS 1 or 2 PUBLISH when the peer's Receive Maximum is used up. `codec.send_quota` says how many more you can send. The codec updates its state on each successful encode, so encode each packet just before you send it.
+
+### Decode and handle errors
+
+Pass the bytes to the decoder as they arrive, in chunks of any size:
 
 ```c
 mqtt_result result = mqtt_codec_decode(&codec, buffer, received);
 if (result == MQTT_RESULT_ERROR) {
   mqtt_message reply;
   if (mqtt_codec_error_reply(&codec, &reply)) {
-    send_message(&codec, &reply); /* A CONNACK or DISCONNECT that tells the peer why. */
+    send_message(&codec, &reply); /* A CONNACK or a DISCONNECT that tells the peer why. */
   }
-  close_connection();
+  close_connection(c);
 } else if (result == MQTT_RESULT_CLOSE_CONNECTION) {
-  close_connection(); /* A DISCONNECT, or a CONNACK that refused the connection. */
+  close_connection(c); /* A DISCONNECT, or a CONNACK that refused the connection. */
 }
 ```
 
-A few things to know:
-
-- A string or payload can arrive in several chunks. Each call gets the chunk's `length` and the field's `total_length`. Act on a field only when you have all of it.
-- On an error, `codec.decoder.reason_code` and `codec.decoder.reason_string` say what went wrong.
-- The codec updates its state before each end callback. So `on_connect_end` can encode the CONNACK right away.
-- To refuse a connection, encode the refusing CONNACK in `on_connect_end`. The decoder then stops before any packets that the client sent after its CONNECT. If you decide later, ignore those packets until you send the CONNACK.
-
-### Encode
-
-Describe the packet, ask for its size, then encode it into a buffer:
-
-```c
-mqtt_message message = {0};
-message.type = MQTT_PACKET_TYPE_PUBLISH;
-message.body.publish.qos = 1;
-message.body.publish.packet_identifier = 7;
-message.body.publish.topic_name.data = (const mqtt_byte *)"sensors/1";
-message.body.publish.topic_name.length = 9;
-message.body.publish.payload.data = payload;
-message.body.publish.payload.length = payload_length;
-
-size_t length = 0;
-if (mqtt_codec_encode(&codec, &message, NULL, 0, &length) == MQTT_RESULT_ERROR) {
-  /* codec.encoder.reason_code says which rule the message breaks. */
-}
-mqtt_codec_encode(&codec, &message, out, length, &length);
-```
-
-Encode each packet just before you send it, because the codec updates its state on each successful encode. To send a large payload without a copy, set `payload.data` to NULL. The encoder then writes everything except the payload, and you send the payload after it.
+On an error, `codec.decoder.reason_code` and `codec.decoder.reason_string` say what went wrong. After an error or a close, every later call returns the same result.
 
 ### Limits
 
