@@ -142,7 +142,7 @@ static int run_files(int argc, char **argv) {
   return 0;
 }
 
-static int write_corpus(const char *directory, const mqtt_byte seeds[][MAX_INPUT], const size_t *lengths) {
+static int write_corpus(const char *directory, mqtt_byte seeds[][MAX_INPUT], const size_t *lengths) {
   size_t i;
   for (i = 0; i < SEED_COUNT; i++) {
     char path[1024];
