@@ -35,4 +35,8 @@ void fuzz_prepare(mqtt_codec *codec, mqtt_codec_settings *settings, void *contex
 
 int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size);
 
+/* Each target defines the seeds that the standalone driver mutates, as hex strings. */
+extern const char *const FUZZ_SEEDS[];
+extern const size_t FUZZ_SEED_COUNT;
+
 #endif

@@ -16,6 +16,42 @@
 #include <stdlib.h>
 #include <string.h>
 
+/*
+ * Each seed is one config byte, one split byte, then packets. The low 3 bits of the config byte pick the scenario
+ * that fuzz_prepare describes.
+ */
+const char *const FUZZ_SEEDS[] = {
+  /* New server: a v5 CONNECT with a Will, properties, User Name, and Password. */
+  "00 03 10 2f 00 04 4d 51 54 54 05 ce 00 3c 0a 11 00 00 00 0a 21 00 0a 17 01 00 01 63 07 01 01 02 00 00 00 05 "
+  "00 01 77 00 03 61 62 63 00 01 75 00 02 70 77",
+  /* New server: a v3.1.1 CONNECT with a Will, then a PINGREQ. */
+  "00 05 10 1c 00 04 4d 51 54 54 04 ee 00 3c 00 01 63 00 03 61 2f 62 00 02 68 69 00 01 75 00 01 70 c0 00",
+  /* New server: a CONNECT with a bad protocol level. */
+  "00 01 10 0d 00 04 4d 51 54 54 03 02 00 3c 00 01 63",
+  /* v5 server during enhanced authentication: AUTH 0x18 with the method. */
+  "01 02 f0 0a 18 08 15 00 05 53 43 52 41 4d",
+  /* Connected v5 server: PUBLISH QoS 1 with a Topic Alias, PUBREL, SUBSCRIBE, UNSUBSCRIBE, PINGREQ, DISCONNECT. */
+  "02 04 32 0a 00 01 74 00 01 03 23 00 01 78 62 02 00 01 82 09 00 01 00 00 03 61 2f 23 01 a2 06 00 01 00 00 01 61 "
+  "c0 00 e0 00",
+  /* Connected v5 server: a Shared Subscription, a QoS 2 PUBLISH with a Payload Format Indicator, a DISCONNECT 0x04. */
+  "02 07 82 12 00 02 00 00 0c 24 73 68 61 72 65 2f 67 2f 61 2f 2b 02 34 0b 00 01 61 00 02 02 01 01 68 69 21 "
+  "e0 02 04 00",
+  /* Connected v3.1.1 server. */
+  "03 03 30 04 00 01 74 78 82 06 00 01 00 01 61 00 a2 05 00 01 00 01 61 c0 00 e0 00",
+  /* v5 client after CONNECT: a CONNACK with properties. */
+  "04 02 20 0b 00 00 08 21 00 0a 22 00 05 24 01",
+  /* v5 client after CONNECT: a refusing CONNACK. */
+  "04 01 20 03 00 87 00",
+  /* v3.1.1 client after CONNECT. */
+  "05 01 20 02 01 00",
+  /* Connected v5 client: SUBACK, UNSUBACK, PUBLISH, PUBACK, PINGRESP, DISCONNECT from the server. */
+  "06 05 90 05 00 01 00 00 01 b0 04 00 01 00 00 30 05 00 01 74 00 78 40 02 00 01 d0 00 e0 02 8b 00",
+  /* Connected v3.1.1 client. */
+  "07 02 90 03 00 01 00 b0 02 00 01 30 04 00 01 74 78 d0 00",
+};
+
+const size_t FUZZ_SEED_COUNT = sizeof(FUZZ_SEEDS) / sizeof(FUZZ_SEEDS[0]);
+
 typedef struct {
   uint64_t hash;
   uint64_t field_hash; /* A field goes into `hash` only when it is complete, as an error can cut it short. */
