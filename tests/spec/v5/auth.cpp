@@ -82,6 +82,15 @@ const Factory a_challenging_server = [] {
   return server;
 };
 
+/* A connected server that received Re-authenticate and answered with AUTH 0x18, so the client can answer. */
+const Factory a_reauthenticating_server = [] {
+  EndpointPtr server = a_connected_server();
+  REQUIRE(decode(*server, auth(0x19, METHOD)).result == MQTT_RESULT_DONE);
+  REQUIRE(encode(*server, auth_message(0x18, &SCRAM)).result == MQTT_RESULT_DONE);
+  server->recorder.events.clear();
+  return server;
+};
+
 /* A client that received AUTH 0x18 after its CONNECT, so it can answer with AUTH 0x18. */
 const Factory a_challenged_client = [] {
   EndpointPtr client = a_connecting_client();
@@ -177,7 +186,7 @@ TEST_CASE("v5 AUTH: the client rejects an AUTH with Remaining Length 0, which ha
 }
 
 TEST_CASE("v5 AUTH: the server rejects an AUTH with Remaining Length 0 [MQTT-4.12.0-5]", "[v5][auth][decoder]") {
-  Factory server = GENERATE(a_connecting_server, a_connected_server);
+  Factory server = GENERATE(a_challenging_server, a_reauthenticating_server);
 
   Decoded result = decode_checked(server, hex("f0 00"));
 
@@ -204,7 +213,7 @@ TEST_CASE("v5 AUTH: the client and the server reject set fixed header flags [MQT
 }
 
 TEST_CASE("v5 AUTH: the server rejects Success, which only a server sends [MQTT-3.15.2-1]", "[v5][auth][decoder]") {
-  Factory server = GENERATE(a_connecting_server, a_connected_server);
+  Factory server = GENERATE(a_challenging_server, a_reauthenticating_server);
 
   Decoded result = decode_checked(server, auth(0x00, METHOD));
 
@@ -364,7 +373,7 @@ TEST_CASE("v5 AUTH: the client and the server reject a property that AUTH does n
 TEST_CASE("v5 AUTH: the server rejects a Property Length that does not match the packet", "[v5][auth][decoder]") {
   Bytes bytes = GENERATE(hex("f0 02 18 09 15 00 05 53 43 52 41 4d"), packet(0xF0, u8(0x18) + props(METHOD) + hex("00")));
 
-  Decoded result = decode_checked(a_connecting_server, bytes);
+  Decoded result = decode_checked(a_challenging_server, bytes);
 
   INFO("bytes " << to_hex(bytes));
   REQUIRE(result.result == MQTT_RESULT_ERROR);

@@ -55,13 +55,18 @@ uint64_t mqtt_codec__properties_allowed(mqtt_properties_context context);
 /* 1 when the property can appear more than once in the context. */
 int mqtt_codec__property_repeatable(mqtt_intv identifier, mqtt_properties_context context);
 /* The context for the properties of an acknowledgement or other packet type. */
-mqtt_properties_context mqtt_codec__properties_context_of(mqtt_packet_type type);
 
 /* 1 when the sender can use the Reason Code in the packet type on a connection of this version. */
 int mqtt_codec__reason_code_valid(mqtt_packet_type type, mqtt_byte reason_code, mqtt_byte version, mqtt_sender sender);
 
-/* 1 when an AUTH Reason Code fits the connection state: before CONNACK, only Continue authentication. */
-int mqtt_codec__auth_reason_code_allowed(const mqtt_codec *codec, mqtt_byte reason_code);
+/**
+ * 1 when the sender can send an AUTH with this Reason Code now. The exchange takes turns [MQTT-4.12.0-3]. Only the
+ * client starts one after the CONNACK, with Re-authenticate [MQTT-4.12.1-1]. The server ends a re-authentication
+ * with Success, and ends the first authentication with the CONNACK.
+ */
+int mqtt_codec__auth_reason_code_allowed(const mqtt_codec *codec, mqtt_byte reason_code, mqtt_sender sender);
+/* Records an AUTH that passed the checks, so that the next AUTH must come from the other side. */
+void mqtt_codec__after_auth(mqtt_codec *codec, mqtt_byte reason_code);
 
 /* Checks that a packet of this type can pass from the sender, given the connection state. */
 mqtt_reason_code mqtt_codec__check_flow(const mqtt_codec *codec, mqtt_packet_type type, mqtt_sender sender);
@@ -122,5 +127,8 @@ uint64_t mqtt_codec__hash(const mqtt_byte *data, size_t length);
 void mqtt_codec__limits_default(mqtt_codec_limits *limits);
 /* Updates send_quota from the peer's Receive Maximum and the PUBLISH packets in flight. */
 void mqtt_codec__update_send_quota(mqtt_codec *codec);
+
+/* The MQTT 3.1.1 Connect Return Code with the same meaning as the Reason Code, or -1 when there is none. */
+int mqtt_codec__connect_return_code(mqtt_reason_code reason_code);
 
 #endif // MQTT_CODEC_INTERNAL_H

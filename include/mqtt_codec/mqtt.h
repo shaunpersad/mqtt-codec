@@ -631,7 +631,12 @@ struct mqtt_codec {
     unsigned int request_problem_information : 1;
     unsigned int request_response_information : 1;
     unsigned int connect_session_expiry_zero : 1;
-    unsigned int error_reply : 2; /* The one packet the encoder can still send after a decoder error. */
+    unsigned int error_reply : 2;      /* The one packet the encoder can still send after a decoder error. */
+    unsigned int authenticating : 1;   /* An enhanced authentication exchange is in progress. */
+    unsigned int client_auth_turn : 1; /* The next AUTH of the exchange comes from the client. */
+    unsigned int empty_client_identifier : 1;
+    unsigned int will_qos : 2; /* 0 when the CONNECT had no Will. */
+    unsigned int will_retain : 1;
     mqtt_int2 authentication_method_length;
     uint64_t authentication_method_hash;
   } session;
@@ -655,7 +660,7 @@ struct mqtt_codec {
     unsigned int in_body : 1;
     unsigned int in_properties : 1;
     unsigned int fail_called : 1;
-    unsigned int callback_failed : 1;
+    unsigned int empty_client_identifier : 1;
     unsigned int padded_length : 1;
     unsigned int field_started : 1;
     unsigned int payload_started : 1;

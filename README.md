@@ -14,7 +14,7 @@ These rules guide every design decision. A change that breaks one of them needs 
 
 2. **Allocate nothing, copy nothing.** The caller owns all memory. The codec struct holds all decoder and encoder state. The decoder passes the caller pointers into the caller's own input buffer. The encoder writes into a buffer that the caller supplies. A PUBLISH payload can stay outside that buffer, so the caller can send a large payload without a copy.
 
-3. **Report values through callbacks.** The decoder calls a callback for each field, in wire order. A string or binary field can arrive as more than one chunk, and each chunk carries the full length of the field. The caller sets only the callbacks it needs. A callback that returns anything other than `MQTT_RESULT_DONE` stops decoding with an error.
+3. **Report values through callbacks.** The decoder calls a callback for each variable-length field and each property, in wire order. Fixed-size fields, such as flags, Packet Identifiers, and Reason Codes, are in `decoder.packet` by the end callback. A string or binary field can arrive as more than one chunk, and each chunk carries the full length of the field. The caller sets only the callbacks it needs. A callback that returns anything other than `MQTT_RESULT_DONE` stops decoding with an error.
 
 4. **Be strict and specific.** The codec rejects every input that the specification calls malformed or a protocol error. Each rejection sets the MQTT reason code that the specification names, and a short reason string. The encoder applies the same rules to outgoing packets, so the codec never sends a packet that a strict peer must reject.
 
@@ -136,7 +136,7 @@ if (result == MQTT_RESULT_CLOSE_CONNECTION) {
 
 After an error or a close, every later call returns the same result. The error reply is the one packet that the encoder still accepts. It is a CONNACK when a server has not sent its CONNACK, and otherwise an MQTT 5.0 DISCONNECT. `mqtt_codec_error_reply` returns 0 when there is no reply:
 
-- On MQTT 3.1.1, a CONNACK exists only for an unsupported Protocol Level, a rejected Client Identifier, or an error from a callback. After the CONNACK, MQTT 3.1.1 has no reply.
+- On MQTT 3.1.1, a CONNACK exists only for a Reason Code that has an equivalent Connect Return Code. The decoder finds two: an unsupported Protocol Level and a rejected Client Identifier. A callback can set others with `mqtt_codec_fail`, for example 0x86 (Bad User Name or Password). After the CONNACK, MQTT 3.1.1 has no reply.
 - The reply is larger than the peer's Maximum Packet Size.
 - A callback already encoded a DISCONNECT or a CONNACK that refuses.
 

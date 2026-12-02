@@ -90,6 +90,28 @@ mqtt_connect_message enhanced_connect_message() {
   return connect;
 }
 
+/* A server that answered ENHANCED_CONNECT with AUTH 0x18, so the client can answer with AUTH 0x18 [MQTT-4.12.0-3]. */
+EndpointPtr challenging_server() {
+  static mqtt_properties method{};
+  method.present = MQTT_PROPERTY(0x15);
+  method.authentication_method = utf8("a");
+  EndpointPtr server = server_after(ENHANCED_CONNECT);
+  Encoded challenge = encode(*server, message_of(MQTT_PACKET_TYPE_AUTH, mqtt_reason_message{ 0x18, &method }));
+  INFO("setup: the server encodes AUTH 0x18 " << challenge);
+  REQUIRE(challenge.result == MQTT_RESULT_DONE);
+  return server;
+}
+
+/* A client that received AUTH 0x18 after its CONNECT, so it can answer with AUTH 0x18. */
+EndpointPtr challenged_client() {
+  EndpointPtr client = client_after(enhanced_connect_message());
+  Decoded challenge = decode(*client, packet(0xF0, u8(0x18) + props(prop_str(0x15, "a"))));
+  INFO("setup: the client decodes AUTH 0x18 " << challenge);
+  REQUIRE(challenge.result == MQTT_RESULT_DONE);
+  client->recorder.events.clear();
+  return client;
+}
+
 /* A server that sent a QoS 1 PUBLISH, so a PUBACK can follow. */
 EndpointPtr server_awaiting_puback() {
   EndpointPtr server = connected_server(5);
@@ -238,7 +260,7 @@ std::vector<Received> received_packets() {
     { "AUTH",
         0xF0,
         [] {
-          return server_after(ENHANCED_CONNECT);
+          return challenging_server();
         },
         hex("06 18 04 15 00 01 61"),
         MQTT_RESULT_DONE,
@@ -447,7 +469,7 @@ TEST_CASE("v5 fixed header: the encoder writes the flags the specification lists
       static mqtt_properties method{};
       method.present = MQTT_PROPERTY(0x15);
       method.authentication_method = utf8("a");
-      from = client_after(enhanced_connect_message());
+      from = challenged_client();
       message = message_of(MQTT_PACKET_TYPE_AUTH, mqtt_reason_message{ 0x18, &method });
       expected = hex("f0 06 18 04 15 00 01 61");
       break;

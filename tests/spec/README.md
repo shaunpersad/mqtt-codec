@@ -84,7 +84,8 @@ The encoder applies the same rules to outgoing messages, and reports the same Re
 
 The codec reports MQTT 3.1.1 errors with the same MQTT 5.0 Reason Codes. A server can convert one to a Connect Return Code with `mqtt_reason_code_to_connect_return_code`.
 
-- A zero-length Client Identifier with Clean Session 0 is error 0x85 (Client Identifier not valid), which converts to Connect Return Code 0x02.
+- A zero-length Client Identifier with Clean Session 0 is error 0x85 (Client Identifier not valid), which converts to Connect Return Code 0x02. The decoder reports it at the last byte of the CONNECT, after it checks the rest of the packet. So a CONNECT that is also malformed gets no CONNACK [MQTT-3.1.4-1].
+- A callback error comes from a field before the decoder reaches the end of the CONNECT. When the callback sets a code that has a CONNACK, the server can send it even if a later byte of that CONNECT is malformed. A streaming decoder cannot check bytes it has not read.
 - A Password Flag without the User Name Flag is a Malformed Packet.
 - Packet type 15 is a Protocol Error, because AUTH is an MQTT 5.0 packet.
 
@@ -149,7 +150,7 @@ A Reason Code that the specification lists for the other sender only is a Protoc
 After the decoder finds an error, the encoder accepts one packet that reports it to the peer ([MQTT-4.13.1-1]):
 
 - A server that has not sent its CONNACK can send a CONNACK with a non-zero Reason Code. When the rejected CONNECT had no valid Protocol Version, the CONNACK uses the MQTT 3.1.1 format, so the server can send return code 0x01. `codec.protocol_version` then reads 4.
-- On MQTT 3.1.1, that CONNACK exists only for errors that have a return code: 0x84 (return code 0x01), 0x85 (return code 0x02), and an error from a callback. For any other error in a CONNECT, the server closes the connection without a CONNACK [MQTT-3.1.4-1].
+- On MQTT 3.1.1, that CONNACK exists only for a Reason Code with an equivalent return code: 0x84 (0x01), 0x85 (0x02), 0x88 and 0x89 (0x03), 0x86 and 0x8C (0x04), and 0x87 and 0x8A (0x05). The decoder finds only 0x84 and 0x85. A callback can set the others. For any other error, the server closes the connection without a CONNACK [MQTT-3.1.4-1] [MQTT-3.2.2-6].
 - Otherwise, on an MQTT 5.0 connection, either side can send a DISCONNECT with a Reason Code of 0x80 or more.
 - There is no reply when it is larger than the peer's Maximum Packet Size [MQTT-3.1.2-24] [MQTT-3.2.2-15], or when a callback already encoded a DISCONNECT or a CONNACK that refuses.
 
@@ -184,8 +185,10 @@ Other rules that depend on the CONNECT:
 - Clean Start: a server must not send Session Present 1 after a CONNECT with Clean Start 1 [MQTT-3.2.2-1]. A client of either version rejects it as a Protocol Error. MQTT 5.0 says so in [MQTT-3.2.2-4]. MQTT 3.1.1 lets a client choose when Session Present is not what it expected, but that text covers a client that has a session. A client that sent Clean Session 1 has none, so the CONNACK breaks [MQTT-3.2.2-1], and [MQTT-4.8.0-1] closes the connection.
 - Session Expiry Interval: when the CONNECT had none, or had 0, a client DISCONNECT with a non-zero Session Expiry Interval is a Protocol Error. A server DISCONNECT with any Session Expiry Interval is a Protocol Error.
 - Authentication Method: when the CONNECT had one, every AUTH and a successful CONNACK must carry the same one. A missing method is a Protocol Error. A different method is error 0x8C. The codec compares a hash of the method, because it does not store the bytes. When the CONNECT had no Authentication Method, an AUTH packet, or an Authentication Method in the CONNACK, is a Protocol Error.
-- Topic Alias: an empty Topic Name needs a Topic Alias. A Topic Alias of 0, or above `local_limits.topic_alias_maximum`, is error 0x94. The application keeps the map from alias to topic.
+- Topic Alias: an empty Topic Name needs a Topic Alias. A Topic Alias of 0, or above `local_limits.topic_alias_maximum`, is error 0x94. The application keeps the map from alias to topic, so it also rejects an alias that no earlier PUBLISH set (0x82, section 3.3.4). Tracking set aliases would need state that grows with the Topic Alias Maximum.
 - A PUBLISH from a client must not contain a Subscription Identifier.
+- Enhanced authentication takes turns [MQTT-4.12.0-3]. After the CONNECT, the server sends AUTH 0x18 or the CONNACK, and the client answers each AUTH 0x18 with one AUTH 0x18. After the CONNACK, only the client starts an exchange, with AUTH 0x19 [MQTT-4.12.1-1]. The server answers with AUTH 0x18 or ends it with AUTH 0x00. An AUTH out of turn is a Protocol Error.
+- A CONNACK that accepts the connection must fit the CONNECT. After an empty Client Identifier it must carry an Assigned Client Identifier [MQTT-3.2.2-16]. Its Maximum QoS must be at least the Will QoS [MQTT-3.2.2-12], and Retain Available 0 is not allowed after Will Retain 1 [MQTT-3.2.2-13]. Both sides treat a mismatch as a Protocol Error. A server that cannot support the Will refuses with 0x9B or 0x9A.
 
 ## Encoder output
 

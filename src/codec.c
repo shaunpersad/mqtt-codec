@@ -39,7 +39,7 @@ void mqtt_codec__update_send_quota(mqtt_codec *codec) {
 }
 
 mqtt_result mqtt_codec_fail(mqtt_codec *codec, mqtt_reason_code reason_code, const char *reason_string) {
-  /* A decoder error needs a Reason Code from 0x80 to 0xFF. A C caller can pass any int as the enum. */
+  /* A decoder error needs a Reason Code from 0x80 to 0xFF. A C caller can pass any value the enum holds. */
   int code = (int)reason_code;
   codec->decoder.reason_code = code >= 0x80 && code <= 0xFF ? reason_code : MQTT_REASON_CODE_UNSPECIFIED_ERROR;
   codec->decoder.reason_string = mqtt_codec__text(reason_string ? reason_string : "");
@@ -47,7 +47,7 @@ mqtt_result mqtt_codec_fail(mqtt_codec *codec, mqtt_reason_code reason_code, con
   return MQTT_RESULT_ERROR;
 }
 
-mqtt_connect_return_code mqtt_reason_code_to_connect_return_code(mqtt_reason_code reason_code) {
+int mqtt_codec__connect_return_code(mqtt_reason_code reason_code) {
   switch (reason_code) {
     case MQTT_REASON_CODE_SUCCESS:
       return MQTT_CONNECT_RETURN_CODE_ACCEPTED;
@@ -55,18 +55,29 @@ mqtt_connect_return_code mqtt_reason_code_to_connect_return_code(mqtt_reason_cod
       return MQTT_CONNECT_RETURN_CODE_UNACCEPTABLE_PROTOCOL_VERSION;
     case MQTT_REASON_CODE_CLIENT_IDENTIFIER_NOT_VALID:
       return MQTT_CONNECT_RETURN_CODE_IDENTIFIER_REJECTED;
+    case MQTT_REASON_CODE_SERVER_UNAVAILABLE:
+    case MQTT_REASON_CODE_SERVER_BUSY:
+      return MQTT_CONNECT_RETURN_CODE_SERVER_UNAVAILABLE;
     case MQTT_REASON_CODE_BAD_USERNAME_OR_PASSWORD:
+    case MQTT_REASON_CODE_BAD_AUTHENTICATION_METHOD:
       return MQTT_CONNECT_RETURN_CODE_BAD_USERNAME_OR_PASSWORD;
     case MQTT_REASON_CODE_NOT_AUTHORIZED:
+    case MQTT_REASON_CODE_BANNED:
       return MQTT_CONNECT_RETURN_CODE_NOT_AUTHORIZED;
     default:
-      return MQTT_CONNECT_RETURN_CODE_SERVER_UNAVAILABLE;
+      return -1;
   }
+}
+
+mqtt_connect_return_code mqtt_reason_code_to_connect_return_code(mqtt_reason_code reason_code) {
+  int code = mqtt_codec__connect_return_code(reason_code);
+  return code < 0 ? MQTT_CONNECT_RETURN_CODE_SERVER_UNAVAILABLE : (mqtt_connect_return_code)code;
 }
 
 /* The Reason Code to report when the packet cannot carry the decoder's own code. */
 static mqtt_byte reply_fallback(mqtt_reason_code reason_code) {
   switch (reason_code) {
+    case MQTT_REASON_CODE_BAD_AUTHENTICATION_METHOD:
     case MQTT_REASON_CODE_RECEIVE_MAXIMUM_EXCEEDED:
     case MQTT_REASON_CODE_TOPIC_ALIAS_INVALID:
       return MQTT_REASON_CODE_PROTOCOL_ERROR;

@@ -64,7 +64,6 @@ static mqtt_result callback_result(mqtt_codec *codec, mqtt_result result) {
     return codec->connection_state == MQTT_CODEC_CONNECTION_STATE_CLOSED ? MQTT_RESULT_CLOSE_CONNECTION
                                                                          : MQTT_RESULT_DONE;
   }
-  codec->decoder.callback_failed = 1;
   if (fail_called) {
     size_t offset = codec->decoder.data_parsed;
     codec->decoder.data_parsed = offset ? offset - 1 : 0;
@@ -529,6 +528,7 @@ static mqtt_result string_property(mqtt_codec *codec, mqtt_properties_context co
   if (id == MQTT_PROPERTY_IDENTIFIER_AUTHENTICATION_METHOD) {
     if (context == MQTT_PROPERTIES_CONNECT) {
       codec->session.enhanced_authentication = 1;
+      codec->session.authenticating = 1;
       codec->session.authentication_method_length = D->field_length;
       codec->session.authentication_method_hash = D->hash;
     } else if (D->field_length != codec->session.authentication_method_length ||
@@ -640,11 +640,12 @@ static mqtt_result connect_flags(mqtt_codec *codec, mqtt_byte flags) {
     return fail_last(codec, MQTT_REASON_CODE_MALFORMED_PACKET, "the Password Flag is set without the User Name Flag");
   }
   connect->flags.clean_start = (flags >> 1u) & 1u;
-  connect->flags.will = will;
-  connect->flags.will_qos = will_qos;
-  connect->flags.will_retain = will_retain;
-  connect->flags.password = password;
-  connect->flags.username = username;
+  /* The masks let gcc see that each value fits its bit-field. */
+  connect->flags.will = will & 1u;
+  connect->flags.will_qos = will_qos & 3u;
+  connect->flags.will_retain = will_retain & 1u;
+  connect->flags.password = password & 1u;
+  connect->flags.username = username & 1u;
   return MQTT_RESULT_DONE;
 }
 
@@ -654,6 +655,8 @@ static mqtt_result decode_connect(mqtt_codec *codec) {
   BEGIN(D->step);
   codec->session.clean_start = 0;
   codec->session.enhanced_authentication = 0;
+  codec->session.authenticating = 0;
+  codec->session.client_auth_turn = 0;
   codec->session.request_problem_information = 1;
   codec->session.request_response_information = 0;
   codec->session.connect_session_expiry_zero = 1;
@@ -682,10 +685,7 @@ static mqtt_result decode_connect(mqtt_codec *codec) {
     AWAIT(D->step, read_properties(codec, MQTT_PROPERTIES_CONNECT, s->on_connect_properties_begin));
   }
   AWAIT(D->step, read_field(codec, FIELD_UTF8, s->on_connect_client_identifier));
-  if (connect->protocol_version == MQTT_PROTOCOL_VERSION_3_1_1 && D->field_length == 0 && !connect->flags.clean_start) {
-    return fail_last(
-        codec, MQTT_REASON_CODE_CLIENT_IDENTIFIER_NOT_VALID, "an empty Client Identifier needs Clean Session 1");
-  }
+  D->empty_client_identifier = D->field_length == 0;
   TRY(field_done(codec, s->on_connect_client_identifier));
   if (connect->flags.will) {
     if (connect->protocol_version == MQTT_PROTOCOL_VERSION_5) {
@@ -713,11 +713,38 @@ static mqtt_result decode_connect(mqtt_codec *codec) {
   }
   END(D->step);
   TRY(check_end(codec));
+  /* This error gets a CONNACK, so it waits until the rest of the CONNECT is known to be valid [MQTT-3.1.4-1]. */
+  if (connect->protocol_version == MQTT_PROTOCOL_VERSION_3_1_1 && D->empty_client_identifier &&
+      !connect->flags.clean_start) {
+    return fail_last(
+        codec, MQTT_REASON_CODE_CLIENT_IDENTIFIER_NOT_VALID, "an empty Client Identifier needs Clean Session 1");
+  }
   codec->protocol_version = connect->protocol_version;
   codec->session.clean_start = connect->flags.clean_start;
+  codec->session.empty_client_identifier = D->empty_client_identifier;
+  codec->session.will_qos = connect->flags.will_qos;
+  codec->session.will_retain = connect->flags.will_retain;
   codec->connection_state = MQTT_CODEC_CONNECTION_STATE_CONNECTING;
   mqtt_codec__update_send_quota(codec);
   return CALL0(s->on_connect_end);
+}
+
+/**
+ * A CONNACK that accepts the connection must fit the CONNECT. It assigns a Client Identifier for an empty one
+ * [MQTT-3.2.2-16], and it supports the Will QoS and Will Retain [MQTT-3.2.2-12] [MQTT-3.2.2-13].
+ */
+static mqtt_result check_accepted_connect(mqtt_codec *codec) {
+  if (codec->session.empty_client_identifier &&
+      !(D->seen_properties & MQTT_PROPERTY(MQTT_PROPERTY_IDENTIFIER_ASSIGNED_CLIENT_IDENTIFIER))) {
+    return fail_last(codec, MQTT_REASON_CODE_PROTOCOL_ERROR, "the CONNACK has no Assigned Client Identifier");
+  }
+  if (codec->session.will_qos > codec->peer_limits.maximum_qos) {
+    return fail_last(codec, MQTT_REASON_CODE_PROTOCOL_ERROR, "the Maximum QoS is below the Will QoS");
+  }
+  if (codec->session.will_retain && !codec->peer_limits.retain_available) {
+    return fail_last(codec, MQTT_REASON_CODE_PROTOCOL_ERROR, "Retain is not available for the Will");
+  }
+  return MQTT_RESULT_DONE;
 }
 
 static mqtt_result decode_connack(mqtt_codec *codec) {
@@ -744,9 +771,13 @@ static mqtt_result decode_connack(mqtt_codec *codec) {
     if (connack->reason_code == 0 && codec->session.enhanced_authentication && !D->saw_authentication_method) {
       return fail_last(codec, MQTT_REASON_CODE_PROTOCOL_ERROR, "the CONNACK has no Authentication Method");
     }
+    if (connack->reason_code == 0) {
+      TRY(check_accepted_connect(codec));
+    }
   }
   END(D->step);
   TRY(check_end(codec));
+  codec->session.authenticating = 0;
   codec->connection_state =
       connack->reason_code ? MQTT_CODEC_CONNECTION_STATE_CLOSED : MQTT_CODEC_CONNECTION_STATE_CONNECTED;
   mqtt_codec__update_send_quota(codec);
@@ -952,7 +983,7 @@ static mqtt_result decode_reason_packet(mqtt_codec *codec) {
     AWAIT(D->step, read_number(codec, 1));
     D->packet.body.disconnect.reason_code = (mqtt_byte)D->number;
     if (!mqtt_codec__reason_code_valid(type, (mqtt_byte)D->number, codec->protocol_version, peer(codec)) ||
-        (auth && !mqtt_codec__auth_reason_code_allowed(codec, (mqtt_byte)D->number))) {
+        (auth && !mqtt_codec__auth_reason_code_allowed(codec, (mqtt_byte)D->number, peer(codec)))) {
       return fail_last(codec, MQTT_REASON_CODE_PROTOCOL_ERROR, "the Reason Code is not valid for the packet");
     }
     if (D->bytes_remaining > 0) {
@@ -967,7 +998,9 @@ static mqtt_result decode_reason_packet(mqtt_codec *codec) {
   }
   END(D->step);
   TRY(check_end(codec));
-  if (!auth) {
+  if (auth) {
+    mqtt_codec__after_auth(codec, D->packet.body.auth.reason_code);
+  } else {
     codec->connection_state = MQTT_CODEC_CONNECTION_STATE_CLOSED;
   }
   TRY(CALL0(auth ? s->on_auth_end : s->on_disconnect_end));
@@ -1050,7 +1083,7 @@ static mqtt_result check_first_byte(mqtt_codec *codec, mqtt_byte byte) {
   D->packet.header.flags = flags;
   if (type == MQTT_PACKET_TYPE_PUBLISH) {
     D->packet.body.publish.flags.dup = (flags >> 3u) & 1u;
-    D->packet.body.publish.flags.qos = qos;
+    D->packet.body.publish.flags.qos = qos & 3u;
     D->packet.body.publish.flags.retain = flags & 1u;
   }
   return MQTT_RESULT_DONE;
@@ -1110,11 +1143,10 @@ static mqtt_result decode_header(mqtt_codec *codec) {
 
 /**
  * MQTT 3.1.1 has a CONNACK return code for only some errors. For the others, the server closes the connection
- * without a CONNACK [MQTT-3.1.4-1]. A callback error is the application's decision, so it gets a CONNACK.
+ * without a CONNACK [MQTT-3.1.4-1] [MQTT-3.2.2-6].
  */
 static int v311_connack_allowed(const mqtt_codec *codec) {
-  return D->callback_failed || D->reason_code == MQTT_REASON_CODE_UNSUPPORTED_PROTOCOL_VERSION ||
-         D->reason_code == MQTT_REASON_CODE_CLIENT_IDENTIFIER_NOT_VALID;
+  return mqtt_codec__connect_return_code(D->reason_code) > 0;
 }
 
 /**
@@ -1143,18 +1175,8 @@ static void prepare_error_reply(mqtt_codec *codec) {
   }
 }
 
-mqtt_result mqtt_codec_decode(mqtt_codec *codec, const mqtt_byte *data, size_t data_length) {
+static mqtt_result decode_input(mqtt_codec *codec) {
   mqtt_result result;
-  D->data_parsed = 0;
-  if (D->stop_result != MQTT_RESULT_DONE) {
-    return D->stop_result;
-  }
-  if (codec->connection_state == MQTT_CODEC_CONNECTION_STATE_CLOSED) {
-    D->stop_result = MQTT_RESULT_CLOSE_CONNECTION;
-    return D->stop_result;
-  }
-  D->data = data;
-  D->data_length = data ? data_length : 0;
   for (;;) {
     if (!D->in_body) {
       result = decode_header(codec);
@@ -1179,5 +1201,24 @@ mqtt_result mqtt_codec_decode(mqtt_codec *codec, const mqtt_byte *data, size_t d
   }
   codec->connection_state = MQTT_CODEC_CONNECTION_STATE_CLOSED;
   D->stop_result = result;
+  return result;
+}
+
+mqtt_result mqtt_codec_decode(mqtt_codec *codec, const mqtt_byte *data, size_t data_length) {
+  mqtt_result result;
+  D->data_parsed = 0;
+  if (D->stop_result != MQTT_RESULT_DONE) {
+    return D->stop_result;
+  }
+  if (codec->connection_state == MQTT_CODEC_CONNECTION_STATE_CLOSED) {
+    D->stop_result = MQTT_RESULT_CLOSE_CONNECTION;
+    return D->stop_result;
+  }
+  D->data = data;
+  D->data_length = data ? data_length : 0;
+  result = decode_input(codec);
+  /* The caller can free the input after this call, so the codec keeps no pointer to it. */
+  D->data = NULL;
+  D->data_length = 0;
   return result;
 }

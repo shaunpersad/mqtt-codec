@@ -413,6 +413,26 @@ static mqtt_result check_connect(mqtt_codec *codec, const mqtt_connect_message *
   return MQTT_RESULT_DONE;
 }
 
+/**
+ * A CONNACK that accepts the connection must fit the CONNECT. It assigns a Client Identifier for an empty one
+ * [MQTT-3.2.2-16], and it supports the Will QoS and Will Retain [MQTT-3.2.2-12] [MQTT-3.2.2-13].
+ */
+static mqtt_result check_accepted_connect(mqtt_codec *codec, const mqtt_properties *p) {
+  uint64_t present = present_properties(p);
+  unsigned int maximum_qos = (present & P(MAXIMUM_QOS)) ? p->maximum_qos : 2u;
+  unsigned int retain_available = (present & P(RETAIN_AVAILABLE)) ? p->retain_available : 1u;
+  if (codec->session.empty_client_identifier && !(present & P(ASSIGNED_CLIENT_IDENTIFIER))) {
+    return refuse(codec, MQTT_REASON_CODE_PROTOCOL_ERROR, "the CONNACK needs an Assigned Client Identifier");
+  }
+  if (codec->session.will_qos > maximum_qos) {
+    return refuse(codec, MQTT_REASON_CODE_PROTOCOL_ERROR, "the Maximum QoS is below the Will QoS");
+  }
+  if (codec->session.will_retain && !retain_available) {
+    return refuse(codec, MQTT_REASON_CODE_PROTOCOL_ERROR, "Retain is not available for the Will");
+  }
+  return MQTT_RESULT_DONE;
+}
+
 static mqtt_result check_connack(mqtt_codec *codec, const mqtt_connack_message *c) {
   TRY(check_version_properties(codec, c->properties));
   TRY(check_reason_code(codec, MQTT_PACKET_TYPE_CONNACK, c->reason_code));
@@ -424,6 +444,9 @@ static mqtt_result check_connack(mqtt_codec *codec, const mqtt_connack_message *
     if (c->reason_code == 0 && codec->session.enhanced_authentication &&
         !(present_properties(c->properties) & P(AUTHENTICATION_METHOD))) {
       return refuse(codec, MQTT_REASON_CODE_PROTOCOL_ERROR, "the CONNACK needs the Authentication Method");
+    }
+    if (c->reason_code == 0) {
+      TRY(check_accepted_connect(codec, c->properties));
     }
   }
   return MQTT_RESULT_DONE;
@@ -549,8 +572,8 @@ static mqtt_result check_unsubscribe(mqtt_codec *codec, const mqtt_unsubscribe_m
 static mqtt_result check_reason_message(mqtt_codec *codec, mqtt_packet_type type, const mqtt_reason_message *r) {
   TRY(check_version_properties(codec, r->properties));
   TRY(check_reason_code(codec, type, r->reason_code));
-  if (type == MQTT_PACKET_TYPE_AUTH && !mqtt_codec__auth_reason_code_allowed(codec, r->reason_code)) {
-    return refuse(codec, MQTT_REASON_CODE_PROTOCOL_ERROR, "an AUTH before CONNACK must continue authentication");
+  if (type == MQTT_PACKET_TYPE_AUTH && !mqtt_codec__auth_reason_code_allowed(codec, r->reason_code, self(codec))) {
+    return refuse(codec, MQTT_REASON_CODE_PROTOCOL_ERROR, "the AUTH is out of turn, or has the wrong Reason Code");
   }
   if (is_v5(codec)) {
     TRY(check_properties(
@@ -760,6 +783,11 @@ static void after_connect(mqtt_codec *codec, const mqtt_connect_message *c) {
   codec->connection_state = MQTT_CODEC_CONNECTION_STATE_CONNECTING;
   codec->session.clean_start = c->clean_start;
   codec->session.enhanced_authentication = (present & P(AUTHENTICATION_METHOD)) != 0;
+  codec->session.authenticating = codec->session.enhanced_authentication;
+  codec->session.client_auth_turn = 0;
+  codec->session.empty_client_identifier = c->client_identifier.length == 0;
+  codec->session.will_qos = c->will ? c->will_qos & 3u : 0u;
+  codec->session.will_retain = c->will ? c->will_retain & 1u : 0u;
   codec->session.request_problem_information =
       (present & P(REQUEST_PROBLEM_INFORMATION)) ? p->request_problem_information & 1u : 1u;
   codec->session.request_response_information =
@@ -786,6 +814,7 @@ static void after_connack(mqtt_codec *codec, const mqtt_connack_message *c) {
   const mqtt_properties *p = c->properties;
   uint64_t present = present_properties(p);
   mqtt_codec_limits *limits = &codec->local_limits;
+  codec->session.authenticating = 0;
   if (c->reason_code != 0) {
     codec->connection_state = MQTT_CODEC_CONNECTION_STATE_CLOSED;
     return;
@@ -842,6 +871,9 @@ static void after_encode(mqtt_codec *codec, const mqtt_message *m) {
       break;
     case MQTT_PACKET_TYPE_DISCONNECT:
       codec->connection_state = MQTT_CODEC_CONNECTION_STATE_CLOSED;
+      break;
+    case MQTT_PACKET_TYPE_AUTH:
+      mqtt_codec__after_auth(codec, m->body.auth.reason_code);
       break;
     default:
       break;

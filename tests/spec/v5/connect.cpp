@@ -113,7 +113,7 @@ TEST_CASE("v5 CONNECT: the server decodes Clean Start 0", "[v5][connect][decoder
                                   "username=0 password=0 keep_alive=60");
 }
 
-TEST_CASE("v5 CONNECT: the server accepts a zero-length Client Identifier [MQTT-3.1.3-6]", "[v5][connect][decoder]") {
+TEST_CASE("v5 CONNECT: the server accepts a zero-length Client Identifier", "[v5][connect][decoder]") {
   Decoded result = decode_checked(a_new_server, connect_v5(props(), 0x02, str("")));
 
   REQUIRE(result.result == MQTT_RESULT_DONE);

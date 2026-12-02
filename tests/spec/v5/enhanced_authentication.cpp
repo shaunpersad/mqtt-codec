@@ -411,6 +411,112 @@ TEST_CASE("v5 enhanced authentication: the server cannot encode an Authenticatio
   REQUIRE(server->codec.connection_state == MQTT_CODEC_CONNECTION_STATE_CONNECTING);
 }
 
+/**
+ * TURNS
+ */
+
+namespace {
+
+/* A server that answered the CONNECT with AUTH 0x18 and received the client's AUTH 0x18, so it is its turn. */
+const Factory an_answered_server = [] {
+  EndpointPtr server = a_challenging_server();
+  REQUIRE(decode(*server, auth(0x18, METHOD)).result == MQTT_RESULT_DONE);
+  server->recorder.events.clear();
+  return server;
+};
+
+/* A connected server that received Re-authenticate, so it is its turn. */
+const Factory a_reauthenticated_server = [] {
+  EndpointPtr server = a_connected_server();
+  REQUIRE(decode(*server, auth(0x19, METHOD)).result == MQTT_RESULT_DONE);
+  server->recorder.events.clear();
+  return server;
+};
+
+/* Requires the decoder to reject the AUTH at its Reason Code. */
+void require_out_of_turn(const Decoded &result) {
+  REQUIRE(result.result == MQTT_RESULT_ERROR);
+  REQUIRE(result.reason_code == MQTT_REASON_CODE_PROTOCOL_ERROR);
+  REQUIRE(result.consumed == 2);
+  REQUIRE(result.events == Events{ "auth_begin" });
+  REQUIRE(result.state == MQTT_CODEC_CONNECTION_STATE_CLOSED);
+}
+
+} // namespace
+
+TEST_CASE("v5 enhanced authentication: the server rejects a client AUTH that does not answer a server AUTH "
+          "[MQTT-4.12.0-3]",
+    "[v5][enhanced_authentication][decoder]") {
+  Factory server = GENERATE(a_connecting_server, an_answered_server, a_connected_server, a_reauthenticated_server);
+
+  require_out_of_turn(decode_checked(server, auth(0x18, METHOD)));
+}
+
+TEST_CASE("v5 enhanced authentication: the client rejects a server AUTH before the client answers the last one "
+          "[MQTT-4.12.0-3]",
+    "[v5][enhanced_authentication][decoder]") {
+  require_out_of_turn(decode_checked(a_challenged_client, auth(0x18, METHOD)));
+}
+
+TEST_CASE("v5 enhanced authentication: the client rejects a server AUTH after CONNACK that no Re-authenticate "
+          "started [MQTT-4.12.1-1]",
+    "[v5][enhanced_authentication][decoder]") {
+  uint8_t reason_code = GENERATE(0x00, 0x18);
+
+  INFO("Reason Code " << reason_hex(reason_code));
+  require_out_of_turn(decode_checked(a_connected_client, auth(reason_code, METHOD)));
+}
+
+TEST_CASE("v5 enhanced authentication: the server rejects a second Re-authenticate before it answers [MQTT-4.12.1-1]",
+    "[v5][enhanced_authentication][decoder]") {
+  require_out_of_turn(decode_checked(a_reauthenticated_server, auth(0x19, METHOD)));
+}
+
+TEST_CASE("v5 enhanced authentication: the client cannot encode an AUTH that does not answer a server AUTH "
+          "[MQTT-4.12.0-3]",
+    "[v5][enhanced_authentication][encoder]") {
+  EndpointPtr client = GENERATE(as<Factory>{}, a_connecting_client, a_connected_client)();
+  mqtt_codec_connection_state state = client->codec.connection_state;
+
+  Encoded encoded = encode(*client, auth_message(0x18, &SCRAM));
+
+  REQUIRE(encoded.result == MQTT_RESULT_ERROR);
+  REQUIRE(encoded.reason_code == MQTT_REASON_CODE_PROTOCOL_ERROR);
+  REQUIRE(client->codec.connection_state == state);
+}
+
+TEST_CASE("v5 enhanced authentication: the server cannot encode an AUTH when it is the client's turn, or after "
+          "CONNACK with no Re-authenticate [MQTT-4.12.0-3] [MQTT-4.12.1-1]",
+    "[v5][enhanced_authentication][encoder]") {
+  auto row = GENERATE(table<int, uint8_t>({ { 0, 0x18 }, { 1, 0x18 }, { 1, 0x00 } }));
+  EndpointPtr server = std::get<0>(row) == 0 ? a_challenging_server() : a_connected_server();
+  mqtt_codec_connection_state state = server->codec.connection_state;
+
+  Encoded encoded = encode(*server, auth_message(std::get<1>(row), &SCRAM));
+
+  INFO((std::get<0>(row) == 0 ? "after its own AUTH" : "after CONNACK") << ", Reason Code " << reason_hex(std::get<1>(row)));
+  REQUIRE(encoded.result == MQTT_RESULT_ERROR);
+  REQUIRE(encoded.reason_code == MQTT_REASON_CODE_PROTOCOL_ERROR);
+  REQUIRE(server->codec.connection_state == state);
+}
+
+TEST_CASE("v5 enhanced authentication: a client can start a new re-authentication after the last one ends "
+          "[MQTT-4.12.1-1]",
+    "[v5][enhanced_authentication][encoder][decoder]") {
+  Pair pair = enhanced_pair();
+  Decoded first = send(*pair.client, *pair.server, auth_message(0x19, &SCRAM));
+  Decoded first_success = send(*pair.server, *pair.client, auth_message(0x00, &SCRAM));
+  Encoded late_continue = encode(*pair.client, auth_message(0x18, &SCRAM));
+
+  Decoded second = send(*pair.client, *pair.server, auth_message(0x19, &SCRAM));
+
+  REQUIRE(first.result == MQTT_RESULT_DONE);
+  REQUIRE(first_success.result == MQTT_RESULT_DONE);
+  REQUIRE(late_continue.result == MQTT_RESULT_ERROR);
+  REQUIRE(second.result == MQTT_RESULT_DONE);
+  REQUIRE(second.events.back() == "auth_end reason_code=0x19");
+}
+
 TEST_CASE("v5 enhanced authentication: a client and a server complete a re-authentication [MQTT-4.12.1-1]",
     "[v5][enhanced_authentication][encoder][decoder]") {
   Pair pair = enhanced_pair();

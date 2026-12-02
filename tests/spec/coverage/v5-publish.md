@@ -11,11 +11,11 @@ This file covers PUBLISH, PUBACK, PUBREC, PUBREL, PUBCOMP, the QoS delivery prot
 | MQTT-3.2.2-9 | n/a: The application decides which QoS levels it supports and sets Maximum QoS in the CONNACK. |
 | MQTT-3.2.2-10 | tested |
 | MQTT-3.2.2-11 | tested |
-| MQTT-3.2.2-12 | n/a: The application decides which Will QoS it supports and picks the CONNACK Reason Code. |
-| MQTT-3.2.2-13 | n/a: The application decides whether it supports retained messages and picks the CONNACK Reason Code. |
+| MQTT-3.2.2-12 | tested |
+| MQTT-3.2.2-13 | tested |
 | MQTT-3.2.2-14 | tested |
 | MQTT-3.2.2-15 | tested |
-| MQTT-3.2.2-16 | n/a: The application assigns Client Identifiers and tracks sessions. |
+| MQTT-3.2.2-16 | tested |
 | MQTT-3.2.2-17 | tested |
 | MQTT-3.2.2-18 | tested |
 | MQTT-3.2.2-19 | tested |

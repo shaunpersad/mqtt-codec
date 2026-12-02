@@ -1194,3 +1194,154 @@ TEST_CASE("v5 CONNACK: after Request Problem Information 0, the server encodes a
   REQUIRE(disconnect.result == MQTT_RESULT_DONE);
   REQUIRE(disconnect.bytes == packet(0xE0, u8(0x80) + props(prop_str(0x1F, "why"))));
 }
+
+/**
+ * A CONNACK THAT FITS THE CONNECT
+ */
+
+namespace {
+
+/* A CONNECT with an empty Client Identifier. */
+const Bytes EMPTY_ID_CONNECT = connect_v5(props(), 0x02, str(""));
+/* A CONNECT with Will QoS 2 and Will Retain 1. */
+const Bytes WILL_CONNECT = connect_v5(props(), 0x36, str("client") + props() + str("w") + bin(raw("x")));
+
+mqtt_connect_message empty_id_connect() {
+  mqtt_connect_message connect = connect_message(5);
+  connect.client_identifier = utf8("");
+  return connect;
+}
+
+mqtt_connect_message will_connect() {
+  mqtt_connect_message connect = connect_message(5);
+  connect.will = 1;
+  connect.will_qos = 2;
+  connect.will_retain = 1;
+  connect.will_topic = utf8("w");
+  connect.will_payload = binary("x");
+  return connect;
+}
+
+/* A server decodes the CONNECT, then encodes a CONNACK with this Reason Code and these properties. */
+Encoded connack_after(const Bytes &connect, uint8_t reason_code, const mqtt_properties *properties) {
+  EndpointPtr server = server_after(connect);
+  mqtt_connack_message connack = connack_message();
+  connack.reason_code = reason_code;
+  connack.properties = properties;
+  return encode(*server, message_of(connack));
+}
+
+mqtt_properties assigned_identifier() {
+  mqtt_properties p{};
+  p.present = MQTT_PROPERTY(0x12);
+  p.assigned_client_identifier = utf8("id-1");
+  return p;
+}
+
+mqtt_properties maximum_qos(uint8_t qos) {
+  mqtt_properties p{};
+  p.present = MQTT_PROPERTY(0x24);
+  p.maximum_qos = qos;
+  return p;
+}
+
+mqtt_properties no_retain() {
+  mqtt_properties p{};
+  p.present = MQTT_PROPERTY(0x25);
+  p.retain_available = 0;
+  return p;
+}
+
+} // namespace
+
+TEST_CASE("v5 CONNACK: the server must assign a Client Identifier in a successful CONNACK after an empty one "
+          "[MQTT-3.2.2-16]",
+    "[v5][connack][encoder]") {
+  mqtt_properties assigned = assigned_identifier();
+
+  Encoded without = connack_after(EMPTY_ID_CONNECT, 0x00, nullptr);
+  Encoded with = connack_after(EMPTY_ID_CONNECT, 0x00, &assigned);
+  Encoded refusing = connack_after(EMPTY_ID_CONNECT, 0x85, nullptr);
+
+  REQUIRE(without.result == MQTT_RESULT_ERROR);
+  REQUIRE(without.reason_code == MQTT_REASON_CODE_PROTOCOL_ERROR);
+  REQUIRE(with.result == MQTT_RESULT_DONE);
+  REQUIRE(refusing.result == MQTT_RESULT_DONE);
+}
+
+TEST_CASE("v5 CONNACK: the client rejects a successful CONNACK with no Assigned Client Identifier after an empty "
+          "Client Identifier [MQTT-3.2.2-16]",
+    "[v5][connack][decoder]") {
+  Factory client = [] {
+    return client_after(empty_id_connect());
+  };
+
+  Decoded without = decode_checked(client, connack_v5());
+  Decoded with = decode_checked(client, connack_v5(props(prop_str(0x12, "id-1"))));
+
+  REQUIRE(without.result == MQTT_RESULT_ERROR);
+  REQUIRE(without.reason_code == MQTT_REASON_CODE_PROTOCOL_ERROR);
+  REQUIRE(without.consumed == 4);
+  REQUIRE(without.state == MQTT_CODEC_CONNECTION_STATE_CLOSED);
+  REQUIRE(with.result == MQTT_RESULT_DONE);
+  REQUIRE(with.state == MQTT_CODEC_CONNECTION_STATE_CONNECTED);
+}
+
+TEST_CASE("v5 CONNACK: the server cannot accept a Will QoS above the Maximum QoS in the same CONNACK "
+          "[MQTT-3.2.2-12]",
+    "[v5][connack][encoder]") {
+  uint8_t qos = GENERATE(0, 1);
+  mqtt_properties maximum = maximum_qos(qos);
+
+  Encoded accepting = connack_after(WILL_CONNECT, 0x00, &maximum);
+  Encoded refusing = connack_after(WILL_CONNECT, MQTT_REASON_CODE_QOS_NOT_SUPPORTED, &maximum);
+
+  INFO("Maximum QoS " << int(qos));
+  REQUIRE(accepting.result == MQTT_RESULT_ERROR);
+  REQUIRE(accepting.reason_code == MQTT_REASON_CODE_PROTOCOL_ERROR);
+  REQUIRE(refusing.result == MQTT_RESULT_DONE);
+}
+
+TEST_CASE("v5 CONNACK: the client rejects a successful CONNACK with a Maximum QoS below its Will QoS "
+          "[MQTT-3.2.2-12]",
+    "[v5][connack][decoder]") {
+  uint8_t qos = GENERATE(0, 1);
+  Factory client = [] {
+    return client_after(will_connect());
+  };
+
+  Decoded result = decode_checked(client, connack_v5(props(prop_byte(0x24, qos))));
+
+  INFO("Maximum QoS " << int(qos));
+  REQUIRE(result.result == MQTT_RESULT_ERROR);
+  REQUIRE(result.reason_code == MQTT_REASON_CODE_PROTOCOL_ERROR);
+  REQUIRE(result.consumed == 6);
+  REQUIRE(result.state == MQTT_CODEC_CONNECTION_STATE_CLOSED);
+}
+
+TEST_CASE("v5 CONNACK: the server cannot accept Will Retain 1 in a CONNACK with Retain Available 0 [MQTT-3.2.2-13]",
+    "[v5][connack][encoder]") {
+  mqtt_properties retain = no_retain();
+
+  Encoded accepting = connack_after(WILL_CONNECT, 0x00, &retain);
+  Encoded refusing = connack_after(WILL_CONNECT, MQTT_REASON_CODE_RETAIN_NOT_SUPPORTED, &retain);
+
+  REQUIRE(accepting.result == MQTT_RESULT_ERROR);
+  REQUIRE(accepting.reason_code == MQTT_REASON_CODE_PROTOCOL_ERROR);
+  REQUIRE(refusing.result == MQTT_RESULT_DONE);
+}
+
+TEST_CASE("v5 CONNACK: the client rejects a successful CONNACK with Retain Available 0 after Will Retain 1 "
+          "[MQTT-3.2.2-13]",
+    "[v5][connack][decoder]") {
+  Factory client = [] {
+    return client_after(will_connect());
+  };
+
+  Decoded result = decode_checked(client, connack_v5(props(prop_byte(0x25, 0))));
+
+  REQUIRE(result.result == MQTT_RESULT_ERROR);
+  REQUIRE(result.reason_code == MQTT_REASON_CODE_PROTOCOL_ERROR);
+  REQUIRE(result.consumed == 6);
+  REQUIRE(result.state == MQTT_CODEC_CONNECTION_STATE_CLOSED);
+}

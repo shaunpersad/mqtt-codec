@@ -35,7 +35,7 @@ The CONNECT statements that other files own are in `v5-connack.md` (Response Inf
 | MQTT-3.1.3-3 | tested |
 | MQTT-3.1.3-4 | tested |
 | MQTT-3.1.3-5 | tested |
-| MQTT-3.1.3-6 | tested |
+| MQTT-3.1.3-6 | n/a: The application assigns a unique Client Identifier. The codec checks that a successful CONNACK carries one (MQTT-3.2.2-16). |
 | MQTT-3.1.3-7 | n/a: The application assigns a Client Identifier and sends it in the CONNACK. |
 | MQTT-3.1.3-8 | n/a: The application decides which Client Identifiers to reject. |
 | MQTT-3.1.3-9 | n/a: Will publication belongs to the application. |

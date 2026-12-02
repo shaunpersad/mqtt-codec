@@ -116,12 +116,13 @@ TEST_CASE("v3.1.1 CONNECT: the server accepts a zero-length Client Identifier wi
 TEST_CASE("v3.1.1 CONNECT: the server rejects a zero-length Client Identifier with Clean Session 0 as Client "
           "Identifier not valid [MQTT-3.1.3-8]",
     "[v311][connect][decoder]") {
-  Decoded result = decode_checked(a_new_server, connect_v311(0x00, str("")));
+  /* The server checks the whole CONNECT first [MQTT-3.1.4-1], so the error is at the last byte of the packet. */
+  Decoded result = decode_checked(a_new_server, connect_v311(0x80, str("") + str("user")));
 
   REQUIRE(result.result == MQTT_RESULT_ERROR);
   REQUIRE(result.reason_code == MQTT_REASON_CODE_CLIENT_IDENTIFIER_NOT_VALID);
-  REQUIRE(result.consumed == 13);
-  REQUIRE(result.events == Events{ "connect_begin" });
+  REQUIRE(result.consumed == 19);
+  REQUIRE(result.events == Events{ "connect_begin", "client_identifier=\"\"", "username=\"user\"" });
   REQUIRE(result.state == MQTT_CODEC_CONNECTION_STATE_CLOSED);
   REQUIRE(return_code_for(result.reason_code) == MQTT_CONNECT_RETURN_CODE_IDENTIFIER_REJECTED);
 }
@@ -995,14 +996,51 @@ TEST_CASE("v3.1.1 CONNECT: the error reply to a zero-length Client Identifier wi
 
 TEST_CASE("v3.1.1 CONNECT: the error reply to a callback error is a CONNACK with the matching return code",
     "[v311][connect][encoder]") {
-  EndpointPtr server = server_failing(connect_v311(0x82, str("client") + str("user")), [](mqtt_codec_settings &s) {
-    s.on_connect_username = [](mqtt_codec *codec, const mqtt_byte *, mqtt_int2, mqtt_int2) {
-      return mqtt_codec_fail(codec, MQTT_REASON_CODE_BAD_USERNAME_OR_PASSWORD, "test");
-    };
-  });
+  auto row = GENERATE(table<int, std::string>({ { 0x86, "20 02 00 04" },
+      { 0x87, "20 02 00 05" },
+      { 0x88, "20 02 00 03" },
+      { 0x89, "20 02 00 03" },
+      { 0x8A, "20 02 00 05" },
+      { 0x8C, "20 02 00 04" } }));
+  EndpointPtr failing = new_server();
+  failing->recorder.fail_on = "username";
+  failing->recorder.fail_reason_code = std::get<0>(row);
+  Decoded decoded = decode(*failing, connect_v311(0x82, str("client") + str("user")));
 
-  Encoded reply = encode_error_reply(*server);
+  Encoded reply = encode_error_reply(*failing);
 
+  INFO("Reason Code " << reason_hex(std::get<0>(row)));
+  REQUIRE(decoded.result == MQTT_RESULT_ERROR);
   REQUIRE(reply.result == MQTT_RESULT_DONE);
-  REQUIRE(reply.bytes == hex("20 02 00 04"));
+  REQUIRE(reply.bytes == hex(std::get<1>(row)));
+}
+
+TEST_CASE("v3.1.1 CONNECT: the server has no error reply for a callback error with no return code [MQTT-3.2.2-6]",
+    "[v311][connect][encoder]") {
+  /* 0 means the callback returns MQTT_RESULT_ERROR without mqtt_codec_fail, which is Reason Code 0x83. */
+  int reason_code = GENERATE(0, 0x80, 0x81, 0x82, 0x97);
+  EndpointPtr server = new_server();
+  server->recorder.fail_on = "username";
+  server->recorder.fail_reason_code = reason_code;
+  Decoded decoded = decode(*server, connect_v311(0x82, str("client") + str("user")));
+  mqtt_message reply{};
+
+  int has_reply = mqtt_codec_error_reply(&server->codec, &reply);
+
+  INFO("Reason Code " << reason_hex(reason_code));
+  REQUIRE(decoded.result == MQTT_RESULT_ERROR);
+  REQUIRE(has_reply == 0);
+}
+
+TEST_CASE("v3.1.1 CONNECT: the server has no error reply for a zero-length Client Identifier in a CONNECT that is "
+          "malformed later [MQTT-3.1.4-1]",
+    "[v311][connect][encoder]") {
+  /* Clean Session 0 and the Will Flag set, but the Will fields are missing. */
+  EndpointPtr server = server_failing(connect_v311(0x04, str("")));
+  mqtt_message reply{};
+
+  int has_reply = mqtt_codec_error_reply(&server->codec, &reply);
+
+  REQUIRE(server->codec.decoder.reason_code == MQTT_REASON_CODE_MALFORMED_PACKET);
+  REQUIRE(has_reply == 0);
 }

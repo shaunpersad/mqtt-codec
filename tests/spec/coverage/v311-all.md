@@ -2,7 +2,7 @@
 
 This file covers every MQTT 3.1.1 statement. The tests live in `tests/spec/v311/`. Their names start with "v3.1.1 ".
 
-The statement IDs follow Appendix B of the MQTT 3.1.1 specification. The specification also labels the SUBSCRIBE Requested QoS rule `[MQTT-3-8.3-4]`. That label is not in the ID list, but the tests in `subscribe.cpp` carry it.
+The statement IDs follow Appendix B of the MQTT 3.1.1 specification. The specification prints one ID with a typo, `[MQTT-3.1.2.7]`, and the list uses `MQTT-3.1.2-7`. It also labels the SUBSCRIBE Requested QoS rule `[MQTT-3-8.3-4]`. That label is not in the ID list, but the tests in `subscribe.cpp` carry it.
 
 | Statement | Status |
 |---|---|
@@ -26,6 +26,7 @@ The statement IDs follow Appendix B of the MQTT 3.1.1 specification. The specifi
 | MQTT-3.1.2-4 | n/a: Session state belongs to the application. The decoder reports Clean Session. |
 | MQTT-3.1.2-5 | n/a: Session state belongs to the application. |
 | MQTT-3.1.2-6 | n/a: Session state belongs to the application. |
+| MQTT-3.1.2-7 | n/a: Retained messages belong to the application. The specification prints this ID as `[MQTT-3.1.2.7]`. |
 | MQTT-3.1.2-8 | n/a: Will storage and publication belong to the application. |
 | MQTT-3.1.2-9 | tested |
 | MQTT-3.1.2-10 | n/a: Will storage belongs to the application. |

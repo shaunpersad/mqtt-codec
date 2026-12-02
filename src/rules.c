@@ -96,31 +96,6 @@ int mqtt_codec__property_repeatable(mqtt_intv identifier, mqtt_properties_contex
          (identifier == MQTT_PROPERTY_IDENTIFIER_SUBSCRIPTION_IDENTIFIER && context == MQTT_PROPERTIES_PUBLISH);
 }
 
-mqtt_properties_context mqtt_codec__properties_context_of(mqtt_packet_type type) {
-  switch (type) {
-    case MQTT_PACKET_TYPE_CONNECT:
-      return MQTT_PROPERTIES_CONNECT;
-    case MQTT_PACKET_TYPE_CONNACK:
-      return MQTT_PROPERTIES_CONNACK;
-    case MQTT_PACKET_TYPE_PUBLISH:
-      return MQTT_PROPERTIES_PUBLISH;
-    case MQTT_PACKET_TYPE_SUBSCRIBE:
-      return MQTT_PROPERTIES_SUBSCRIBE;
-    case MQTT_PACKET_TYPE_SUBACK:
-      return MQTT_PROPERTIES_SUBACK;
-    case MQTT_PACKET_TYPE_UNSUBSCRIBE:
-      return MQTT_PROPERTIES_UNSUBSCRIBE;
-    case MQTT_PACKET_TYPE_UNSUBACK:
-      return MQTT_PROPERTIES_UNSUBACK;
-    case MQTT_PACKET_TYPE_DISCONNECT:
-      return MQTT_PROPERTIES_DISCONNECT;
-    case MQTT_PACKET_TYPE_AUTH:
-      return MQTT_PROPERTIES_AUTH;
-    default:
-      return MQTT_PROPERTIES_ACK;
-  }
-}
-
 mqtt_reason_code mqtt_codec__check_number_property(
     mqtt_intv identifier, uint32_t value, mqtt_int2 topic_alias_maximum) {
   switch (identifier) {
@@ -224,9 +199,32 @@ int mqtt_codec__reason_code_valid(mqtt_packet_type type, mqtt_byte reason_code, 
   }
 }
 
-int mqtt_codec__auth_reason_code_allowed(const mqtt_codec *codec, mqtt_byte reason_code) {
-  return codec->connection_state != MQTT_CODEC_CONNECTION_STATE_CONNECTING ||
-         reason_code == MQTT_REASON_CODE_CONTINUE_AUTHENTICATION;
+int mqtt_codec__auth_reason_code_allowed(const mqtt_codec *codec, mqtt_byte reason_code, mqtt_sender sender) {
+  int client = sender == MQTT_SENDER_CLIENT;
+  int connected = codec->connection_state == MQTT_CODEC_CONNECTION_STATE_CONNECTED;
+  if (!codec->session.authenticating) {
+    return client && connected && reason_code == MQTT_REASON_CODE_REAUTHENTICATE;
+  }
+  if (client != (int)codec->session.client_auth_turn) {
+    return 0;
+  }
+  if (client) {
+    return reason_code == MQTT_REASON_CODE_CONTINUE_AUTHENTICATION;
+  }
+  return reason_code == MQTT_REASON_CODE_CONTINUE_AUTHENTICATION ||
+         (connected && reason_code == MQTT_REASON_CODE_SUCCESS);
+}
+
+void mqtt_codec__after_auth(mqtt_codec *codec, mqtt_byte reason_code) {
+  if (reason_code == MQTT_REASON_CODE_REAUTHENTICATE) {
+    codec->session.authenticating = 1;
+    codec->session.client_auth_turn = 0;
+  } else if (reason_code == MQTT_REASON_CODE_CONTINUE_AUTHENTICATION) {
+    codec->session.client_auth_turn = !codec->session.client_auth_turn;
+  } else {
+    codec->session.authenticating = 0;
+    codec->session.client_auth_turn = 0;
+  }
 }
 
 /**
