@@ -1,0 +1,167 @@
+# Specification tests
+
+These tests check the codec against the MQTT 5.0 and MQTT 3.1.1 specifications. They use only the public API in `src/mqtt_codec.h`, so a refactor of the internals cannot break them.
+
+## Layout
+
+- `v5/<packet>.cpp`: MQTT 5.0 rules for one packet type, for both the decoder and the encoder.
+- `v5/<topic>.cpp`: MQTT 5.0 rules that span packets, for example `data_types.cpp`, `flow_control.cpp`, and `topics.cpp`.
+- `v311/<packet>.cpp` and `v311/<topic>.cpp`: the same for MQTT 3.1.1.
+- `coverage/v5.md` and `coverage/v311.md`: every normative statement, with the tests that cover it or the reason it does not apply to a codec.
+- `../codec/`: the API contract that the specifications do not define, for example chunked input and the result of a failed callback.
+
+## Test names
+
+A test name starts with the version, then the packet or topic, then the behavior. It ends with the IDs of the normative statements that it checks, if any:
+
+```
+v5 CONNECT: the server rejects a set reserved flag [MQTT-3.1.2-3]
+v3.1.1 SUBSCRIBE: the server rejects a SUBSCRIBE with no topic filters [MQTT-3.8.3-3]
+```
+
+Tags name the version, the packet or topic, and the side under test: `[v5][connect][decoder]` or `[v311][publish][encoder]`.
+
+## How to write a test
+
+- Write expected bytes by hand from the specification, with the builders in `_support/bytes.h`. Never compute an expected value with the codec.
+- Decode with `decode_checked`. It repeats the decode for every split of the input and checks that each split gives the same result. A decoder test therefore also checks chunked input.
+- Compare the whole event list with `REQUIRE(result.events == std::vector<std::string>{...})`. The event formats are in `_support/recorder.h`.
+- For a rejected input, check the result, the Reason Code, and the events that came before the error.
+- Use the endpoints in `_support/harness.h` to start from a known connection state. They reach that state through the public API only.
+
+## Decisions the specification leaves open
+
+The specification names a Reason Code for most errors. For the rest, the codec follows these rules, and the tests expect them.
+
+### Malformed Packet (0x81)
+
+The decoder cannot read the packet as the specification describes it:
+
+- Invalid fixed header flags, including PUBLISH QoS 3, and DUP set to 1 on a QoS 0 PUBLISH.
+- Packet type 0.
+- A Remaining Length or Property Length that does not match the content, or a field that runs past the end of the packet.
+- A Variable Byte Integer longer than 4 bytes, or not in the fewest bytes.
+- Ill-formed UTF-8, an encoded U+0000, or an encoded surrogate (U+D800 to U+DFFF).
+- A CONNECT flag combination that the specification forbids: the reserved bit set, Will QoS 3, or Will QoS or Will Retain set without the Will Flag.
+- A property identifier that is unknown, or not allowed in the packet type.
+- Reserved bits set in SUBSCRIBE Subscription Options, or in the CONNACK Acknowledge Flags.
+
+### Protocol Error (0x82)
+
+The decoder can read the packet, but the content is not allowed:
+
+- A property that appears more than once, when it is not a User Property or a PUBLISH Subscription Identifier.
+- A property value outside its range, for example a Receive Maximum of 0, or a byte property that must be 0 or 1.
+- A packet in the wrong direction or the wrong connection state, for example a second CONNECT.
+- A Packet Identifier of 0 where the packet needs one.
+- A Reason Code that is not valid for the packet type.
+- A Topic Name with a wildcard, or an empty Topic Name without a Topic Alias.
+- A Topic Filter with a wildcard in the wrong place, an empty Topic Filter, or a Shared Subscription with an empty or invalid ShareName.
+- A SUBSCRIBE or UNSUBSCRIBE with no Topic Filters.
+- Authentication Data without an Authentication Method, or an AUTH packet when the CONNECT had no Authentication Method.
+
+### Specific Reason Codes
+
+| Reason Code | Rule |
+|---|---|
+| 0x84 Unsupported Protocol Version | The Protocol Name is not "MQTT", or the Protocol Version is not 4 or 5. |
+| 0x83 Implementation specific error | A callback returned an error without calling `mqtt_codec_fail`. |
+| 0x8C Bad authentication method | An AUTH or CONNACK carries an Authentication Method different from the one in the CONNECT. |
+| 0x93 Receive Maximum exceeded | More unacknowledged QoS 1 and QoS 2 PUBLISH packets than this side's Receive Maximum. |
+| 0x94 Topic Alias invalid | A Topic Alias of 0, or above this side's Topic Alias Maximum. |
+| 0x95 Packet too large | A packet larger than this side's Maximum Packet Size. |
+| 0x99 Payload format invalid | With `validate_utf8_payloads` on, a payload that is not UTF-8 when its Payload Format Indicator is 1. |
+| 0x9A Retain not supported | A PUBLISH with RETAIN set after the server announced Retain Available 0. |
+| 0x9B QoS not supported | A PUBLISH with a QoS above the Maximum QoS that the server announced. |
+| 0x9E Shared Subscriptions not supported | A Shared Subscription after the server announced Shared Subscription Available 0. |
+| 0xA1 Subscription Identifiers not supported | A Subscription Identifier after the server announced Subscription Identifier Available 0. |
+| 0xA2 Wildcard Subscriptions not supported | A wildcard Topic Filter after the server announced Wildcard Subscription Available 0. |
+
+The encoder applies the same rules to outgoing messages, and reports the same Reason Code that the peer's decoder would report.
+
+### MQTT 3.1.1
+
+The codec reports MQTT 3.1.1 errors with the same MQTT 5.0 Reason Codes. A server can convert one to a Connect Return Code with `mqtt_reason_code_to_connect_return_code`.
+
+### Callbacks
+
+- A begin callback runs after the decoder reads the fixed header.
+- A `properties_begin` callback runs whenever the packet contains a Property Length, including a Property Length of 0.
+- A string, binary, or payload callback runs at least once for every field that the packet contains, including a field of zero length. It does not run for an absent field.
+- An end callback runs after the last byte of the packet. The decoded fields in `decoder.packet` are final at that point.
+
+## Connection state
+
+The codec tracks one Network Connection from its own side. The rules below decide when a packet is valid. The decoder rejects a packet that breaks them with a Protocol Error (0x82). The encoder refuses to encode it, with the same Reason Code.
+
+### Direction
+
+| Packet | Client to server | Server to client |
+|---|---|---|
+| CONNECT | yes | no |
+| CONNACK | no | yes |
+| PUBLISH, PUBACK, PUBREC, PUBREL, PUBCOMP | yes | yes |
+| SUBSCRIBE, UNSUBSCRIBE, PINGREQ | yes | no |
+| SUBACK, UNSUBACK, PINGRESP | no | yes |
+| DISCONNECT | yes | MQTT 5.0 only |
+| AUTH | MQTT 5.0 only | MQTT 5.0 only |
+
+A Reason Code that the specification lists for the other sender only is a Protocol Error. Examples: a server that receives DISCONNECT with 0x8E (Session taken over), a client that receives DISCONNECT with 0x04 (Disconnect with Will Message), and a client that sends AUTH with 0x00 (Success).
+
+### States
+
+1. **New.** The client must send CONNECT first, and the server must receive it first. Any other packet is a Protocol Error.
+2. **Connecting.** CONNECT has passed, and CONNACK has not.
+   - The server decoder accepts any client packet except a second CONNECT, because a client can send packets before it receives CONNACK. After a CONNECT with an Authentication Method, the server decoder accepts only AUTH and DISCONNECT.
+   - The client encoder follows the same rules.
+   - The server encoder accepts only CONNACK, and AUTH when the CONNECT had an Authentication Method.
+   - The client decoder accepts only CONNACK, and AUTH when the CONNECT had an Authentication Method.
+3. **Connected.** A CONNACK with Reason Code 0x00 has passed. Every packet that the direction table allows is valid.
+4. **Closed.** One of these happened:
+   - A CONNACK with a Reason Code of 0x80 or more passed, in either direction.
+   - A DISCONNECT passed, in either direction.
+   - The decoder found an error.
+
+   In this state, `mqtt_codec_decode` returns `MQTT_RESULT_CLOSE_CONNECTION` (or `MQTT_RESULT_ERROR` after an error) and consumes nothing. `mqtt_codec_encode` returns `MQTT_RESULT_ERROR` with a Protocol Error.
+
+The decoder returns `MQTT_RESULT_CLOSE_CONNECTION` right after it reads a whole DISCONNECT, or a whole CONNACK that refuses the connection. `decoder.data_parsed` is then the offset after that packet.
+
+### Announced limits
+
+Each side announces limits in its CONNECT or CONNACK. The codec records the limits it sends in `local_limits`, and the decoder enforces them. The codec records the limits it receives in `peer_limits`, and the encoder enforces them. A limit that a packet does not announce takes the default from the specification.
+
+| Limit | Default | Decoder error | Encoder error |
+|---|---|---|---|
+| Receive Maximum | 65,535 | 0x93 | 0x93 |
+| Maximum Packet Size | No limit (`settings.maximum_packet_size` also caps the decoder) | 0x95 | 0x95 |
+| Topic Alias Maximum | 0 | 0x94 | 0x94 |
+| Maximum QoS (CONNACK only) | 2 | 0x9B | 0x9B |
+| Retain Available (CONNACK only) | 1 | 0x9A | 0x9A |
+| Wildcard Subscription Available (CONNACK only) | 1 | 0xA2 | 0xA2 |
+| Subscription Identifier Available (CONNACK only) | 1 | 0xA1 | 0xA1 |
+| Shared Subscription Available (CONNACK only) | 1 | 0x9E | 0x9E |
+
+Flow control applies to MQTT 5.0 only:
+
+- The decoder counts each QoS 1 and QoS 2 PUBLISH it receives. It releases one count when the encoder sends a PUBACK, a PUBCOMP, or a PUBREC with a Reason Code of 0x80 or more. A PUBLISH beyond the Receive Maximum is error 0x93.
+- The encoder starts with a send quota equal to the peer's Receive Maximum. Each QoS 1 or QoS 2 PUBLISH it encodes uses one. The decoder returns one for each PUBACK, PUBCOMP, or PUBREC with a Reason Code of 0x80 or more. A QoS 1 or QoS 2 PUBLISH with no quota left is error 0x93.
+
+Other rules that depend on the CONNECT:
+
+- Request Problem Information 0: a client that sent it rejects a Reason String or User Property in any packet other than PUBLISH, CONNACK, and DISCONNECT. The server encoder refuses to send one.
+- Request Response Information: Response Information in a CONNACK is a Protocol Error unless the CONNECT asked for it with the value 1.
+- Session Expiry Interval: when the CONNECT had none, or had 0, a client DISCONNECT with a non-zero Session Expiry Interval is a Protocol Error. A server DISCONNECT with any Session Expiry Interval is a Protocol Error.
+- Authentication Method: when the CONNECT had one, every AUTH and a successful CONNACK must carry the same one. A missing method is a Protocol Error. A different method is error 0x8C. The codec compares a hash of the method, because it does not store the bytes. When the CONNECT had no Authentication Method, an AUTH packet, or an Authentication Method in the CONNACK, is a Protocol Error.
+- Topic Alias: an empty Topic Name needs a Topic Alias. A Topic Alias of 0, or above `local_limits.topic_alias_maximum`, is error 0x94. The application keeps the map from alias to topic.
+- A PUBLISH from a client must not contain a Subscription Identifier.
+
+## Encoder output
+
+- The encoder writes the shortest form that the specification allows.
+  - PUBACK, PUBREC, PUBREL, and PUBCOMP with Reason Code 0x00 and no properties have a Remaining Length of 2.
+  - With another Reason Code and no properties, they have a Remaining Length of 3, with no Property Length.
+  - DISCONNECT and AUTH with Reason Code 0x00 and no properties have a Remaining Length of 0.
+  - With another Reason Code and no properties, they have a Remaining Length of 1.
+- A NULL properties pointer and an empty `mqtt_properties` both encode a Property Length of 0 where the packet needs one.
+- On an MQTT 3.1.1 connection, a message with a non-NULL properties pointer is a Protocol Error. So are Reason Codes in an UNSUBACK, and a DISCONNECT Reason Code other than 0x00.
+- Properties appear in increasing order of identifier. Subscription Identifiers and User Properties appear in array order at their place in that sequence.

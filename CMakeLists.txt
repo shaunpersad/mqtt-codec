@@ -1,8 +1,26 @@
 cmake_minimum_required(VERSION 3.15)
-project(mqtt_codec C)
+project(mqtt_codec C CXX)
 
 set(CMAKE_C_STANDARD 99)
+set(CMAKE_C_STANDARD_REQUIRED ON)
 
-add_library(mqtt_codec SHARED src/mqtt_codec.c src/mqtt_codec.h src/types/binary/mqtt_binary_encode.c src/types/binary/mqtt_binary_encode.h src/types/binary/mqtt_binary_decode.c src/types/binary/mqtt_binary_decode.h src/types/int2/mqtt_int2_encode.c src/types/int2/mqtt_int2_encode.h src/types/int2/mqtt_int2_decode.c src/types/int2/mqtt_int2_decode.h src/types/int4/mqtt_int4_encode.c src/types/int4/mqtt_int4_encode.h src/types/int4/mqtt_int4_decode.c src/types/int4/mqtt_int4_decode.h src/types/intv/mqtt_intv_encode.c src/types/intv/mqtt_intv_encode.h src/types/intv/mqtt_intv_decode.c src/types/intv/mqtt_intv_decode.h src/types/utf8_string/mqtt_utf8_string_encode.c src/types/utf8_string/mqtt_utf8_string_encode.h src/types/utf8_string/mqtt_utf8_string_decode.c src/types/utf8_string/mqtt_utf8_string_decode.h src/types/utf8_string_pair/mqtt_utf8_string_pair_encode.c src/types/utf8_string_pair/mqtt_utf8_string_pair_encode.h src/types/utf8_string_pair/mqtt_utf8_string_pair_decode.c src/types/utf8_string_pair/mqtt_utf8_string_pair_decode.h src/mqtt.h src/_shared/mqtt_properties_emit.c src/_shared/mqtt_properties_emit.h src/packets/connect/mqtt_connect_decode.c src/packets/connect/mqtt_connect_decode.h src/_shared/mqtt_header_decode.c src/_shared/mqtt_header_decode.h src/_shared/mqtt_callbacks.c src/_shared/mqtt_callbacks.h src/packets/connack/mqtt_connack_decode.c src/packets/connack/mqtt_connack_decode.h src/packets/publish/mqtt_publish_decode.c src/packets/publish/mqtt_publish_decode.h src/packets/puback/mqtt_puback_decode.c src/packets/puback/mqtt_puback_decode.h src/packets/pubrec/mqtt_pubrec_decode.c src/packets/pubrec/mqtt_pubrec_decode.h src/packets/pubrel/mqtt_pubrel_decode.c src/packets/pubrel/mqtt_pubrel_decode.h src/packets/pubcomp/mqtt_pubcomp_decode.c src/packets/pubcomp/mqtt_pubcomp_decode.h src/packets/subscribe/mqtt_subscribe_decode.c src/packets/subscribe/mqtt_subscribe_decode.h src/packets/suback/mqtt_suback_decode.c src/packets/suback/mqtt_suback_decode.h src/packets/unsubscribe/mqtt_unsubscribe_decode.c src/packets/unsubscribe/mqtt_unsubscribe_decode.h src/packets/unsuback/mqtt_decode_unsuback.c src/packets/unsuback/mqtt_decode_unsuback.h src/packets/disconnect/mqtt_disconnect_decode.c src/packets/disconnect/mqtt_disconnect_decode.h src/packets/auth/mqtt_auth_decode.c src/packets/auth/mqtt_auth_decode.h src/types/byte/mqtt_byte_decode.c src/types/byte/mqtt_byte_decode.h src/_shared/mqtt_decode_error.c src/_shared/mqtt_decode_error.h)
+option(MQTT_CODEC_SANITIZE "Build with AddressSanitizer and UndefinedBehaviorSanitizer" OFF)
+option(MQTT_CODEC_BUILD_TESTS "Build the test suite" ON)
 
-add_subdirectory(tests)
+file(GLOB_RECURSE MQTT_CODEC_SOURCES CONFIGURE_DEPENDS src/*.c src/*.h)
+add_library(mqtt_codec STATIC ${MQTT_CODEC_SOURCES})
+target_include_directories(mqtt_codec PUBLIC src)
+if (CMAKE_C_COMPILER_ID MATCHES "Clang|GNU")
+  target_compile_options(mqtt_codec PRIVATE -Wall -Wextra -Wpedantic -Wshadow -Wconversion -Wno-sign-conversion)
+endif ()
+
+if (MQTT_CODEC_SANITIZE)
+  add_compile_options(-fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer)
+  add_link_options(-fsanitize=address,undefined)
+  target_compile_options(mqtt_codec PRIVATE -fsanitize=address,undefined -fno-sanitize-recover=all)
+endif ()
+
+if (MQTT_CODEC_BUILD_TESTS)
+  enable_testing()
+  add_subdirectory(tests)
+endif ()

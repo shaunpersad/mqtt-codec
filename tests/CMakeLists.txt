@@ -1,7 +1,9 @@
-project(mqtt_codec)
-
-set(CMAKE_C_STANDARD 99)
 set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
-add_executable(tests_run types/binary/mqtt_binary_decode.cpp types/int2/mqtt_int2_decode.cpp types/int4/mqtt_int4_decode.cpp types/intv/mqtt_intv_decode.cpp types/utf8_string/mqtt_utf8_string_decode.cpp mqtt_codec.cpp _shared/mqtt_header_decode.cpp _shared/mqtt_properties_emit.cpp packets/connect/mqtt_connect_decode.cpp spec/mqtt_connect.cpp _shared/mqtt_callbacks.cpp _behaves_like/behaves_like_int2.cpp _behaves_like/behaves_like_int2.h _behaves_like/behaves_like_int4.cpp _behaves_like/behaves_like_int4.h _behaves_like/behaves_like_intv.cpp _behaves_like/behaves_like_intv.h _behaves_like/behaves_like_utf8_string.cpp _behaves_like/behaves_like_utf8_string.h _behaves_like/behaves_like_utf8_string_pair.cpp _behaves_like/behaves_like_utf8_string_pair.h _behaves_like/behaves_like_binary.cpp _behaves_like/behaves_like_binary.h _behaves_like/behaves_like_byte.cpp _behaves_like/behaves_like_byte.h _behaves_like/behaves_like_properties_emitter.cpp _behaves_like/behaves_like_properties_emitter.h _helpers/spy.c _helpers/spy.h _behaves_like/behaves_like_failure.cpp _behaves_like/behaves_like_failure.h)
+file(GLOB_RECURSE MQTT_CODEC_TEST_SOURCES CONFIGURE_DEPENDS *.cpp *.h)
+list(FILTER MQTT_CODEC_TEST_SOURCES EXCLUDE REGEX "/_catch/")
+
+add_executable(tests_run ${MQTT_CODEC_TEST_SOURCES})
 target_link_libraries(tests_run mqtt_codec)
+add_test(NAME tests_run COMMAND tests_run)

@@ -67,7 +67,7 @@
 // start catch_platform.h
 
 #ifdef __APPLE__
-# include "../../../../../../../Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX10.15.sdk/usr/include/TargetConditionals.h"
+# include <TargetConditionals.h>
 # if TARGET_OS_OSX == 1
 #  define CATCH_PLATFORM_MAC
 # elif TARGET_OS_IPHONE == 1
@@ -464,9 +464,9 @@ unsigned int rngSeed();
 #  define INTERNAL_CATCH_UNIQUE_NAME( name ) INTERNAL_CATCH_UNIQUE_NAME_LINE( name, __LINE__ )
 #endif
 
-#include "../../../../../../../Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/include/c++/v1/iosfwd"
-#include "../../../../../../../Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/include/c++/v1/string"
-#include "../../../../../../../Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/include/c++/v1/cstdint"
+#include <iosfwd>
+#include <string>
+#include <cstdint>
 
 // We need a dummy global operator<< so we can bring it into Catch namespace later
 struct Catch_global_namespace_dummy {};
@@ -554,7 +554,7 @@ struct RegistrarForTagAliases {
 
 // start catch_interfaces_testcase.h
 
-#include "../../../../../../../Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/include/c++/v1/vector"
+#include <vector>
 
 namespace Catch {
 
@@ -584,10 +584,10 @@ std::vector<TestCase> const& getAllTestCasesSorted( IConfig const& config );
 // end catch_interfaces_testcase.h
 // start catch_stringref.h
 
-#include "../../../../../../../Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/include/c++/v1/cstddef"
-#include "../../../../../../../Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/include/c++/v1/string"
-#include "../../../../../../../Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/include/c++/v1/iosfwd"
-#include "../../../../../../../Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/include/c++/v1/cassert"
+#include <cstddef>
+#include <string>
+#include <iosfwd>
+#include <cassert>
 
 namespace Catch {
 
@@ -909,7 +909,7 @@ constexpr auto operator "" _catch_sr( char const* rawChars, std::size_t size ) n
 // start catch_meta.hpp
 
 
-#include "../../../../../../../Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/include/c++/v1/type_traits"
+#include <type_traits>
 
 namespace Catch {
 template<typename T>
@@ -1403,15 +1403,15 @@ struct AssertionInfo
 
 // start catch_tostring.h
 
-#include "../../../../../../../Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/include/c++/v1/vector"
-#include "../../../../../../../Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/include/c++/v1/cstddef"
-#include "../../../../../../../Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/include/c++/v1/type_traits"
-#include "../../../../../../../Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/include/c++/v1/string"
+#include <vector>
+#include <cstddef>
+#include <type_traits>
+#include <string>
 // start catch_stream.h
 
-#include "../../../../../../../Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/include/c++/v1/iosfwd"
-#include "../../../../../../../Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/include/c++/v1/cstddef"
-#include "../../../../../../../Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/include/c++/v1/ostream"
+#include <iosfwd>
+#include <cstddef>
+#include <ostream>
 
 namespace Catch {
 
@@ -1449,7 +1449,7 @@ public:
 // end catch_stream.h
 // start catch_interfaces_enum_values_registry.h
 
-#include "../../../../../../../Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/include/c++/v1/vector"
+#include <vector>
 
 namespace Catch {
 
@@ -2170,7 +2170,7 @@ namespace Catch { \
 #endif
 
 // end catch_tostring.h
-#include "../../../../../../../Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/include/c++/v1/iosfwd"
+#include <iosfwd>
 
 #ifdef _MSC_VER
 #pragma warning(push)
@@ -2403,8 +2403,8 @@ struct Decomposer {
 // end catch_decomposer.h
 // start catch_interfaces_capture.h
 
-#include "../../../../../../../Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/include/c++/v1/string"
-#include "../../../../../../../Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/include/c++/v1/chrono"
+#include <string>
+#include <chrono>
 
 namespace Catch {
 
@@ -2563,8 +2563,8 @@ void handleExceptionMatchExpr( AssertionHandler& handler, std::string const& str
 // end catch_assertionhandler.h
 // start catch_message.h
 
-#include "../../../../../../../Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/include/c++/v1/string"
-#include "../../../../../../../Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/include/c++/v1/vector"
+#include <string>
+#include <vector>
 
 namespace Catch {
 
@@ -2794,7 +2794,7 @@ public:
 
 // start catch_totals.h
 
-#include "../../../../../../../Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/include/c++/v1/cstddef"
+#include <cstddef>
 
 namespace Catch {
 
@@ -2825,7 +2825,7 @@ struct Totals {
 }
 
 // end catch_totals.h
-#include "../../../../../../../Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/include/c++/v1/string"
+#include <string>
 
 namespace Catch {
 
@@ -2856,7 +2856,7 @@ struct SectionEndInfo {
 // end catch_section_info.h
 // start catch_timer.h
 
-#include "../../../../../../../Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/include/c++/v1/cstdint"
+#include <cstdint>
 
 namespace Catch {
 
@@ -2876,7 +2876,7 @@ public:
 } // namespace Catch
 
 // end catch_timer.h
-#include "../../../../../../../Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/include/c++/v1/string"
+#include <string>
 
 namespace Catch {
 
@@ -2916,8 +2916,8 @@ private:
 
 // start catch_interfaces_registry_hub.h
 
-#include "../../../../../../../Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/include/c++/v1/string"
-#include "../../../../../../../Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/include/c++/v1/memory"
+#include <string>
+#include <memory>
 
 namespace Catch {
 
@@ -2969,9 +2969,9 @@ std::string translateActiveException();
         static std::string translatorName( signature )
 #endif
 
-#include "../../../../../../../Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/include/c++/v1/exception"
-#include "../../../../../../../Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/include/c++/v1/string"
-#include "../../../../../../../Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/include/c++/v1/vector"
+#include <exception>
+#include <string>
+#include <vector>
 
 namespace Catch {
 using exceptionTranslateFunction = std::string(*)();
@@ -3038,7 +3038,7 @@ public:
 // end catch_interfaces_exception.h
 // start catch_approx.h
 
-#include "../../../../../../../Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/include/c++/v1/type_traits"
+#include <type_traits>
 
 namespace Catch {
 namespace Detail {
@@ -3159,9 +3159,9 @@ struct StringMaker<Catch::Detail::Approx> {
 // end catch_approx.h
 // start catch_string_manip.h
 
-#include "../../../../../../../Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/include/c++/v1/string"
-#include "../../../../../../../Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/include/c++/v1/iosfwd"
-#include "../../../../../../../Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/include/c++/v1/vector"
+#include <string>
+#include <iosfwd>
+#include <vector>
 
 namespace Catch {
 
@@ -3197,8 +3197,8 @@ struct pluralise {
 
 // start catch_matchers.h
 
-#include "../../../../../../../Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/include/c++/v1/string"
-#include "../../../../../../../Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/include/c++/v1/vector"
+#include <string>
+#include <vector>
 
 namespace Catch {
 namespace Matchers {
@@ -3448,8 +3448,8 @@ Floating::WithinRelMatcher WithinRel(float target);
 // end catch_matchers_floating.h
 // start catch_matchers_generic.hpp
 
-#include "../../../../../../../Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/include/c++/v1/functional"
-#include "../../../../../../../Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/include/c++/v1/string"
+#include <functional>
+#include <string>
 
 namespace Catch {
 namespace Matchers {
@@ -3496,7 +3496,7 @@ Generic::PredicateMatcher<T> Predicate(std::function<bool(T const&)> const& pred
 // end catch_matchers_generic.hpp
 // start catch_matchers_string.h
 
-#include "../../../../../../../Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/include/c++/v1/string"
+#include <string>
 
 namespace Catch {
 namespace Matchers {
@@ -3565,7 +3565,7 @@ StdString::RegexMatcher Matches( std::string const& regex, CaseSensitive::Choice
 // end catch_matchers_string.h
 // start catch_matchers_vector.h
 
-#include "../../../../../../../Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/include/c++/v1/algorithm"
+#include <algorithm>
 
 namespace Catch {
 namespace Matchers {
@@ -3807,7 +3807,7 @@ auto makeMatchExpr( ArgT const& arg, MatcherT const& matcher, StringRef const& m
 // start catch_interfaces_generatortracker.h
 
 
-#include "../../../../../../../Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/include/c++/v1/memory"
+#include <memory>
 
 namespace Catch {
 
@@ -3838,7 +3838,7 @@ struct IGeneratorTracker {
 // end catch_interfaces_generatortracker.h
 // start catch_enforce.h
 
-#include "../../../../../../../Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/include/c++/v1/exception"
+#include <exception>
 
 namespace Catch {
 #if !defined(CATCH_CONFIG_DISABLE_EXCEPTIONS)
@@ -3877,12 +3877,12 @@ void throw_runtime_error(std::string const& msg);
     do{ if( !(condition) ) CATCH_ERROR( __VA_ARGS__ ); } while(false)
 
 // end catch_enforce.h
-#include "../../../../../../../Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/include/c++/v1/memory"
-#include "../../../../../../../Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/include/c++/v1/vector"
-#include "../../../../../../../Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/include/c++/v1/cassert"
+#include <memory>
+#include <vector>
+#include <cassert>
 
-#include "../../../../../../../Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/include/c++/v1/utility"
-#include "../../../../../../../Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/include/c++/v1/exception"
+#include <utility>
+#include <exception>
 
 namespace Catch {
 
@@ -4303,7 +4303,7 @@ GeneratorWrapper<std::vector<T>> chunk(size_t size, GeneratorWrapper<T>&& genera
 
 // start catch_context.h
 
-#include "../../../../../../../Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/include/c++/v1/memory"
+#include <memory>
 
 namespace Catch {
 
@@ -4424,11 +4424,11 @@ private:
 } // end namespace Catch
 
 // end catch_option.hpp
-#include "../../../../../../../Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/include/c++/v1/chrono"
-#include "../../../../../../../Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/include/c++/v1/iosfwd"
-#include "../../../../../../../Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/include/c++/v1/string"
-#include "../../../../../../../Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/include/c++/v1/vector"
-#include "../../../../../../../Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/include/c++/v1/memory"
+#include <chrono>
+#include <iosfwd>
+#include <string>
+#include <vector>
+#include <memory>
 
 namespace Catch {
 
@@ -4504,7 +4504,7 @@ using IConfigPtr = std::shared_ptr<IConfig const>;
 // end catch_interfaces_config.h
 // start catch_random_number_generator.h
 
-#include "../../../../../../../Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/include/c++/v1/cstdint"
+#include <cstdint>
 
 namespace Catch {
 
@@ -4552,7 +4552,7 @@ private:
 } // end namespace Catch
 
 // end catch_random_number_generator.h
-#include "../../../../../../../Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/include/c++/v1/random"
+#include <random>
 
 namespace Catch {
 namespace Generators {
@@ -4714,9 +4714,9 @@ GeneratorWrapper<ResultType> from_range(Container const& cnt) {
 // in the conditionally compiled sections
 // start catch_test_case_info.h
 
-#include "../../../../../../../Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/include/c++/v1/string"
-#include "../../../../../../../Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/include/c++/v1/vector"
-#include "../../../../../../../Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/include/c++/v1/memory"
+#include <string>
+#include <vector>
+#include <memory>
 
 #ifdef __clang__
 #pragma clang diagnostic push

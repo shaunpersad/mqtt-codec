@@ -1,58 +1,42 @@
 #include "mqtt_codec.h"
 
-#include "_shared/mqtt_decode_error.h"
-#include "_shared/mqtt_header_decode.h"
-#include "string.h"
+#include <string.h>
 
 void mqtt_codec_settings_init(mqtt_codec_settings *settings) {
   memset(settings, 0, sizeof(*settings));
 }
 
-void mqtt_codec_init(mqtt_codec *codec, mqtt_codec_settings *settings, void *context) {
+void mqtt_codec_init(mqtt_codec *codec, mqtt_codec_mode mode, mqtt_codec_settings *settings, void *context) {
   memset(codec, 0, sizeof(*codec));
-  if (!settings->max_packet_size || settings->max_packet_size > MQTT_MAX_PACKET_SIZE) {
-    settings->max_packet_size = MQTT_MAX_PACKET_SIZE;
-  }
-  if (!settings->receive_maximum || settings->receive_maximum > MQTT_MAX_RECEIVE_MAXIMUM) {
-    settings->receive_maximum = MQTT_MAX_RECEIVE_MAXIMUM;
-  }
-
-  codec->encoder.send_quota = MQTT_MAX_RECEIVE_MAXIMUM;
-  codec->encoder.send_maximum = MQTT_MAX_RECEIVE_MAXIMUM;
-  codec->encoder.topic_alias_maximum = MQTT_MAX_TOPIC_ALIAS_MAXIMUM;
-  codec->encoder.maximum_packet_size = MQTT_MAX_PACKET_SIZE;
-  codec->encoder.maximum_qos = 2;
-  codec->encoder.retain_available = 1;
-  codec->encoder.wildcard_subscription_available = 1;
-  codec->encoder.subscription_identifiers_available = 1;
-  codec->encoder.shared_subscription_available = 1;
-
-  codec->decoder.state = mqtt_header_decode_first_byte;
+  codec->mode = mode;
   codec->settings = settings;
   codec->context = context;
 }
 
-mqtt_result mqtt_codec_decode(mqtt_codec *codec, mqtt_byte *data, size_t data_length) {
-  codec->decoder.data = data;
-  codec->decoder.data_parsed = 0;
-  codec->decoder.data_length = data_length;
-  mqtt_result result = MQTT_RESULT_ERROR;
-  if (!data_length) {
-    return MQTT_RESULT_CLOSE_CONNECTION;
-  }
-  for (codec->decoder.data_parsed = 0; codec->decoder.data_parsed < codec->decoder.data_length;
-       codec->decoder.data_parsed++) {
-    result = codec->decoder.state(codec, data[codec->decoder.data_parsed]);
-    if (result == MQTT_RESULT_ERROR) {
-      if (!codec->decoder.reason_code) {
-        return mqtt_decode_error(codec, "An unknown error occurred.", MQTT_REASON_CODE_UNSPECIFIED_ERROR);
-      }
-      break;
-    }
-    if ((--codec->decoder.packet.remaining_length == 0 && codec->decoder.state != mqtt_header_decode_first_byte) ||
-        (codec->decoder.state == mqtt_header_decode_first_byte && codec->decoder.packet.remaining_length > 0)) {
-      return mqtt_decode_error(codec, "Invalid or incorrect packet length.", MQTT_REASON_CODE_MALFORMED_PACKET);
-    }
-  }
-  return result;
+mqtt_result mqtt_codec_decode(mqtt_codec *codec, const mqtt_byte *data, size_t data_length) {
+  (void)data;
+  (void)data_length;
+  codec->decoder.reason_code = MQTT_REASON_CODE_IMPLEMENTATION_SPECIFIC_ERROR;
+  return MQTT_RESULT_ERROR;
+}
+
+mqtt_result mqtt_codec_encode(
+    mqtt_codec *codec, const mqtt_message *message, mqtt_byte *out, size_t capacity, size_t *length) {
+  (void)message;
+  (void)out;
+  (void)capacity;
+  *length = 0;
+  codec->encoder.reason_code = MQTT_REASON_CODE_IMPLEMENTATION_SPECIFIC_ERROR;
+  return MQTT_RESULT_ERROR;
+}
+
+mqtt_result mqtt_codec_fail(mqtt_codec *codec, mqtt_reason_code reason_code, const char *reason_string) {
+  (void)reason_string;
+  codec->decoder.reason_code = reason_code;
+  return MQTT_RESULT_ERROR;
+}
+
+mqtt_connect_return_code mqtt_reason_code_to_connect_return_code(mqtt_reason_code reason_code) {
+  (void)reason_code;
+  return MQTT_CONNECT_RETURN_CODE_SERVER_UNAVAILABLE;
 }

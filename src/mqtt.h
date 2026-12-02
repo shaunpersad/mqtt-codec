@@ -4,79 +4,71 @@
 extern "C" {
 #endif
 
-#include <stdio.h>
-#include <sys/types.h>
-
-#if defined(_WIN32) && !defined(__MINGW32__) && (!defined(_MSC_VER) || _MSC_VER < 1600) && !defined(__WINE__)
-#include <BaseTsd.h>
 #include <stddef.h>
-typedef __int8 int8_t;
-typedef unsigned __int8 uint8_t;
-typedef __int16 int16_t;
-typedef unsigned __int16 uint16_t;
-typedef __int32 int32_t;
-typedef unsigned __int32 uint32_t;
-typedef __int64 int64_t;
-typedef unsigned __int64 uint64_t;
-#else
 #include <stdint.h>
-#endif
-#ifndef MQTT_MAX_BYTE
-#define MQTT_MAX_BYTE 255
-#endif
-#ifndef MQTT_MAX_INT2
-#define MQTT_MAX_INT2 65535
-#endif
-#ifndef MQTT_MAX_INT4
-#define MQTT_MAX_INT4 4294967295
-#endif
-#ifndef MQTT_MAX_INTV
-#define MQTT_MAX_INTV 268435455
-#endif
-#ifndef MQTT_MAX_PACKET_SIZE
-#define MQTT_MAX_PACKET_SIZE (MQTT_MAX_INTV + 4 + 1) // + 4 for remaining length + 1 for type
-#endif
-#ifndef MQTT_MAX_RECEIVE_MAXIMUM
-#define MQTT_MAX_RECEIVE_MAXIMUM MQTT_MAX_INT2
-#endif
-#ifndef MQTT_MAX_TOPIC_ALIAS_MAXIMUM
-#define MQTT_MAX_TOPIC_ALIAS_MAXIMUM MQTT_MAX_INT2
-#endif
+
+#define MQTT_MAX_INT2 65535u
+#define MQTT_MAX_INT4 4294967295u
+#define MQTT_MAX_INTV 268435455u
+/* The largest packet: a fixed header byte, a 4-byte Remaining Length, and the largest Remaining Length. */
+#define MQTT_MAX_PACKET_SIZE (MQTT_MAX_INTV + 5u)
+
+#define MQTT_PROTOCOL_VERSION_3_1_1 4u
+#define MQTT_PROTOCOL_VERSION_5 5u
 
 /**
- * FUNCTION RESULTS
+ * RESULTS
+ *
+ * The public functions return MQTT_RESULT_DONE, MQTT_RESULT_ERROR, MQTT_RESULT_CLOSE_CONNECTION, or
+ * MQTT_RESULT_BUFFER_TOO_SMALL. The decoder uses MQTT_RESULT_CONTINUE and MQTT_RESULT_IGNORE internally.
  */
 typedef enum mqtt_result {
   MQTT_RESULT_CONTINUE = -2,
   MQTT_RESULT_ERROR = -1,
   MQTT_RESULT_IGNORE = 0,
   MQTT_RESULT_DONE = 1,
-  MQTT_RESULT_CLOSE_CONNECTION = 2
+  MQTT_RESULT_CLOSE_CONNECTION = 2,
+  MQTT_RESULT_BUFFER_TOO_SMALL = 3
 } mqtt_result;
 
 /**
- * BASIC TYPES
+ * DATA TYPES
  */
 typedef uint8_t mqtt_byte;
 typedef uint16_t mqtt_int2;
 typedef uint32_t mqtt_int4;
 typedef uint32_t mqtt_intv;
 typedef uint32_t mqtt_utf8_code_point;
+
+/* Binary Data: at most 65,535 bytes. */
 typedef struct {
   mqtt_int2 length;
-  mqtt_byte *data;
+  const mqtt_byte *data;
 } mqtt_binary;
+
+/* UTF-8 Encoded String: at most 65,535 bytes. */
 typedef struct {
   mqtt_int2 length;
-  mqtt_byte *data;
+  const mqtt_byte *data;
 } mqtt_utf8_string;
+
+/* A UTF-8 String Pair, used by the User Property. */
 typedef struct {
-  mqtt_utf8_string *name;
-  mqtt_utf8_string *value;
-} mqtt_utf8_string_pair;
+  mqtt_utf8_string name;
+  mqtt_utf8_string value;
+} mqtt_user_property;
+
+/* A PUBLISH or Will payload, which has no 2-byte length prefix and can be larger than 65,535 bytes. */
+typedef struct {
+  size_t length;
+  const mqtt_byte *data;
+} mqtt_payload;
 
 /**
  * REASON CODES
+ *
+ * MQTT 5.0 Reason Codes. A codec on an MQTT 3.1.1 connection reports errors with these values too.
+ * A CONNACK on an MQTT 3.1.1 connection carries a Connect Return Code (0x00 to 0x05) instead.
  */
 typedef enum mqtt_reason_code {
   MQTT_REASON_CODE_SUCCESS = 0x00u,
@@ -126,6 +118,19 @@ typedef enum mqtt_reason_code {
   MQTT_REASON_CODE_WILDCARD_SUBSCRIPTIONS_NOT_SUPPORTED = 0xA2u
 } mqtt_reason_code;
 
+/* MQTT 3.1.1 Connect Return Codes. */
+typedef enum mqtt_connect_return_code {
+  MQTT_CONNECT_RETURN_CODE_ACCEPTED = 0x00u,
+  MQTT_CONNECT_RETURN_CODE_UNACCEPTABLE_PROTOCOL_VERSION = 0x01u,
+  MQTT_CONNECT_RETURN_CODE_IDENTIFIER_REJECTED = 0x02u,
+  MQTT_CONNECT_RETURN_CODE_SERVER_UNAVAILABLE = 0x03u,
+  MQTT_CONNECT_RETURN_CODE_BAD_USERNAME_OR_PASSWORD = 0x04u,
+  MQTT_CONNECT_RETURN_CODE_NOT_AUTHORIZED = 0x05u
+} mqtt_connect_return_code;
+
+/* MQTT 3.1.1 SUBACK Return Code for a failed subscription. */
+#define MQTT_SUBACK_RETURN_CODE_FAILURE 0x80u
+
 /**
  * PROPERTY IDENTIFIERS
  */
@@ -159,6 +164,9 @@ typedef enum mqtt_property_identifier {
   MQTT_PROPERTY_IDENTIFIER_SHARED_SUBSCRIPTION_AVAILABLE = 0x2Au
 } mqtt_property_identifier;
 
+/* The bit for a property in mqtt_properties.present. */
+#define MQTT_PROPERTY(identifier) (((uint64_t)1u) << (identifier))
+
 /**
  * PACKET TYPES
  */
@@ -180,32 +188,35 @@ typedef enum mqtt_packet_type {
   MQTT_PACKET_TYPE_AUTH
 } mqtt_packet_type;
 
+typedef struct {
+  unsigned int qos : 2;
+  unsigned int no_local : 1;
+  unsigned int retain_as_published : 1;
+  unsigned int retain_handling : 2;
+} mqtt_subscription_options;
+
 /**
- * PACKETS
- */
-/**
- * Choosing not to save the spec's protocol name (MQTT),
- * since it's a constant for 3.1.1 and 5, and that's what we support.
+ * DECODED PACKETS
+ *
+ * The decoder fills these fields as it reads them. A callback can read a field after the decoder has passed it.
+ * Every field is final when the packet's end callback runs.
  */
 typedef struct {
-  uint8_t protocol_version; // saved both here and on the parser
+  mqtt_byte protocol_version;
   struct {
-    unsigned int username : 1; // renamed from spec's "user name flag"
-    unsigned int password : 1; // renamed from spec's "password flag"
+    unsigned int username : 1;
+    unsigned int password : 1;
     unsigned int will_retain : 1;
     unsigned int will_qos : 2;
-    unsigned int will : 1;  // renamed from spec's "will flag"
-    unsigned int clean : 1; // serves both 3.1.1's "clean session" and 5's "clean start"
-    unsigned int reserved : 1;
+    unsigned int will : 1;
+    unsigned int clean_start : 1; /* Clean Session in MQTT 3.1.1 */
   } flags;
   mqtt_int2 keep_alive;
 } mqtt_connect_packet;
 
 typedef struct {
-  mqtt_reason_code connect_reason_code;
-  struct {
-    unsigned int session_present : 1;
-  } flags;
+  unsigned int session_present : 1;
+  mqtt_byte reason_code; /* A Connect Return Code on an MQTT 3.1.1 connection. */
 } mqtt_connack_packet;
 
 typedef struct {
@@ -213,114 +224,234 @@ typedef struct {
     unsigned int dup : 1;
     unsigned int qos : 2;
     unsigned int retain : 1;
-  } flags; // these flags come from the fixed header, but are saved here for consistency
+  } flags;
+  mqtt_int2 packet_identifier; /* 0 for QoS 0. */
 } mqtt_publish_packet;
 
+/* PUBACK, PUBREC, PUBREL, and PUBCOMP. The Reason Code is 0x00 when the packet omits it. */
 typedef struct {
   mqtt_int2 packet_identifier;
-  mqtt_reason_code reason_code;
-} mqtt_puback_packet;
+  mqtt_byte reason_code;
+} mqtt_ack_packet;
 
+/* SUBSCRIBE, SUBACK, UNSUBSCRIBE, and UNSUBACK. */
 typedef struct {
   mqtt_int2 packet_identifier;
-  mqtt_reason_code reason_code;
-} mqtt_pubrec_packet;
+} mqtt_identified_packet;
 
+/* DISCONNECT and AUTH. The Reason Code is 0x00 when the packet omits it. */
 typedef struct {
-  mqtt_int2 packet_identifier;
-  mqtt_reason_code reason_code;
-} mqtt_pubrel_packet;
-
-typedef struct {
-  mqtt_int2 packet_identifier;
-  mqtt_reason_code reason_code;
-} mqtt_pubcomp_packet;
-
-typedef struct {
-  mqtt_int2 packet_identifier;
-} mqtt_subscribe_packet;
-
-typedef struct {
-  unsigned int retain_handling : 2;
-  unsigned int retain_as_published : 1;
-  unsigned int no_local : 1;
-  unsigned int qos : 2;
-} mqtt_subscription_options;
-
-typedef struct {
-  mqtt_int2 packet_identifier;
-} mqtt_suback_packet;
-
-typedef struct {
-  mqtt_int2 packet_identifier;
-} mqtt_unsubscribe_packet;
-
-typedef struct {
-  mqtt_int2 packet_identifier;
-} mqtt_unsuback_packet;
-
-typedef struct {
-  enum mqtt_reason_code reason_code;
-} mqtt_disconnect_packet;
-
-typedef struct {
-  enum mqtt_reason_code reason_code;
-} mqtt_auth_packet;
+  mqtt_byte reason_code;
+} mqtt_reason_packet;
 
 typedef struct {
   struct {
-    mqtt_packet_type type : 4;
-    unsigned int flags : 4;
+    mqtt_packet_type type;
+    mqtt_byte flags;
   } header;
-  mqtt_intv remaining_length;
-  mqtt_intv declared_remaining_length;
+  mqtt_intv remaining_length; /* The value from the fixed header. */
   union {
     mqtt_connect_packet connect;
     mqtt_connack_packet connack;
     mqtt_publish_packet publish;
-    mqtt_puback_packet puback;
-    mqtt_pubrec_packet pubrec;
-    mqtt_pubrel_packet pubrel;
-    mqtt_pubcomp_packet pubcomp;
-    mqtt_subscribe_packet subscribe;
-    mqtt_suback_packet suback;
-    mqtt_unsubscribe_packet unsubscribe;
-    mqtt_unsuback_packet unsuback;
-    mqtt_disconnect_packet disconnect;
-    mqtt_auth_packet auth;
+    mqtt_ack_packet puback;
+    mqtt_ack_packet pubrec;
+    mqtt_ack_packet pubrel;
+    mqtt_ack_packet pubcomp;
+    mqtt_identified_packet subscribe;
+    mqtt_identified_packet suback;
+    mqtt_identified_packet unsubscribe;
+    mqtt_identified_packet unsuback;
+    mqtt_reason_packet disconnect;
+    mqtt_reason_packet auth;
   } body;
 } mqtt_packet;
 
-enum mqtt_topic {
-  MQTT_TOPIC_SEPARATOR = 0x2F,             // "/"
-  MQTT_TOPIC_WILDCARD_SINGLE_LEVEL = 0x2B, // "+"
-  MQTT_TOPIC_WILDCARD_MULTI_LEVEL = 0x23   // "#"
-};
+/**
+ * MESSAGES TO ENCODE
+ *
+ * The caller owns every pointer in a message. The encoder reads them only during mqtt_codec_encode.
+ */
 
-enum mqtt_payload_format { MQTT_PAYLOAD_FORMAT_UNSPECIFIED = 0x0, MQTT_PAYLOAD_FORMAT_UTF8 = 0x01 };
+/**
+ * The properties of an MQTT 5.0 packet. Set the bit MQTT_PROPERTY(identifier) in `present` for each single
+ * property to encode. Subscription Identifiers and User Properties are present when their count is not 0.
+ * The encoder writes properties in increasing order of identifier, and repeated properties in array order.
+ */
+typedef struct {
+  uint64_t present;
+  mqtt_byte payload_format_indicator;
+  mqtt_int4 message_expiry_interval;
+  mqtt_utf8_string content_type;
+  mqtt_utf8_string response_topic;
+  mqtt_binary correlation_data;
+  const mqtt_intv *subscription_identifiers;
+  size_t subscription_identifiers_count;
+  mqtt_int4 session_expiry_interval;
+  mqtt_utf8_string assigned_client_identifier;
+  mqtt_int2 server_keep_alive;
+  mqtt_utf8_string authentication_method;
+  mqtt_binary authentication_data;
+  mqtt_byte request_problem_information;
+  mqtt_int4 will_delay_interval;
+  mqtt_byte request_response_information;
+  mqtt_utf8_string response_information;
+  mqtt_utf8_string server_reference;
+  mqtt_utf8_string reason_string;
+  mqtt_int2 receive_maximum;
+  mqtt_int2 topic_alias_maximum;
+  mqtt_int2 topic_alias;
+  mqtt_byte maximum_qos;
+  mqtt_byte retain_available;
+  const mqtt_user_property *user_properties;
+  size_t user_properties_count;
+  mqtt_int4 maximum_packet_size;
+  mqtt_byte wildcard_subscription_available;
+  mqtt_byte subscription_identifier_available;
+  mqtt_byte shared_subscription_available;
+} mqtt_properties;
+
+typedef struct {
+  mqtt_byte protocol_version; /* MQTT_PROTOCOL_VERSION_3_1_1 or MQTT_PROTOCOL_VERSION_5 */
+  unsigned int clean_start : 1;
+  mqtt_int2 keep_alive;
+  const mqtt_properties *properties; /* MQTT 5.0 only. NULL means no properties. */
+  mqtt_utf8_string client_identifier;
+  unsigned int will : 1;
+  unsigned int will_qos : 2;
+  unsigned int will_retain : 1;
+  const mqtt_properties *will_properties; /* MQTT 5.0 only. NULL means no properties. */
+  mqtt_utf8_string will_topic;
+  mqtt_binary will_payload;
+  unsigned int username_present : 1;
+  mqtt_utf8_string username;
+  unsigned int password_present : 1;
+  mqtt_binary password;
+} mqtt_connect_message;
+
+typedef struct {
+  unsigned int session_present : 1;
+  mqtt_byte reason_code; /* A Connect Return Code on an MQTT 3.1.1 connection. */
+  const mqtt_properties *properties;
+} mqtt_connack_message;
+
+/**
+ * Set payload.data to NULL with a non-zero payload.length to encode everything except the payload.
+ * The caller then sends payload.length bytes of payload itself, right after the encoded bytes.
+ */
+typedef struct {
+  unsigned int dup : 1;
+  unsigned int qos : 2;
+  unsigned int retain : 1;
+  mqtt_utf8_string topic_name;
+  mqtt_int2 packet_identifier; /* Ignored for QoS 0. */
+  const mqtt_properties *properties;
+  mqtt_payload payload;
+} mqtt_publish_message;
+
+/* PUBACK, PUBREC, PUBREL, and PUBCOMP. */
+typedef struct {
+  mqtt_int2 packet_identifier;
+  mqtt_byte reason_code;
+  const mqtt_properties *properties;
+} mqtt_ack_message;
+
+typedef struct {
+  mqtt_utf8_string topic_filter;
+  mqtt_subscription_options options;
+} mqtt_subscription;
+
+typedef struct {
+  mqtt_int2 packet_identifier;
+  const mqtt_properties *properties;
+  const mqtt_subscription *subscriptions;
+  size_t subscriptions_count;
+} mqtt_subscribe_message;
+
+/* SUBACK and UNSUBACK. An MQTT 3.1.1 UNSUBACK has no Reason Codes. */
+typedef struct {
+  mqtt_int2 packet_identifier;
+  const mqtt_properties *properties;
+  const mqtt_byte *reason_codes;
+  size_t reason_codes_count;
+} mqtt_suback_message;
+
+typedef struct {
+  mqtt_int2 packet_identifier;
+  const mqtt_properties *properties;
+  const mqtt_utf8_string *topic_filters;
+  size_t topic_filters_count;
+} mqtt_unsubscribe_message;
+
+/* DISCONNECT and AUTH. */
+typedef struct {
+  mqtt_byte reason_code;
+  const mqtt_properties *properties;
+} mqtt_reason_message;
+
+typedef struct {
+  mqtt_packet_type type;
+  union {
+    mqtt_connect_message connect;
+    mqtt_connack_message connack;
+    mqtt_publish_message publish;
+    mqtt_ack_message puback;
+    mqtt_ack_message pubrec;
+    mqtt_ack_message pubrel;
+    mqtt_ack_message pubcomp;
+    mqtt_subscribe_message subscribe;
+    mqtt_suback_message suback;
+    mqtt_unsubscribe_message unsubscribe;
+    mqtt_suback_message unsuback;
+    mqtt_reason_message disconnect;
+    mqtt_reason_message auth;
+  } body;
+} mqtt_message;
 
 /**
  * CODEC
  */
-
 typedef struct mqtt_codec mqtt_codec;
 typedef struct mqtt_codec_settings mqtt_codec_settings;
 
+/**
+ * Callbacks return MQTT_RESULT_DONE to continue. Any other value stops the decoder with an error.
+ * A callback can call mqtt_codec_fail first to set the Reason Code of that error.
+ *
+ * String, binary, and payload callbacks receive a field in one or more chunks. `length` is the size of this chunk.
+ * `total_length` is the size of the whole field. A field of zero length produces one call with a length of 0.
+ */
+typedef mqtt_result (*mqtt_cb)(mqtt_codec *codec);
 typedef mqtt_result (*mqtt_byte_cb)(mqtt_codec *codec, mqtt_byte value);
 typedef mqtt_result (*mqtt_int2_cb)(mqtt_codec *codec, mqtt_int2 value);
 typedef mqtt_result (*mqtt_int4_cb)(mqtt_codec *codec, mqtt_int4 value);
 typedef mqtt_result (*mqtt_intv_cb)(mqtt_codec *codec, mqtt_intv value);
-typedef mqtt_result (*mqtt_binary_cb)(mqtt_codec *codec, mqtt_byte *at, mqtt_int2 length, mqtt_int2 total_length);
-typedef mqtt_result (*mqtt_utf8_string_cb)(mqtt_codec *codec, mqtt_byte *at, mqtt_int2 length, mqtt_int2 total_length);
-typedef mqtt_result (*mqtt_cb)(mqtt_codec *codec);
+typedef mqtt_result (*mqtt_binary_cb)(
+    mqtt_codec *codec, const mqtt_byte *at, mqtt_int2 length, mqtt_int2 total_length);
+typedef mqtt_result (*mqtt_utf8_string_cb)(
+    mqtt_codec *codec, const mqtt_byte *at, mqtt_int2 length, mqtt_int2 total_length);
+typedef mqtt_result (*mqtt_payload_cb)(mqtt_codec *codec, const mqtt_byte *at, size_t length, size_t total_length);
 typedef mqtt_result (*mqtt_subscription_options_cb)(mqtt_codec *codec, mqtt_subscription_options options);
 typedef mqtt_result (*mqtt_decoder_state)(mqtt_codec *codec, mqtt_byte byte);
 
+/**
+ * Every callback is optional.
+ *
+ * Each packet type has a begin callback and an end callback. The begin callback runs after the decoder reads the
+ * fixed header. The end callback runs after the decoder reads the last byte of the packet. A properties_begin
+ * callback runs when the packet contains a Property Length, and receives that length. The property callbacks
+ * between it and the next field belong to that property list.
+ */
 struct mqtt_codec_settings {
 
-  mqtt_int4 max_packet_size;
-  mqtt_int2 receive_maximum;
-  mqtt_int2 keep_alive;
+  /* The largest packet this codec accepts, in bytes. 0 means MQTT_MAX_PACKET_SIZE. */
+  mqtt_int4 maximum_packet_size;
+
+  /* Treat control characters and non-characters in UTF-8 strings as a Malformed Packet. */
+  unsigned int reject_utf8_control_characters : 1;
+
+  /* Treat a payload that is not valid UTF-8 as an error when its Payload Format Indicator is 1. */
+  unsigned int validate_utf8_payloads : 1;
 
   mqtt_byte_cb on_property_payload_format_indicator;
   mqtt_int4_cb on_property_message_expiry_interval;
@@ -353,12 +484,12 @@ struct mqtt_codec_settings {
 
   mqtt_cb on_connect_begin;
   mqtt_intv_cb on_connect_properties_begin;
-  mqtt_utf8_string_cb on_connect_payload_client_identifier;
-  mqtt_intv_cb on_connect_payload_will_properties_begin;
-  mqtt_utf8_string_cb on_connect_payload_will_topic;
-  mqtt_binary_cb on_connect_payload_will_payload;
-  mqtt_utf8_string_cb on_connect_payload_username;
-  mqtt_binary_cb on_connect_payload_password;
+  mqtt_utf8_string_cb on_connect_client_identifier;
+  mqtt_intv_cb on_connect_will_properties_begin;
+  mqtt_utf8_string_cb on_connect_will_topic;
+  mqtt_binary_cb on_connect_will_payload;
+  mqtt_utf8_string_cb on_connect_username;
+  mqtt_binary_cb on_connect_password;
   mqtt_cb on_connect_end;
 
   mqtt_cb on_connack_begin;
@@ -367,9 +498,8 @@ struct mqtt_codec_settings {
 
   mqtt_cb on_publish_begin;
   mqtt_utf8_string_cb on_publish_topic_name;
-  mqtt_int2_cb on_publish_packet_identifier;
   mqtt_intv_cb on_publish_properties_begin;
-  mqtt_binary_cb on_publish_payload;
+  mqtt_payload_cb on_publish_payload;
   mqtt_cb on_publish_end;
 
   mqtt_cb on_puback_begin;
@@ -421,217 +551,125 @@ struct mqtt_codec_settings {
   mqtt_cb on_auth_end;
 };
 
-typedef enum mqtt_codec_mode {
-  MQTT_CODEC_MODE_SERVER,
-  MQTT_CODEC_MODE_CLIENT
-} mqtt_codec_mode;
+typedef enum mqtt_codec_mode { MQTT_CODEC_MODE_SERVER, MQTT_CODEC_MODE_CLIENT } mqtt_codec_mode;
 
-typedef enum mqtt_codec_auth_state {
-  MQTT_CODEC_AUTH_STATE_DISCONNECTED,
-  MQTT_CODEC_AUTH_STATE_CLIENT_SENT_BASIC_CONNECT,
-  MQTT_CODEC_AUTH_STATE_CLIENT_SENT_ENHANCED_CONNECT,
-  MQTT_CODEC_AUTH_STATE_CLIENT_CONNECTED,
-  MQTT_CODEC_AUTH_STATE_SERVER_RECEIVED_BASIC_CONNECT,
-  MQTT_CODEC_AUTH_STATE_SERVER_RECEIVED_ENHANCED_CONNECT,
-  MQTT_CODEC_AUTH_STATE_SERVER_CONNECTED,
-} mqtt_codec_auth_state;
+/**
+ * The connection state. Each codec tracks its own side of one Network Connection.
+ */
+typedef enum mqtt_codec_connection_state {
+  /* A client has not sent CONNECT. A server has not received CONNECT. */
+  MQTT_CODEC_CONNECTION_STATE_NEW,
+  /* A client sent CONNECT and waits for CONNACK. A server received CONNECT and has not sent CONNACK. */
+  MQTT_CODEC_CONNECTION_STATE_CONNECTING,
+  /* CONNACK with a Reason Code of 0x00 passed between the two sides. */
+  MQTT_CODEC_CONNECTION_STATE_CONNECTED,
+  /* The connection must close: a DISCONNECT passed, a CONNACK refused the connection, or the decoder failed. */
+  MQTT_CODEC_CONNECTION_STATE_CLOSED
+} mqtt_codec_connection_state;
 
+/**
+ * Limits and capabilities that one side announces. The codec keeps one copy for each direction.
+ */
+typedef struct {
+  mqtt_int2 receive_maximum;
+  mqtt_int4 maximum_packet_size;
+  mqtt_int2 topic_alias_maximum;
+  mqtt_byte maximum_qos;
+  unsigned int retain_available : 1;
+  unsigned int wildcard_subscription_available : 1;
+  unsigned int subscription_identifiers_available : 1;
+  unsigned int shared_subscription_available : 1;
+} mqtt_codec_limits;
+
+/**
+ * The caller allocates this struct and must not read or change fields marked private.
+ */
 struct mqtt_codec {
+  /* Public, read only. */
   mqtt_codec_mode mode;
-  mqtt_codec_auth_state auth_state;
-  uint8_t protocol_version : 4;
+  mqtt_codec_connection_state connection_state;
+  mqtt_byte protocol_version; /* 0 until a CONNECT passes. */
   mqtt_codec_settings *settings;
   void *context;
-  struct {
 
-    // error reporting
+  /* Public, read only. The limits that this side announced, which the decoder enforces. */
+  mqtt_codec_limits local_limits;
+  /* Public, read only. The limits that the peer announced, which the encoder enforces. */
+  mqtt_codec_limits peer_limits;
+  /* Public, read only. QoS 1 and QoS 2 PUBLISH packets this side can still send before an acknowledgement. */
+  mqtt_int2 send_quota;
+
+  /* Private. Connection details that later packets depend on. */
+  struct {
+    unsigned int enhanced_authentication : 1;
+    unsigned int request_problem_information : 1;
+    unsigned int request_response_information : 1;
+    unsigned int connect_session_expiry_zero : 1;
+    mqtt_int2 authentication_method_length;
+    uint64_t authentication_method_hash;
+  } session;
+
+  struct {
+    /* Public, read only. The error after mqtt_codec_decode returns MQTT_RESULT_ERROR. */
     mqtt_reason_code reason_code;
     mqtt_utf8_string reason_string;
 
-    // decoder state
-    mqtt_decoder_state state;
-    mqtt_byte *data;
-    size_t data_parsed;
-    size_t data_length;
+    /* Public, read only. The packet that the decoder is reading. */
     mqtt_packet packet;
-    mqtt_int2 packets_received;
 
-    // intv state
+    /* Public, read only. The bytes of the last input that the decoder consumed. */
+    size_t data_parsed;
+
+    /* Private. */
+    mqtt_decoder_state state;
+    const mqtt_byte *data;
+    size_t data_length;
+    mqtt_intv bytes_remaining;
+    mqtt_int2 inbound_quota_used;
+    mqtt_result stop_result;
+
     mqtt_intv intv_value;
     uint8_t intv_length;
-
-    // int2 state
     mqtt_int2 int2_value;
     uint8_t int2_length;
-
-    // int4 state
     mqtt_int4 int4_value;
     uint8_t int4_length;
 
-    // binary state
-    mqtt_int2 binary_length;
-    mqtt_int2 binary_total_size;
-    uint8_t binary_total_size_length;
-    size_t binary_start_index;
-    unsigned int binary_start_index_set : 1;
+    mqtt_int2 field_length;
+    mqtt_int2 field_read;
+    uint8_t field_length_bytes;
+    size_t chunk_start;
+    unsigned int chunk_started : 1;
+    size_t payload_length;
+    size_t payload_read;
 
-    // utf8 string state
     uint32_t utf8_state;
     mqtt_utf8_code_point utf8_code_point;
-    mqtt_utf8_code_point last_utf8_code_point;
+    mqtt_utf8_code_point previous_code_point;
+    unsigned int validate_payload_utf8 : 1;
 
-    // utf8 string pair state
-    size_t utf8_string_pair_length;
+    unsigned int topic_name_empty : 1;
+    unsigned int string_pair_value : 1;
+    uint8_t topic_filter_position;
+    unsigned int shared_subscription : 1;
+    unsigned int shared_subscription_prefix : 1;
+    unsigned int share_name_done : 1;
+    unsigned int wildcard_subscription : 1;
+    uint32_t items;
 
-    // properties state
     mqtt_intv current_property;
     mqtt_intv properties_length;
     uint64_t seen_properties;
     uint64_t allowed_properties;
-
-    // subscription state
-    unsigned int shared_subscription : 1;
-
+    uint64_t authentication_method_hash;
   } decoder;
 
   struct {
-    mqtt_int2 send_quota;
-    mqtt_int2 send_maximum;
-    mqtt_int4 maximum_packet_size;
-    mqtt_int2 topic_alias_maximum;
-    mqtt_byte maximum_qos : 2;
-    unsigned int retain_available : 1;
-    unsigned int wildcard_subscription_available : 1;
-    unsigned int subscription_identifiers_available : 1;
-    unsigned int shared_subscription_available : 1;
+    /* Public, read only. The error after mqtt_codec_encode returns MQTT_RESULT_ERROR. */
+    mqtt_reason_code reason_code;
+    mqtt_utf8_string reason_string;
   } encoder;
 };
-
-/**
- * Constants
- */
-
-static const uint64_t MQTT_PROPERTIES_FLAG = 1u;
-static const uint64_t MQTT_AUTH_PROPERTIES =
-    (MQTT_PROPERTIES_FLAG << (uint64_t)MQTT_PROPERTY_IDENTIFIER_AUTHENTICATION_METHOD) |
-    (MQTT_PROPERTIES_FLAG << (uint64_t)MQTT_PROPERTY_IDENTIFIER_AUTHENTICATION_DATA) |
-    (MQTT_PROPERTIES_FLAG << (uint64_t)MQTT_PROPERTY_IDENTIFIER_REASON_STRING) |
-    (MQTT_PROPERTIES_FLAG << (uint64_t)MQTT_PROPERTY_IDENTIFIER_USER_PROPERTY);
-static const uint64_t MQTT_CONNACK_PROPERTIES =
-    (MQTT_PROPERTIES_FLAG << (uint64_t)MQTT_PROPERTY_IDENTIFIER_SESSION_EXPIRY_INTERVAL) |
-    (MQTT_PROPERTIES_FLAG << (uint64_t)MQTT_PROPERTY_IDENTIFIER_RECEIVE_MAXIMUM) |
-    (MQTT_PROPERTIES_FLAG << (uint64_t)MQTT_PROPERTY_IDENTIFIER_MAXIMUM_QOS) |
-    (MQTT_PROPERTIES_FLAG << (uint64_t)MQTT_PROPERTY_IDENTIFIER_RETAIN_AVAILABLE) |
-    (MQTT_PROPERTIES_FLAG << (uint64_t)MQTT_PROPERTY_IDENTIFIER_MAXIMUM_PACKET_SIZE) |
-    (MQTT_PROPERTIES_FLAG << (uint64_t)MQTT_PROPERTY_IDENTIFIER_ASSIGNED_CLIENT_IDENTIFIER) |
-    (MQTT_PROPERTIES_FLAG << (uint64_t)MQTT_PROPERTY_IDENTIFIER_TOPIC_ALIAS_MAXIMUM) |
-    (MQTT_PROPERTIES_FLAG << (uint64_t)MQTT_PROPERTY_IDENTIFIER_REASON_STRING) |
-    (MQTT_PROPERTIES_FLAG << (uint64_t)MQTT_PROPERTY_IDENTIFIER_USER_PROPERTY) |
-    (MQTT_PROPERTIES_FLAG << (uint64_t)MQTT_PROPERTY_IDENTIFIER_WILDCARD_SUBSCRIPTION_AVAILABLE) |
-    (MQTT_PROPERTIES_FLAG << (uint64_t)MQTT_PROPERTY_IDENTIFIER_SUBSCRIPTION_IDENTIFIER_AVAILABLE) |
-    (MQTT_PROPERTIES_FLAG << (uint64_t)MQTT_PROPERTY_IDENTIFIER_SHARED_SUBSCRIPTION_AVAILABLE) |
-    (MQTT_PROPERTIES_FLAG << (uint64_t)MQTT_PROPERTY_IDENTIFIER_SERVER_KEEP_ALIVE) |
-    (MQTT_PROPERTIES_FLAG << (uint64_t)MQTT_PROPERTY_IDENTIFIER_RESPONSE_INFORMATION) |
-    (MQTT_PROPERTIES_FLAG << (uint64_t)MQTT_PROPERTY_IDENTIFIER_SERVER_REFERENCE) |
-    (MQTT_PROPERTIES_FLAG << (uint64_t)MQTT_PROPERTY_IDENTIFIER_AUTHENTICATION_METHOD) |
-    (MQTT_PROPERTIES_FLAG << (uint64_t)MQTT_PROPERTY_IDENTIFIER_AUTHENTICATION_DATA);
-
-static const uint64_t MQTT_CONNECT_PROPERTIES =
-    (MQTT_PROPERTIES_FLAG << (uint64_t)MQTT_PROPERTY_IDENTIFIER_SESSION_EXPIRY_INTERVAL) |
-    (MQTT_PROPERTIES_FLAG << (uint64_t)MQTT_PROPERTY_IDENTIFIER_AUTHENTICATION_METHOD) |
-    (MQTT_PROPERTIES_FLAG << (uint64_t)MQTT_PROPERTY_IDENTIFIER_AUTHENTICATION_DATA) |
-    (MQTT_PROPERTIES_FLAG << (uint64_t)MQTT_PROPERTY_IDENTIFIER_REQUEST_PROBLEM_INFORMATION) |
-    (MQTT_PROPERTIES_FLAG << (uint64_t)MQTT_PROPERTY_IDENTIFIER_REQUEST_RESPONSE_INFORMATION) |
-    (MQTT_PROPERTIES_FLAG << (uint64_t)MQTT_PROPERTY_IDENTIFIER_RECEIVE_MAXIMUM) |
-    (MQTT_PROPERTIES_FLAG << (uint64_t)MQTT_PROPERTY_IDENTIFIER_TOPIC_ALIAS_MAXIMUM) |
-    (MQTT_PROPERTIES_FLAG << (uint64_t)MQTT_PROPERTY_IDENTIFIER_USER_PROPERTY) |
-    (MQTT_PROPERTIES_FLAG << (uint64_t)MQTT_PROPERTY_IDENTIFIER_MAXIMUM_PACKET_SIZE);
-
-static const uint64_t MQTT_CONNECT_WILL_PROPERTIES =
-    (MQTT_PROPERTIES_FLAG << (uint64_t)MQTT_PROPERTY_IDENTIFIER_PAYLOAD_FORMAT_INDICATOR) |
-    (MQTT_PROPERTIES_FLAG << (uint64_t)MQTT_PROPERTY_IDENTIFIER_MESSAGE_EXPIRY_INTERVAL) |
-    (MQTT_PROPERTIES_FLAG << (uint64_t)MQTT_PROPERTY_IDENTIFIER_CONTENT_TYPE) |
-    (MQTT_PROPERTIES_FLAG << (uint64_t)MQTT_PROPERTY_IDENTIFIER_RESPONSE_TOPIC) |
-    (MQTT_PROPERTIES_FLAG << (uint64_t)MQTT_PROPERTY_IDENTIFIER_CORRELATION_DATA) |
-    (MQTT_PROPERTIES_FLAG << (uint64_t)MQTT_PROPERTY_IDENTIFIER_WILL_DELAY_INTERVAL) |
-    (MQTT_PROPERTIES_FLAG << (uint64_t)MQTT_PROPERTY_IDENTIFIER_USER_PROPERTY);
-
-static const uint64_t MQTT_DISCONNECT_PROPERTIES =
-    (MQTT_PROPERTIES_FLAG << (uint64_t)MQTT_PROPERTY_IDENTIFIER_SESSION_EXPIRY_INTERVAL) |
-    (MQTT_PROPERTIES_FLAG << (uint64_t)MQTT_PROPERTY_IDENTIFIER_REASON_STRING) |
-    (MQTT_PROPERTIES_FLAG << (uint64_t)MQTT_PROPERTY_IDENTIFIER_USER_PROPERTY) |
-    (MQTT_PROPERTIES_FLAG << (uint64_t)MQTT_PROPERTY_IDENTIFIER_SERVER_REFERENCE);
-
-static const uint64_t MQTT_PUBACK_PROPERTIES =
-    (MQTT_PROPERTIES_FLAG << (uint64_t)MQTT_PROPERTY_IDENTIFIER_REASON_STRING) |
-    (MQTT_PROPERTIES_FLAG << (uint64_t)MQTT_PROPERTY_IDENTIFIER_USER_PROPERTY);
-
-static const uint64_t MQTT_PUBCOMP_PROPERTIES =
-    (MQTT_PROPERTIES_FLAG << (uint64_t)MQTT_PROPERTY_IDENTIFIER_REASON_STRING) |
-    (MQTT_PROPERTIES_FLAG << (uint64_t)MQTT_PROPERTY_IDENTIFIER_USER_PROPERTY);
-
-static const uint64_t MQTT_PUBLISH_PROPERTIES =
-    (MQTT_PROPERTIES_FLAG << (uint64_t)MQTT_PROPERTY_IDENTIFIER_PAYLOAD_FORMAT_INDICATOR) |
-    (MQTT_PROPERTIES_FLAG << (uint64_t)MQTT_PROPERTY_IDENTIFIER_MESSAGE_EXPIRY_INTERVAL) |
-    (MQTT_PROPERTIES_FLAG << (uint64_t)MQTT_PROPERTY_IDENTIFIER_TOPIC_ALIAS) |
-    (MQTT_PROPERTIES_FLAG << (uint64_t)MQTT_PROPERTY_IDENTIFIER_RESPONSE_TOPIC) |
-    (MQTT_PROPERTIES_FLAG << (uint64_t)MQTT_PROPERTY_IDENTIFIER_CORRELATION_DATA) |
-    (MQTT_PROPERTIES_FLAG << (uint64_t)MQTT_PROPERTY_IDENTIFIER_USER_PROPERTY) |
-    (MQTT_PROPERTIES_FLAG << (uint64_t)MQTT_PROPERTY_IDENTIFIER_SUBSCRIPTION_IDENTIFIER) |
-    (MQTT_PROPERTIES_FLAG << (uint64_t)MQTT_PROPERTY_IDENTIFIER_CONTENT_TYPE);
-
-static const uint64_t MQTT_PUBREC_PROPERTIES =
-    (MQTT_PROPERTIES_FLAG << (uint64_t)MQTT_PROPERTY_IDENTIFIER_REASON_STRING) |
-    (MQTT_PROPERTIES_FLAG << (uint64_t)MQTT_PROPERTY_IDENTIFIER_USER_PROPERTY);
-
-static const uint64_t MQTT_PUBREL_PROPERTIES =
-    (MQTT_PROPERTIES_FLAG << (uint64_t)MQTT_PROPERTY_IDENTIFIER_REASON_STRING) |
-    (MQTT_PROPERTIES_FLAG << (uint64_t)MQTT_PROPERTY_IDENTIFIER_USER_PROPERTY);
-
-static const uint64_t MQTT_SUBACK_PROPERTIES =
-    (MQTT_PROPERTIES_FLAG << (uint64_t)MQTT_PROPERTY_IDENTIFIER_REASON_STRING) |
-    (MQTT_PROPERTIES_FLAG << (uint64_t)MQTT_PROPERTY_IDENTIFIER_USER_PROPERTY);
-
-static const uint64_t MQTT_SUBSCRIBE_PROPERTIES =
-    (MQTT_PROPERTIES_FLAG << (uint64_t)MQTT_PROPERTY_IDENTIFIER_SUBSCRIPTION_IDENTIFIER) |
-    (MQTT_PROPERTIES_FLAG << (uint64_t)MQTT_PROPERTY_IDENTIFIER_USER_PROPERTY);
-
-static const uint64_t MQTT_UNSUBACK_PROPERTIES =
-    (MQTT_PROPERTIES_FLAG << (uint64_t)MQTT_PROPERTY_IDENTIFIER_REASON_STRING) |
-    (MQTT_PROPERTIES_FLAG << (uint64_t)MQTT_PROPERTY_IDENTIFIER_USER_PROPERTY);
-
-static const uint64_t MQTT_UNSUBSCRIBE_PROPERTIES = MQTT_PROPERTIES_FLAG
-                                                    << (uint64_t)MQTT_PROPERTY_IDENTIFIER_USER_PROPERTY;
-
-static const char *MQTT_REASON_BAD_HEADER_FLAGS = "Invalid header flags found.";
-static const char *MQTT_REASON_BAD_PACKET_TYPE = "Unrecognized packet type.";
-static const char *MQTT_REASON_BAD_PACKET_LENGTH = "Invalid or incorrect packet length.";
-static const char *MQTT_REASON_BAD_PROTOCOL_NAME = "Unsupported protocol name found.";
-static const char *MQTT_REASON_BAD_PROTOCOL_VERSION = "Unsupported protocol version found.";
-static const char *MQTT_REASON_BAD_REASON_CODE = "Invalid reason code found.";
-static const char *MQTT_REASON_BAD_WILL_FLAGS = "Invalid will flags found.";
-static const char *MQTT_REASON_BAD_KEEP_ALIVE = "Could not decode keep alive value.";
-static const char *MQTT_REASON_BAD_PACKET_IDENTIFIER = "Could not decode packet identifier value.";
-static const char *MQTT_REASON_BAD_SUBSCRIPTION_OPTIONS = "Invalid subscription options found.";
-static const char *MQTT_REASON_BAD_PROPERTIES_LENGTH = "Invalid or incorrect properties length.";
-static const char *MQTT_REASON_BAD_VALUE = "Value does not meet the expected constraints.";
-static const char *MQTT_REASON_MISSING_TOPIC_FILTER = "At least one topic filter is required.";
-static const char *MQTT_REASON_MISSING_PROPERTIES = "Properties length cannot be zero.";
-static const char *MQTT_REASON_MISSING_REASON_CODE = "At least one reason code is required.";
-static const char *MQTT_REASON_PROPERTY_NOT_ALLOWED = "A property was found that is not allowed in this packet type.";
-static const char *MQTT_REASON_PROPERTY_NOT_REPEATABLE = "An illegally repeating property was found.";
-static const char *MQTT_REASON_TOO_MANY_PACKETS = "The Receive Maximum was exceeded.";
-static const char *MQTT_REASON_PACKET_TOO_LARGE = "Packet is too large.";
-static const char *MQTT_REASON_CONNECT_ALREADY_RECEIVED = "Already received a connect packet.";
-static const char *MQTT_REASON_CONNECT_NOT_ALLOWED = "Clients cannot receive connect packets.";
-static const char *MQTT_REASON_CONNACK_ALREADY_RECEIVED = "Already received a connack packet.";
-static const char *MQTT_REASON_CONNACK_NOT_ALLOWED = "Servers cannot receive connack packets.";
-static const char *MQTT_REASON_CONNECT_NOT_SENT = "Connect packet must be sent first.";
-static const char *MQTT_REASON_CONNACK_NOT_SENT = "Connack packet must be sent first.";
-static const char *MQTT_REASON_DISCONNECT_WITHOUT_CONNECT = "A disconnect packet was received without a successful connection.";
-static const char *MQTT_REASON_RESERVED_FLAG_SET = "Reserved flags cannot be set.";
-static const char *MQTT_REASON_NO_AUTHENTICATION_METHOD = "No Authentication Method property was found.";
-static const char *MQTT_REASON_CALLBACK_ERROR = "The server encountered an error while parsing.";
 
 #ifdef __cplusplus
 }
