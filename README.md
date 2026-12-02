@@ -10,7 +10,7 @@ The project is under active development and has no release yet. The public API c
 
 These rules guide every design decision. A change that breaks one of them needs a strong reason.
 
-1. **Stream byte by byte.** The decoder is a state machine that consumes one byte at a time. Input can arrive in chunks of any size, split at any byte. The decoder produces the same callbacks for every split of the same bytes. The decoder never buffers a whole packet.
+1. **Stream byte by byte.** The decoder is a state machine that consumes one byte at a time. Input can arrive in chunks of any size, split at any byte. The decoder never buffers a whole packet. For valid input, the decoder produces the same callbacks for every split of the same bytes. A field that breaks a rule can differ: a split can deliver the chunks before the bad byte, which one call would not deliver. So act on a field only after its chunks reach `total_length`.
 
 2. **Allocate nothing, copy nothing.** The caller owns all memory. The codec struct holds all decoder and encoder state. The decoder passes the caller pointers into the caller's own input buffer. The encoder writes into a buffer that the caller supplies. A PUBLISH payload can stay outside that buffer, so the caller can send a large payload without a copy.
 
@@ -122,7 +122,7 @@ Pass the bytes as they arrive from the network, in chunks of any size. The decod
 ```c
 mqtt_result result = mqtt_codec_decode(&codec, buffer, received);
 if (result == MQTT_RESULT_CLOSE_CONNECTION) {
-  /* A DISCONNECT, or a CONNACK that refused the connection. The bytes after it do not count. */
+  /* A DISCONNECT, or a CONNACK that refused the connection, from the peer or from a callback. */
   close_connection();
 } else if (result == MQTT_RESULT_ERROR) {
   /* codec.decoder.reason_code and codec.decoder.reason_string describe the error. */
@@ -134,7 +134,13 @@ if (result == MQTT_RESULT_CLOSE_CONNECTION) {
 }
 ```
 
-After an error or a close, every later call returns the same result. The error reply is the one packet that the encoder still accepts. It is a CONNACK when a server has not sent its CONNACK, and otherwise an MQTT 5.0 DISCONNECT. On MQTT 3.1.1 after the CONNACK, the protocol has no reply, and `mqtt_codec_error_reply` returns 0.
+After an error or a close, every later call returns the same result. The error reply is the one packet that the encoder still accepts. It is a CONNACK when a server has not sent its CONNACK, and otherwise an MQTT 5.0 DISCONNECT. `mqtt_codec_error_reply` returns 0 when there is no reply:
+
+- On MQTT 3.1.1, a CONNACK exists only for an unsupported Protocol Level, a rejected Client Identifier, or an error from a callback. After the CONNACK, MQTT 3.1.1 has no reply.
+- The reply is larger than the peer's Maximum Packet Size.
+- A callback already encoded a DISCONNECT or a CONNACK that refuses.
+
+The codec applies each packet to its state before the end callback runs. So `on_connect_end` can encode the CONNACK, and `on_connack_end` sees the send quota from the CONNACK.
 
 ### Encode
 

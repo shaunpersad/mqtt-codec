@@ -421,6 +421,11 @@ typedef struct mqtt_codec_settings mqtt_codec_settings;
  *
  * String, binary, and payload callbacks receive a field in one or more chunks. `length` is the size of this chunk.
  * `total_length` is the size of the whole field. A field of zero length produces one call with a length of 0.
+ * The decoder checks each chunk before it delivers it. When the input arrives in parts, a chunk can arrive before a
+ * later byte of the same field fails a check. Act on a field only after its chunks add up to `total_length`.
+ *
+ * A callback can encode a packet with mqtt_codec_encode. When that packet closes the connection (a DISCONNECT, or a
+ * CONNACK that refuses), the decoder stops after the callback and returns MQTT_RESULT_CLOSE_CONNECTION.
  */
 typedef mqtt_result (*mqtt_cb)(mqtt_codec *codec);
 typedef mqtt_result (*mqtt_byte_cb)(mqtt_codec *codec, mqtt_byte value);
@@ -440,6 +445,12 @@ typedef mqtt_result (*mqtt_subscription_options_cb)(mqtt_codec *codec, mqtt_subs
  * fixed header. The end callback runs after the decoder reads the last byte of the packet. A properties_begin
  * callback runs when the packet contains a Property Length, and receives that length. The property callbacks
  * between it and the next field belong to that property list.
+ *
+ * The codec applies a packet to its state before the end callback runs:
+ * - After a CONNECT, the state is CONNECTING and codec.protocol_version is set.
+ * - After a CONNACK, the state is CONNECTED, or CLOSED for a refusal. send_quota uses the new Receive Maximum.
+ * - After a PUBACK, a PUBCOMP, or a PUBREC that ends a flow, send_quota includes the released slot.
+ * - After a DISCONNECT, the state is CLOSED.
  */
 struct mqtt_codec_settings {
 
@@ -644,6 +655,8 @@ struct mqtt_codec {
     unsigned int in_body : 1;
     unsigned int in_properties : 1;
     unsigned int fail_called : 1;
+    unsigned int callback_failed : 1;
+    unsigned int padded_length : 1;
     unsigned int field_started : 1;
     unsigned int payload_started : 1;
     unsigned int saw_authentication_method : 1;

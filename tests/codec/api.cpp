@@ -72,6 +72,61 @@ mqtt_result fail_on_first_chunk(mqtt_codec *codec, const mqtt_byte *at, mqtt_int
   return MQTT_RESULT_ERROR;
 }
 
+mqtt_reason_code g_fail_code = MQTT_REASON_CODE_UNSPECIFIED_ERROR;
+
+mqtt_result fail_with_configured_code(mqtt_codec *codec) {
+  return mqtt_codec_fail(codec, g_fail_code, "test");
+}
+
+/* What a callback saw in the codec when it ran. */
+mqtt_codec_connection_state g_state = MQTT_CODEC_CONNECTION_STATE_NEW;
+mqtt_byte g_protocol_version = 0;
+mqtt_int2 g_send_quota = 0;
+
+mqtt_result record_state(mqtt_codec *codec) {
+  g_state = codec->connection_state;
+  g_protocol_version = codec->protocol_version;
+  g_send_quota = codec->send_quota;
+  return MQTT_RESULT_DONE;
+}
+
+/* The result of the last encode in a callback. */
+mqtt_result g_encode_result = MQTT_RESULT_DONE;
+
+void encode_in_callback(mqtt_codec *codec, const mqtt_message &message) {
+  mqtt_byte out[16];
+  size_t length = 0;
+  g_encode_result = mqtt_codec_encode(codec, &message, out, sizeof out, &length);
+}
+
+mqtt_message server_shutting_down() {
+  mqtt_reason_message disconnect{};
+  disconnect.reason_code = MQTT_REASON_CODE_SERVER_SHUTTING_DOWN;
+  return message_of(MQTT_PACKET_TYPE_DISCONNECT, disconnect);
+}
+
+mqtt_result encode_disconnect(mqtt_codec *codec) {
+  encode_in_callback(codec, server_shutting_down());
+  return MQTT_RESULT_DONE;
+}
+
+mqtt_result encode_disconnect_on_chunk(mqtt_codec *codec, const mqtt_byte *at, mqtt_int2 length, mqtt_int2 total) {
+  (void)at;
+  (void)length;
+  (void)total;
+  return encode_disconnect(codec);
+}
+
+mqtt_result encode_disconnect_then_fail(mqtt_codec *codec) {
+  encode_in_callback(codec, server_shutting_down());
+  return MQTT_RESULT_ERROR;
+}
+
+mqtt_result encode_connack(mqtt_codec *codec) {
+  encode_in_callback(codec, message_of(connack_message()));
+  return MQTT_RESULT_DONE;
+}
+
 std::string reason_string(const mqtt_utf8_string &reason) {
   return reason.data ? std::string(reinterpret_cast<const char *>(reason.data), reason.length) : std::string();
 }
@@ -415,6 +470,160 @@ TEST_CASE("codec: a callback that fails on a whole string reports the last byte 
   REQUIRE(result.events == Events{ "connect_begin", "connect_properties_begin length=0", "client_identifier=\"client\"" });
 }
 
+TEST_CASE("codec: mqtt_codec_fail stores Reason Code 0x80 for a code below 0x80", "[codec][api][decoder]") {
+  g_fail_code = static_cast<mqtt_reason_code>(GENERATE(0x00, 0x01, 0x7F));
+  EndpointPtr server = connected_server(5, [](mqtt_codec_settings &s) {
+    s.on_pingreq = fail_with_configured_code;
+  });
+  Bytes bytes = hex("c0 00");
+
+  mqtt_result result = mqtt_codec_decode(&server->codec, bytes.data(), bytes.size());
+
+  INFO("mqtt_codec_fail with " << reason_hex(g_fail_code));
+  REQUIRE(result == MQTT_RESULT_ERROR);
+  REQUIRE(server->codec.decoder.reason_code == MQTT_REASON_CODE_UNSPECIFIED_ERROR);
+}
+
+TEST_CASE("codec: a callback that encodes a DISCONNECT stops the decoder after that callback", "[codec][api][decoder]") {
+  g_encode_result = MQTT_RESULT_ERROR;
+  EndpointPtr server = connected_server(5, [](mqtt_codec_settings &s) {
+    s.on_publish_end = encode_disconnect;
+  });
+  Bytes two = hex("30 05 00 01 74 00 78") + hex("30 05 00 01 74 00 79");
+  mqtt_message reply{};
+
+  mqtt_result result = mqtt_codec_decode(&server->codec, two.data(), two.size());
+
+  REQUIRE(g_encode_result == MQTT_RESULT_DONE);
+  REQUIRE(result == MQTT_RESULT_CLOSE_CONNECTION);
+  REQUIRE(server->codec.decoder.data_parsed == 7);
+  REQUIRE(server->recorder.events ==
+          Events{ "publish_begin", "topic_name=\"t\"", "publish_properties_begin length=0", "payload=\"x\"" });
+  REQUIRE(server->codec.connection_state == MQTT_CODEC_CONNECTION_STATE_CLOSED);
+  REQUIRE(mqtt_codec_error_reply(&server->codec, &reply) == 0);
+}
+
+TEST_CASE("codec: a callback that encodes a DISCONNECT inside a packet stops the decoder after the byte it read last",
+    "[codec][api][decoder]") {
+  g_encode_result = MQTT_RESULT_ERROR;
+  EndpointPtr server = connected_server(5, [](mqtt_codec_settings &s) {
+    s.on_publish_topic_name = encode_disconnect_on_chunk;
+  });
+  Bytes bytes = hex("30 05 00 01 74 00 78");
+
+  mqtt_result result = mqtt_codec_decode(&server->codec, bytes.data(), bytes.size());
+
+  REQUIRE(g_encode_result == MQTT_RESULT_DONE);
+  REQUIRE(result == MQTT_RESULT_CLOSE_CONNECTION);
+  REQUIRE(server->codec.decoder.data_parsed == 5);
+  REQUIRE(server->recorder.events == Events{ "publish_begin" });
+}
+
+TEST_CASE("codec: a callback that encodes a DISCONNECT and then fails leaves no error reply", "[codec][api][decoder]") {
+  g_encode_result = MQTT_RESULT_ERROR;
+  EndpointPtr server = connected_server(5, [](mqtt_codec_settings &s) {
+    s.on_pingreq = encode_disconnect_then_fail;
+  });
+  Bytes bytes = hex("c0 00");
+  mqtt_message reply{};
+
+  mqtt_result result = mqtt_codec_decode(&server->codec, bytes.data(), bytes.size());
+
+  REQUIRE(g_encode_result == MQTT_RESULT_DONE);
+  REQUIRE(result == MQTT_RESULT_ERROR);
+  REQUIRE(mqtt_codec_error_reply(&server->codec, &reply) == 0);
+}
+
+TEST_CASE("codec: on_connect_end sees the CONNECTING state and the Protocol Version of the CONNECT", "[codec][api][decoder]") {
+  uint8_t version = GENERATE(4, 5);
+  g_state = MQTT_CODEC_CONNECTION_STATE_NEW;
+  g_protocol_version = 0;
+  EndpointPtr server = new_server([](mqtt_codec_settings &s) {
+    s.on_connect_end = record_state;
+  });
+  Bytes bytes = version == 5 ? connect_v5() : connect_v311();
+
+  mqtt_result result = mqtt_codec_decode(&server->codec, bytes.data(), bytes.size());
+
+  INFO("version " << int(version));
+  REQUIRE(result == MQTT_RESULT_DONE);
+  REQUIRE(g_state == MQTT_CODEC_CONNECTION_STATE_CONNECTING);
+  REQUIRE(g_protocol_version == version);
+}
+
+TEST_CASE("codec: a server can encode its CONNACK in on_connect_end", "[codec][api][decoder]") {
+  g_encode_result = MQTT_RESULT_ERROR;
+  EndpointPtr server = new_server([](mqtt_codec_settings &s) {
+    s.on_connect_end = encode_connack;
+  });
+  Bytes bytes = connect_v5();
+
+  mqtt_result result = mqtt_codec_decode(&server->codec, bytes.data(), bytes.size());
+
+  REQUIRE(g_encode_result == MQTT_RESULT_DONE);
+  REQUIRE(result == MQTT_RESULT_DONE);
+  REQUIRE(server->codec.connection_state == MQTT_CODEC_CONNECTION_STATE_CONNECTED);
+}
+
+TEST_CASE("codec: on_connack_end sees the CONNECTED state and the send quota from the CONNACK", "[codec][api][decoder]") {
+  g_state = MQTT_CODEC_CONNECTION_STATE_NEW;
+  g_send_quota = 99;
+  EndpointPtr client = client_after(connect_message(5), [](mqtt_codec_settings &s) {
+    s.on_connack_end = record_state;
+  });
+  must_encode(*client, message_of(publish_of(1, 1)));
+  must_encode(*client, message_of(publish_of(1, 2)));
+  must_encode(*client, message_of(publish_of(1, 3)));
+  /* Receive Maximum 2, with 3 QoS 1 messages in flight. */
+  Bytes connack = connack_v5(props(prop_u16(0x21, 2)));
+
+  mqtt_result result = mqtt_codec_decode(&client->codec, connack.data(), connack.size());
+
+  REQUIRE(result == MQTT_RESULT_DONE);
+  REQUIRE(g_state == MQTT_CODEC_CONNECTION_STATE_CONNECTED);
+  REQUIRE(g_send_quota == 0);
+}
+
+TEST_CASE("codec: on_connack_end sees the CLOSED state after a CONNACK that refuses", "[codec][api][decoder]") {
+  g_state = MQTT_CODEC_CONNECTION_STATE_NEW;
+  EndpointPtr client = client_after(connect_message(5), [](mqtt_codec_settings &s) {
+    s.on_connack_end = record_state;
+  });
+  Bytes connack = connack_v5(props(), 0, MQTT_REASON_CODE_NOT_AUTHORIZED);
+
+  mqtt_result result = mqtt_codec_decode(&client->codec, connack.data(), connack.size());
+
+  REQUIRE(result == MQTT_RESULT_CLOSE_CONNECTION);
+  REQUIRE(g_state == MQTT_CODEC_CONNECTION_STATE_CLOSED);
+}
+
+TEST_CASE("codec: on_puback_end sees the send quota that the PUBACK released", "[codec][api][decoder]") {
+  g_send_quota = 0;
+  EndpointPtr client = connected_client(5, [](mqtt_codec_settings &s) {
+    s.on_puback_end = record_state;
+  });
+  must_encode(*client, message_of(publish_of(1, 1)));
+  Bytes puback = hex("40 02 00 01");
+
+  mqtt_result result = mqtt_codec_decode(&client->codec, puback.data(), puback.size());
+
+  REQUIRE(result == MQTT_RESULT_DONE);
+  REQUIRE(g_send_quota == 65535);
+}
+
+TEST_CASE("codec: on_disconnect_end sees the CLOSED state", "[codec][api][decoder]") {
+  g_state = MQTT_CODEC_CONNECTION_STATE_NEW;
+  EndpointPtr server = connected_server(5, [](mqtt_codec_settings &s) {
+    s.on_disconnect_end = record_state;
+  });
+  Bytes disconnect = hex("e0 00");
+
+  mqtt_result result = mqtt_codec_decode(&server->codec, disconnect.data(), disconnect.size());
+
+  REQUIRE(result == MQTT_RESULT_CLOSE_CONNECTION);
+  REQUIRE(g_state == MQTT_CODEC_CONNECTION_STATE_CLOSED);
+}
+
 TEST_CASE("codec: a server with no callbacks decodes every client packet", "[codec][api][decoder]") {
   Factory quiet = [] {
     return connected_server(5, no_callbacks);
@@ -597,6 +806,18 @@ TEST_CASE("codec: the encoder sets a reason string with every error", "[codec][a
   REQUIRE(encoded.result == MQTT_RESULT_ERROR);
   REQUIRE(client->codec.encoder.reason_string.data != nullptr);
   REQUIRE(client->codec.encoder.reason_string.length > 0);
+}
+
+TEST_CASE("codec: an encoder error sets *length to 0", "[codec][api][encoder]") {
+  EndpointPtr server = connected_server(5);
+  mqtt_message subscribe = message_of(mqtt_subscribe_message{});
+  mqtt_byte out[64];
+  size_t length = 777;
+
+  mqtt_result result = mqtt_codec_encode(&server->codec, &subscribe, out, sizeof out, &length);
+
+  REQUIRE(result == MQTT_RESULT_ERROR);
+  REQUIRE(length == 0);
 }
 
 TEST_CASE("codec: an encoder error changes no state", "[codec][api][encoder]") {

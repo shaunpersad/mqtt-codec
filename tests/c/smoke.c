@@ -1,6 +1,9 @@
 /*
  * A C program that uses the codec through its public headers only. A server decodes an MQTT 3.1.1 CONNECT, then
  * encodes the CONNACK that accepts it.
+ *
+ * It also checks mqtt_codec_fail with a code above 0xFF. C lets a program pass any int as an enum, so the codec must
+ * handle it. C++ cannot make that value without undefined behavior, so the Catch2 tests cannot check it.
  */
 
 #include <mqtt_codec/mqtt_codec.h>
@@ -46,6 +49,11 @@ int main(void) {
   }
   if (codec.connection_state != MQTT_CODEC_CONNECTION_STATE_CONNECTED) {
     return fail("the connection state");
+  }
+  mqtt_codec_init(&codec, MQTT_CODEC_MODE_SERVER, &settings, NULL);
+  if (mqtt_codec_fail(&codec, (mqtt_reason_code)0x181, "test") != MQTT_RESULT_ERROR ||
+      codec.decoder.reason_code != MQTT_REASON_CODE_UNSPECIFIED_ERROR) {
+    return fail("mqtt_codec_fail with a code above 0xFF");
   }
   puts("ok");
   return 0;

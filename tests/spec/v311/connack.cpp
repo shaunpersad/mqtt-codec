@@ -52,14 +52,15 @@ TEST_CASE("v3.1.1 CONNACK: the client decodes Session Present 1", "[v311][connac
   REQUIRE(result.state == MQTT_CODEC_CONNECTION_STATE_CONNECTED);
 }
 
-TEST_CASE("v3.1.1 CONNACK: the client accepts Session Present 1 after Clean Session 1, and leaves the choice to "
-          "the application",
+TEST_CASE("v3.1.1 CONNACK: the client rejects Session Present 1 after Clean Session 1 [MQTT-3.2.2-1] [MQTT-4.8.0-1]",
     "[v311][connack][decoder]") {
   Decoded result = decode_checked(a_connecting_client, hex("20 02 01 00"));
 
-  REQUIRE(result.result == MQTT_RESULT_DONE);
-  REQUIRE(result.events == Events{ "connack_begin", connack_end(1, "0x00") });
-  REQUIRE(result.state == MQTT_CODEC_CONNECTION_STATE_CONNECTED);
+  REQUIRE(result.result == MQTT_RESULT_ERROR);
+  REQUIRE(result.reason_code == MQTT_REASON_CODE_PROTOCOL_ERROR);
+  REQUIRE(result.consumed == 3);
+  REQUIRE(result.events == Events{ "connack_begin" });
+  REQUIRE(result.state == MQTT_CODEC_CONNECTION_STATE_CLOSED);
 }
 
 TEST_CASE(

@@ -354,3 +354,33 @@ TEST_CASE("v5 errors: there is no error reply on an MQTT 3.1.1 connection after 
 
   REQUIRE(has_reply == 0);
 }
+
+TEST_CASE("v5 errors: there is no error reply when the CONNACK is larger than the client's Maximum Packet Size "
+          "[MQTT-3.1.2-24]",
+    "[v5][errors][encoder]") {
+  /* The reply is the 5-byte CONNACK 20 03 00 81 00. The CONNECT ends with an extra byte, which is a Malformed Packet. */
+  auto row = GENERATE(table<uint32_t, int>({ { 4, 0 }, { 5, 1 } }));
+  EndpointPtr server = new_server();
+  must_fail(*server, connect_v5(props(prop_u32(0x27, std::get<0>(row))), 0x02, str("client") + u8(0)));
+  mqtt_message reply{};
+
+  int has_reply = mqtt_codec_error_reply(&server->codec, &reply);
+
+  INFO("Maximum Packet Size " << std::get<0>(row));
+  REQUIRE(has_reply == std::get<1>(row));
+}
+
+TEST_CASE("v5 errors: there is no error reply when the DISCONNECT is larger than the server's Maximum Packet Size "
+          "[MQTT-3.2.2-15]",
+    "[v5][errors][encoder]") {
+  /* The reply is the 3-byte DISCONNECT e0 01 94. */
+  auto row = GENERATE(table<uint32_t, int>({ { 2, 0 }, { 3, 1 } }));
+  EndpointPtr client = connected_client(connect_message(5), connack_v5(props(prop_u32(0x27, std::get<0>(row)))));
+  must_fail(*client, ALIAS_PUBLISH);
+  mqtt_message reply{};
+
+  int has_reply = mqtt_codec_error_reply(&client->codec, &reply);
+
+  INFO("Maximum Packet Size " << std::get<0>(row));
+  REQUIRE(has_reply == std::get<1>(row));
+}

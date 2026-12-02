@@ -2,7 +2,7 @@
 
 #include <string.h>
 
-mqtt_utf8_string mqtt_text(const char *text) {
+mqtt_utf8_string mqtt_codec__text(const char *text) {
   mqtt_utf8_string string;
   string.length = (mqtt_int2)strlen(text);
   string.data = (const mqtt_byte *)text;
@@ -13,7 +13,7 @@ mqtt_utf8_string mqtt_text(const char *text) {
  * PROPERTIES
  */
 
-mqtt_property_type mqtt_property_type_of(mqtt_intv identifier) {
+mqtt_property_type mqtt_codec__property_type_of(mqtt_intv identifier) {
   switch (identifier) {
     case MQTT_PROPERTY_IDENTIFIER_PAYLOAD_FORMAT_INDICATOR:
     case MQTT_PROPERTY_IDENTIFIER_REQUEST_PROBLEM_INFORMATION:
@@ -57,7 +57,7 @@ mqtt_property_type mqtt_property_type_of(mqtt_intv identifier) {
 #define P(identifier) MQTT_PROPERTY(MQTT_PROPERTY_IDENTIFIER_##identifier)
 
 /* The rows of the property table in the MQTT 5.0 specification, by packet. */
-uint64_t mqtt_properties_allowed(mqtt_properties_context context) {
+uint64_t mqtt_codec__properties_allowed(mqtt_properties_context context) {
   switch (context) {
     case MQTT_PROPERTIES_CONNECT:
       return P(SESSION_EXPIRY_INTERVAL) | P(AUTHENTICATION_METHOD) | P(AUTHENTICATION_DATA) |
@@ -91,12 +91,12 @@ uint64_t mqtt_properties_allowed(mqtt_properties_context context) {
   return 0;
 }
 
-int mqtt_property_repeatable(mqtt_intv identifier, mqtt_properties_context context) {
+int mqtt_codec__property_repeatable(mqtt_intv identifier, mqtt_properties_context context) {
   return identifier == MQTT_PROPERTY_IDENTIFIER_USER_PROPERTY ||
          (identifier == MQTT_PROPERTY_IDENTIFIER_SUBSCRIPTION_IDENTIFIER && context == MQTT_PROPERTIES_PUBLISH);
 }
 
-mqtt_properties_context mqtt_properties_context_of(mqtt_packet_type type) {
+mqtt_properties_context mqtt_codec__properties_context_of(mqtt_packet_type type) {
   switch (type) {
     case MQTT_PACKET_TYPE_CONNECT:
       return MQTT_PROPERTIES_CONNECT;
@@ -121,7 +121,8 @@ mqtt_properties_context mqtt_properties_context_of(mqtt_packet_type type) {
   }
 }
 
-mqtt_reason_code mqtt_check_number_property(mqtt_intv identifier, uint32_t value, mqtt_int2 topic_alias_maximum) {
+mqtt_reason_code mqtt_codec__check_number_property(
+    mqtt_intv identifier, uint32_t value, mqtt_int2 topic_alias_maximum) {
   switch (identifier) {
     case MQTT_PROPERTY_IDENTIFIER_PAYLOAD_FORMAT_INDICATOR:
     case MQTT_PROPERTY_IDENTIFIER_REQUEST_PROBLEM_INFORMATION:
@@ -145,7 +146,8 @@ mqtt_reason_code mqtt_check_number_property(mqtt_intv identifier, uint32_t value
   }
 }
 
-int mqtt_problem_information_forbidden(const mqtt_codec *codec, mqtt_properties_context context, mqtt_sender sender) {
+int mqtt_codec__problem_information_forbidden(
+    const mqtt_codec *codec, mqtt_properties_context context, mqtt_sender sender) {
   return sender == MQTT_SENDER_SERVER && !codec->session.request_problem_information &&
          context != MQTT_PROPERTIES_PUBLISH && context != MQTT_PROPERTIES_CONNACK &&
          context != MQTT_PROPERTIES_DISCONNECT;
@@ -186,7 +188,7 @@ static int in_list(const mqtt_byte *list, size_t count, mqtt_byte code) {
   return 0;
 }
 
-int mqtt_reason_code_valid(mqtt_packet_type type, mqtt_byte reason_code, mqtt_byte version, mqtt_sender sender) {
+int mqtt_codec__reason_code_valid(mqtt_packet_type type, mqtt_byte reason_code, mqtt_byte version, mqtt_sender sender) {
   int client = sender == MQTT_SENDER_CLIENT;
   if (version == MQTT_PROTOCOL_VERSION_3_1_1) {
     switch (type) {
@@ -222,7 +224,7 @@ int mqtt_reason_code_valid(mqtt_packet_type type, mqtt_byte reason_code, mqtt_by
   }
 }
 
-int mqtt_auth_reason_code_allowed(const mqtt_codec *codec, mqtt_byte reason_code) {
+int mqtt_codec__auth_reason_code_allowed(const mqtt_codec *codec, mqtt_byte reason_code) {
   return codec->connection_state != MQTT_CODEC_CONNECTION_STATE_CONNECTING ||
          reason_code == MQTT_REASON_CODE_CONTINUE_AUTHENTICATION;
 }
@@ -259,7 +261,7 @@ static int direction_allowed(mqtt_packet_type type, mqtt_sender sender, mqtt_byt
   return 0;
 }
 
-mqtt_reason_code mqtt_check_flow(const mqtt_codec *codec, mqtt_packet_type type, mqtt_sender sender) {
+mqtt_reason_code mqtt_codec__check_flow(const mqtt_codec *codec, mqtt_packet_type type, mqtt_sender sender) {
   int enhanced = codec->session.enhanced_authentication;
   switch (codec->connection_state) {
     case MQTT_CODEC_CONNECTION_STATE_NEW:
@@ -345,7 +347,7 @@ static int is_control_or_noncharacter(mqtt_utf8_code_point c) {
          (c & 0xFFFEu) == 0xFFFEu;
 }
 
-int mqtt_utf8_step(uint32_t *state, mqtt_utf8_code_point *code_point, mqtt_byte byte, unsigned int mode) {
+int mqtt_codec__utf8_step(uint32_t *state, mqtt_utf8_code_point *code_point, mqtt_byte byte, unsigned int mode) {
   uint32_t type = utf8d[byte];
   *code_point = (*state != MQTT_UTF8_ACCEPT) ? (byte & 0x3Fu) | (*code_point << 6u) : (0xFFu >> type) & byte;
   *state = utf8d[256u + *state + type];
@@ -363,12 +365,12 @@ int mqtt_utf8_step(uint32_t *state, mqtt_utf8_code_point *code_point, mqtt_byte 
   return 0;
 }
 
-int mqtt_utf8_check(const mqtt_byte *data, size_t length, unsigned int mode) {
+int mqtt_codec__utf8_check(const mqtt_byte *data, size_t length, unsigned int mode) {
   uint32_t state = MQTT_UTF8_ACCEPT;
   mqtt_utf8_code_point code_point = 0;
   size_t i;
   for (i = 0; i < length; i++) {
-    if (mqtt_utf8_step(&state, &code_point, data[i], mode)) {
+    if (mqtt_codec__utf8_step(&state, &code_point, data[i], mode)) {
       return 1;
     }
   }
@@ -393,14 +395,14 @@ static void reset_level(mqtt_private_topic_state *topic) {
   topic->length = 0;
 }
 
-void mqtt_topic_init(mqtt_private_topic_state *topic, uint8_t kind) {
+void mqtt_codec__topic_init(mqtt_private_topic_state *topic, uint8_t kind) {
   memset(topic, 0, sizeof(*topic));
   topic->kind = kind;
   topic->prefix = kind == MQTT_TOPIC_FILTER_SHARED ? 0 : PREFIX_MISMATCH;
   reset_level(topic);
 }
 
-mqtt_reason_code mqtt_topic_step(mqtt_private_topic_state *topic, mqtt_byte byte) {
+mqtt_reason_code mqtt_codec__topic_step(mqtt_private_topic_state *topic, mqtt_byte byte) {
   if (topic->prefix < SHARE_PREFIX_LENGTH) {
     if (byte == (mqtt_byte)SHARE_PREFIX[topic->prefix]) {
       topic->prefix++;
@@ -448,7 +450,7 @@ mqtt_reason_code mqtt_topic_step(mqtt_private_topic_state *topic, mqtt_byte byte
   return MQTT_REASON_CODE_SUCCESS;
 }
 
-mqtt_reason_code mqtt_topic_finish(const mqtt_private_topic_state *topic) {
+mqtt_reason_code mqtt_codec__topic_finish(const mqtt_private_topic_state *topic) {
   if (topic->kind == MQTT_TOPIC_NAME) {
     return MQTT_REASON_CODE_SUCCESS;
   }
@@ -464,15 +466,15 @@ mqtt_reason_code mqtt_topic_finish(const mqtt_private_topic_state *topic) {
  * FNV-1a, 64 bits. The codec compares Authentication Methods by hash, because it does not store them.
  */
 
-uint64_t mqtt_hash_step(uint64_t hash, mqtt_byte byte) {
+uint64_t mqtt_codec__hash_step(uint64_t hash, mqtt_byte byte) {
   return (hash ^ byte) * 0x100000001b3u;
 }
 
-uint64_t mqtt_hash(const mqtt_byte *data, size_t length) {
+uint64_t mqtt_codec__hash(const mqtt_byte *data, size_t length) {
   uint64_t hash = MQTT_HASH_INIT;
   size_t i;
   for (i = 0; i < length; i++) {
-    hash = mqtt_hash_step(hash, data[i]);
+    hash = mqtt_codec__hash_step(hash, data[i]);
   }
   return hash;
 }

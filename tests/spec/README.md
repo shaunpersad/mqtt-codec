@@ -40,7 +40,8 @@ The decoder cannot read the packet as the specification describes it:
 - Invalid fixed header flags, including PUBLISH QoS 3, and DUP set to 1 on a QoS 0 PUBLISH.
 - Packet type 0.
 - A Remaining Length or Property Length that does not match the content, or a field that runs past the end of the packet.
-- A Variable Byte Integer longer than 4 bytes, or not in the fewest bytes.
+- A Variable Byte Integer longer than 4 bytes.
+- On MQTT 5.0, a Variable Byte Integer not in the fewest bytes [MQTT-1.5.5-1]. MQTT 3.1.1 has no such rule, so its decoder accepts a padded Remaining Length. The Maximum Packet Size counts every length byte.
 - Ill-formed UTF-8, an encoded U+0000, or an encoded surrogate (U+D800 to U+DFFF).
 - A CONNECT flag combination that the specification forbids: the reserved bit set, Will QoS 3, or Will QoS or Will Retain set without the Will Flag.
 - A property identifier that is unknown, or not allowed in the packet type.
@@ -93,7 +94,8 @@ The codec reports MQTT 3.1.1 errors with the same MQTT 5.0 Reason Codes. A serve
 - A `properties_begin` callback runs whenever the packet contains a Property Length, including a Property Length of 0.
 - A string, binary, or payload callback runs at least once for every field that the packet contains, including a field of zero length. It does not run for an absent field.
 - An end callback runs after the last byte of the packet. The decoded fields in `decoder.packet` are final at that point.
-- The decoder checks a field before it delivers the field. A field that breaks a rule produces no event, and a property that the packet does not allow fails before its callback runs.
+- The decoder checks each chunk of a field before it delivers the chunk, and a property that the packet does not allow fails before its callback runs. When one call holds the whole field, a field that breaks a rule produces no event. When the field arrives over more than one call, the chunks before the bad byte can arrive first. An application acts on a field only after its chunks reach `total_length`.
+- The codec applies a packet to its state before the end callback runs. An `on_connect_end` sees the CONNECTING state and the Protocol Version. An `on_connack_end` sees the CONNECTED state, or CLOSED after a refusal, and the new send quota. An ack's end callback sees the released send quota. An `on_disconnect_end` sees the CLOSED state. So a callback can encode a packet that depends on that state, such as the CONNACK in `on_connect_end`.
 - A PUBLISH payload callback runs once with a length of 0 for an empty payload.
 
 ### Error offsets
@@ -101,7 +103,7 @@ The codec reports MQTT 3.1.1 errors with the same MQTT 5.0 Reason Codes. A serve
 When `mqtt_codec_decode` returns `MQTT_RESULT_ERROR`, `decoder.data_parsed` is the offset of the byte that caused the error. The tests assert these offsets:
 
 - A fixed header error (packet type, flags, direction, connection state, or a PUBLISH limit): the first byte.
-- A Remaining Length error: the byte that shows it. A fifth length byte fails at the fourth byte. A length that is not in the fewest bytes fails at its last byte. A packet above the Maximum Packet Size fails at the last length byte.
+- A Remaining Length error: the byte that shows it. A fifth length byte fails at the fourth byte. On MQTT 5.0, a length that is not in the fewest bytes fails at its last byte. A server reads the version from the CONNECT after the length, so for a padded CONNECT length it fails at Protocol Version 5. A packet above the Maximum Packet Size fails at the last length byte.
 - A value that breaks a rule: the last byte of the value. Examples are a Protocol Version, a reserved flag, a Packet Identifier of 0, a Reason Code, and a property value.
 - A property identifier that is unknown, repeated, or not allowed: the last byte of the identifier.
 - A length prefix larger than the bytes left: the last byte of the prefix.
@@ -147,9 +149,13 @@ A Reason Code that the specification lists for the other sender only is a Protoc
 After the decoder finds an error, the encoder accepts one packet that reports it to the peer ([MQTT-4.13.1-1]):
 
 - A server that has not sent its CONNACK can send a CONNACK with a non-zero Reason Code. When the rejected CONNECT had no valid Protocol Version, the CONNACK uses the MQTT 3.1.1 format, so the server can send return code 0x01. `codec.protocol_version` then reads 4.
+- On MQTT 3.1.1, that CONNACK exists only for errors that have a return code: 0x84 (return code 0x01), 0x85 (return code 0x02), and an error from a callback. For any other error in a CONNECT, the server closes the connection without a CONNACK [MQTT-3.1.4-1].
 - Otherwise, on an MQTT 5.0 connection, either side can send a DISCONNECT with a Reason Code of 0x80 or more.
+- There is no reply when it is larger than the peer's Maximum Packet Size [MQTT-3.1.2-24] [MQTT-3.2.2-15], or when a callback already encoded a DISCONNECT or a CONNACK that refuses.
 
-The decoder returns `MQTT_RESULT_CLOSE_CONNECTION` right after it reads a whole DISCONNECT, or a whole CONNACK that refuses the connection. `decoder.data_parsed` is then the offset after that packet.
+The decoder returns `MQTT_RESULT_CLOSE_CONNECTION` right after it reads a whole DISCONNECT, or a whole CONNACK that refuses the connection. `decoder.data_parsed` is then the offset after that packet. It also returns `MQTT_RESULT_CLOSE_CONNECTION` right after a callback that encoded one of those packets. `decoder.data_parsed` is then the offset after the last byte that the decoder read.
+
+`mqtt_codec_fail` stores 0x80 for a Reason Code below 0x80 or above 0xFF, because an error needs a Reason Code of 0x80 or more.
 
 ### Announced limits
 
@@ -175,7 +181,7 @@ Other rules that depend on the CONNECT:
 
 - Request Problem Information 0: a client that sent it rejects a Reason String or User Property in any packet other than PUBLISH, CONNACK, and DISCONNECT. The server encoder refuses to send one.
 - Request Response Information: Response Information in a CONNACK is a Protocol Error unless the CONNECT asked for it with the value 1.
-- Clean Start: a server must not send Session Present 1 after a CONNECT with Clean Start 1. An MQTT 5.0 client rejects it as a Protocol Error. An MQTT 3.1.1 client accepts it, because that specification leaves the choice to the client.
+- Clean Start: a server must not send Session Present 1 after a CONNECT with Clean Start 1 [MQTT-3.2.2-1]. A client of either version rejects it as a Protocol Error. MQTT 5.0 says so in [MQTT-3.2.2-4]. MQTT 3.1.1 lets a client choose when Session Present is not what it expected, but that text covers a client that has a session. A client that sent Clean Session 1 has none, so the CONNACK breaks [MQTT-3.2.2-1], and [MQTT-4.8.0-1] closes the connection.
 - Session Expiry Interval: when the CONNECT had none, or had 0, a client DISCONNECT with a non-zero Session Expiry Interval is a Protocol Error. A server DISCONNECT with any Session Expiry Interval is a Protocol Error.
 - Authentication Method: when the CONNECT had one, every AUTH and a successful CONNACK must carry the same one. A missing method is a Protocol Error. A different method is error 0x8C. The codec compares a hash of the method, because it does not store the bytes. When the CONNECT had no Authentication Method, an AUTH packet, or an Authentication Method in the CONNACK, is a Protocol Error.
 - Topic Alias: an empty Topic Name needs a Topic Alias. A Topic Alias of 0, or above `local_limits.topic_alias_maximum`, is error 0x94. The application keeps the map from alias to topic.

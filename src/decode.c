@@ -40,7 +40,7 @@
 
 static mqtt_result fail_at(mqtt_codec *codec, size_t offset, mqtt_reason_code reason_code, const char *text) {
   codec->decoder.reason_code = reason_code;
-  codec->decoder.reason_string = mqtt_text(text);
+  codec->decoder.reason_string = mqtt_codec__text(text);
   codec->decoder.data_parsed = offset;
   return MQTT_RESULT_ERROR;
 }
@@ -60,8 +60,11 @@ static mqtt_result callback_result(mqtt_codec *codec, mqtt_result result) {
   int fail_called = codec->decoder.fail_called;
   codec->decoder.fail_called = 0;
   if (result == MQTT_RESULT_DONE) {
-    return MQTT_RESULT_DONE;
+    /* The connection is closed when the callback encoded a DISCONNECT or a CONNACK that refuses. */
+    return codec->connection_state == MQTT_CODEC_CONNECTION_STATE_CLOSED ? MQTT_RESULT_CLOSE_CONNECTION
+                                                                         : MQTT_RESULT_DONE;
   }
+  codec->decoder.callback_failed = 1;
   if (fail_called) {
     size_t offset = codec->decoder.data_parsed;
     codec->decoder.data_parsed = offset ? offset - 1 : 0;
@@ -124,6 +127,20 @@ static mqtt_result read_number(mqtt_codec *codec, uint8_t size) {
   return MQTT_RESULT_DONE;
 }
 
+/**
+ * The Protocol Version of the packet that the decoder reads, or 0 when the decoder does not know it yet. A server
+ * learns it from the CONNECT, which the decoder reads before it sets codec.protocol_version.
+ */
+static mqtt_byte packet_version(const mqtt_codec *codec) {
+  if (codec->protocol_version != 0) {
+    return codec->protocol_version;
+  }
+  return D->packet.header.type == MQTT_PACKET_TYPE_CONNECT ? D->packet.body.connect.protocol_version : 0;
+}
+
+/* MQTT 5.0 needs each Variable Byte Integer in the fewest bytes [MQTT-1.5.5-1]. MQTT 3.1.1 has no such rule. */
+static const char PADDED_VBI[] = "a Variable Byte Integer is longer than it needs";
+
 /* Adds one byte of a Variable Byte Integer. Returns DONE at the last byte, CONTINUE before it, or ERROR. */
 static mqtt_result vbi_byte(mqtt_codec *codec, mqtt_byte byte) {
   if (D->number_bytes == 0) {
@@ -138,7 +155,13 @@ static mqtt_result vbi_byte(mqtt_codec *codec, mqtt_byte byte) {
     return MQTT_RESULT_CONTINUE;
   }
   if (D->number_bytes > 1 && byte == 0) {
-    return fail_last(codec, MQTT_REASON_CODE_MALFORMED_PACKET, "a Variable Byte Integer is longer than it needs");
+    mqtt_byte version = packet_version(codec);
+    if (version == MQTT_PROTOCOL_VERSION_5) {
+      return fail_last(codec, MQTT_REASON_CODE_MALFORMED_PACKET, PADDED_VBI);
+    }
+    if (version == 0) {
+      D->padded_length = 1;
+    }
   }
   D->number_bytes = 0;
   return MQTT_RESULT_DONE;
@@ -164,20 +187,20 @@ static mqtt_result check_field_byte(mqtt_codec *codec, mqtt_byte byte) {
     if (flags & FIELD_UTF8) {
       mode = MQTT_UTF8_STRING | (codec->settings->reject_utf8_control_characters ? MQTT_UTF8_CONTROLS : 0u);
     }
-    if (mqtt_utf8_step(&D->utf8_state, &D->utf8_code_point, byte, mode)) {
+    if (mqtt_codec__utf8_step(&D->utf8_state, &D->utf8_code_point, byte, mode)) {
       return fail_here(codec,
           (flags & FIELD_UTF8) ? MQTT_REASON_CODE_MALFORMED_PACKET : MQTT_REASON_CODE_PAYLOAD_FORMAT_INVALID,
           "a field is not valid UTF-8");
     }
   }
   if (flags & FIELD_TOPIC) {
-    mqtt_reason_code reason_code = mqtt_topic_step(&D->topic, byte);
+    mqtt_reason_code reason_code = mqtt_codec__topic_step(&D->topic, byte);
     if (reason_code) {
       return fail_here(codec, reason_code, "a Topic Name or Topic Filter is not valid");
     }
   }
   if (flags & FIELD_HASH) {
-    D->hash = mqtt_hash_step(D->hash, byte);
+    D->hash = mqtt_codec__hash_step(D->hash, byte);
   }
   return MQTT_RESULT_DONE;
 }
@@ -190,7 +213,7 @@ static mqtt_result check_field_end(mqtt_codec *codec) {
         "a field ends inside a UTF-8 character");
   }
   if (flags & FIELD_TOPIC) {
-    mqtt_reason_code reason_code = mqtt_topic_finish(&D->topic);
+    mqtt_reason_code reason_code = mqtt_codec__topic_finish(&D->topic);
     if (reason_code) {
       return fail_last(codec, reason_code, "a Topic Filter is not valid");
     }
@@ -215,7 +238,7 @@ static mqtt_result read_field(mqtt_codec *codec, unsigned int flags, mqtt_binary
     D->utf8_state = MQTT_UTF8_ACCEPT;
     D->utf8_code_point = 0;
     D->hash = MQTT_HASH_INIT;
-    mqtt_topic_init(&D->topic, D->topic.kind);
+    mqtt_codec__topic_init(&D->topic, D->topic.kind);
     if (D->field_length > bytes_left(codec)) {
       return fail_last(codec, MQTT_REASON_CODE_MALFORMED_PACKET, "a field is longer than the rest of the packet");
     }
@@ -394,17 +417,17 @@ static mqtt_result start_property(mqtt_codec *codec, mqtt_properties_context con
   mqtt_intv identifier = D->number;
   uint64_t bit;
   D->current_property = identifier;
-  if (mqtt_property_type_of(identifier) == MQTT_PROPERTY_TYPE_UNKNOWN ||
-      !(mqtt_properties_allowed(context) & MQTT_PROPERTY(identifier))) {
+  if (mqtt_codec__property_type_of(identifier) == MQTT_PROPERTY_TYPE_UNKNOWN ||
+      !(mqtt_codec__properties_allowed(context) & MQTT_PROPERTY(identifier))) {
     return fail_last(codec, MQTT_REASON_CODE_MALFORMED_PACKET, "a property is not allowed in this packet");
   }
   bit = MQTT_PROPERTY(identifier);
-  if ((D->seen_properties & bit) && !mqtt_property_repeatable(identifier, context)) {
+  if ((D->seen_properties & bit) && !mqtt_codec__property_repeatable(identifier, context)) {
     return fail_last(codec, MQTT_REASON_CODE_PROTOCOL_ERROR, "a property appears more than once");
   }
   D->seen_properties |= bit;
   if ((identifier == MQTT_PROPERTY_IDENTIFIER_REASON_STRING || identifier == MQTT_PROPERTY_IDENTIFIER_USER_PROPERTY) &&
-      mqtt_problem_information_forbidden(codec, context, peer(codec))) {
+      mqtt_codec__problem_information_forbidden(codec, context, peer(codec))) {
     return fail_last(codec, MQTT_REASON_CODE_PROTOCOL_ERROR, "Request Problem Information 0 forbids this property");
   }
   if (identifier == MQTT_PROPERTY_IDENTIFIER_SUBSCRIPTION_IDENTIFIER && context == MQTT_PROPERTIES_PUBLISH &&
@@ -484,7 +507,7 @@ static void apply_number_property(mqtt_codec *codec, mqtt_properties_context con
 static mqtt_result number_property(mqtt_codec *codec, mqtt_properties_context context) {
   mqtt_intv id = D->current_property;
   uint32_t value = D->number;
-  mqtt_reason_code reason_code = mqtt_check_number_property(id, value, codec->local_limits.topic_alias_maximum);
+  mqtt_reason_code reason_code = mqtt_codec__check_number_property(id, value, codec->local_limits.topic_alias_maximum);
   if (reason_code) {
     return fail_last(codec, reason_code, "a property value is not valid");
   }
@@ -537,7 +560,7 @@ static mqtt_result read_properties(mqtt_codec *codec, mqtt_properties_context co
   while (D->properties_remaining > 0) {
     AWAIT(D->properties_step, read_vbi(codec));
     TRY(start_property(codec, context));
-    type = mqtt_property_type_of(D->current_property);
+    type = mqtt_codec__property_type_of(D->current_property);
     if (type == MQTT_PROPERTY_TYPE_INTV) {
       AWAIT(D->properties_step, read_vbi(codec));
       TRY(number_property(codec, context));
@@ -553,7 +576,7 @@ static mqtt_result read_properties(mqtt_codec *codec, mqtt_properties_context co
               codec, string_property_flags(D->current_property), string_property_callback(s, D->current_property)));
       TRY(string_property(codec, context));
     } else {
-      AWAIT(D->properties_step, read_number(codec, number_size(mqtt_property_type_of(D->current_property))));
+      AWAIT(D->properties_step, read_number(codec, number_size(mqtt_codec__property_type_of(D->current_property))));
       TRY(number_property(codec, context));
     }
   }
@@ -573,11 +596,20 @@ static int is_v5(const mqtt_codec *codec) {
   return codec->protocol_version == MQTT_PROTOCOL_VERSION_5;
 }
 
-/* Checks that the packet has no bytes left, then runs the end callback. */
-static mqtt_result finish(mqtt_codec *codec, mqtt_cb end) {
+/* Checks that the packet has no bytes after its last field. */
+static mqtt_result check_end(mqtt_codec *codec) {
   if (D->bytes_remaining > 0) {
     return fail_here(codec, MQTT_REASON_CODE_MALFORMED_PACKET, "the packet is longer than its fields");
   }
+  return MQTT_RESULT_DONE;
+}
+
+/**
+ * Checks the end of a packet, then runs the end callback. A packet that changes the codec state makes the change
+ * between these two steps, so that the end callback sees the new state and can encode a packet that depends on it.
+ */
+static mqtt_result finish(mqtt_codec *codec, mqtt_cb end) {
+  TRY(check_end(codec));
   return CALL0(end);
 }
 
@@ -639,6 +671,9 @@ static mqtt_result decode_connect(mqtt_codec *codec) {
     return fail_last(codec, MQTT_REASON_CODE_UNSUPPORTED_PROTOCOL_VERSION, "the Protocol Version is not 4 or 5");
   }
   connect->protocol_version = (mqtt_byte)D->number;
+  if (D->padded_length && connect->protocol_version == MQTT_PROTOCOL_VERSION_5) {
+    return fail_last(codec, MQTT_REASON_CODE_MALFORMED_PACKET, PADDED_VBI);
+  }
   AWAIT(D->step, read_number(codec, 1));
   TRY(connect_flags(codec, (mqtt_byte)D->number));
   AWAIT(D->step, read_number(codec, 2));
@@ -677,12 +712,12 @@ static mqtt_result decode_connect(mqtt_codec *codec) {
     TRY(field_done(codec, s->on_connect_password));
   }
   END(D->step);
-  TRY(finish(codec, s->on_connect_end));
+  TRY(check_end(codec));
   codec->protocol_version = connect->protocol_version;
   codec->session.clean_start = connect->flags.clean_start;
   codec->connection_state = MQTT_CODEC_CONNECTION_STATE_CONNECTING;
-  mqtt_update_send_quota(codec);
-  return MQTT_RESULT_DONE;
+  mqtt_codec__update_send_quota(codec);
+  return CALL0(s->on_connect_end);
 }
 
 static mqtt_result decode_connack(mqtt_codec *codec) {
@@ -697,11 +732,11 @@ static mqtt_result decode_connack(mqtt_codec *codec) {
   connack->session_present = D->number & 1u;
   AWAIT(D->step, read_number(codec, 1));
   connack->reason_code = (mqtt_byte)D->number;
-  if (!mqtt_reason_code_valid(
+  if (!mqtt_codec__reason_code_valid(
           MQTT_PACKET_TYPE_CONNACK, connack->reason_code, codec->protocol_version, MQTT_SENDER_SERVER)) {
     return fail_last(codec, MQTT_REASON_CODE_PROTOCOL_ERROR, "the CONNACK Reason Code is not valid");
   }
-  if (connack->session_present && (connack->reason_code != 0 || (is_v5(codec) && codec->session.clean_start))) {
+  if (connack->session_present && (connack->reason_code != 0 || codec->session.clean_start)) {
     return fail_last(codec, MQTT_REASON_CODE_PROTOCOL_ERROR, "Session Present is 1 when it must be 0");
   }
   if (is_v5(codec)) {
@@ -711,13 +746,12 @@ static mqtt_result decode_connack(mqtt_codec *codec) {
     }
   }
   END(D->step);
-  TRY(finish(codec, s->on_connack_end));
-  if (connack->reason_code != 0) {
-    return MQTT_RESULT_CLOSE_CONNECTION;
-  }
-  codec->connection_state = MQTT_CODEC_CONNECTION_STATE_CONNECTED;
-  mqtt_update_send_quota(codec);
-  return MQTT_RESULT_DONE;
+  TRY(check_end(codec));
+  codec->connection_state =
+      connack->reason_code ? MQTT_CODEC_CONNECTION_STATE_CLOSED : MQTT_CODEC_CONNECTION_STATE_CONNECTED;
+  mqtt_codec__update_send_quota(codec);
+  TRY(CALL0(s->on_connack_end));
+  return connack->reason_code ? MQTT_RESULT_CLOSE_CONNECTION : MQTT_RESULT_DONE;
 }
 
 static mqtt_result decode_publish(mqtt_codec *codec) {
@@ -783,7 +817,7 @@ static mqtt_result decode_ack(mqtt_codec *codec) {
   if (is_v5(codec) && D->bytes_remaining > 0) {
     AWAIT(D->step, read_number(codec, 1));
     ack->reason_code = (mqtt_byte)D->number;
-    if (!mqtt_reason_code_valid(type, ack->reason_code, codec->protocol_version, peer(codec))) {
+    if (!mqtt_codec__reason_code_valid(type, ack->reason_code, codec->protocol_version, peer(codec))) {
       return fail_last(codec, MQTT_REASON_CODE_PROTOCOL_ERROR, "the Reason Code is not valid for the packet");
     }
     if (D->bytes_remaining > 0) {
@@ -791,14 +825,14 @@ static mqtt_result decode_ack(mqtt_codec *codec) {
     }
   }
   END(D->step);
-  TRY(finish(codec, ack_end(s, type)));
+  TRY(check_end(codec));
   if (is_v5(codec) && codec->encoder.quota_used > 0 &&
       (type == MQTT_PACKET_TYPE_PUBACK || type == MQTT_PACKET_TYPE_PUBCOMP ||
           (type == MQTT_PACKET_TYPE_PUBREC && ack->reason_code >= 0x80u))) {
     codec->encoder.quota_used--;
-    mqtt_update_send_quota(codec);
+    mqtt_codec__update_send_quota(codec);
   }
-  return MQTT_RESULT_DONE;
+  return CALL0(ack_end(s, type));
 }
 
 static mqtt_result subscription_options(mqtt_codec *codec, mqtt_byte byte) {
@@ -897,7 +931,7 @@ static mqtt_result decode_suback(mqtt_codec *codec) {
     }
     while (D->bytes_remaining > 0) {
       AWAIT(D->step, read_number(codec, 1));
-      if (!mqtt_reason_code_valid(type, (mqtt_byte)D->number, codec->protocol_version, MQTT_SENDER_SERVER)) {
+      if (!mqtt_codec__reason_code_valid(type, (mqtt_byte)D->number, codec->protocol_version, MQTT_SENDER_SERVER)) {
         return fail_last(codec, MQTT_REASON_CODE_PROTOCOL_ERROR, "the Reason Code is not valid for the packet");
       }
       TRY(CALL(suback ? s->on_suback_reason_code : s->on_unsuback_reason_code, (mqtt_byte)D->number));
@@ -917,8 +951,8 @@ static mqtt_result decode_reason_packet(mqtt_codec *codec) {
   if (is_v5(codec) && D->bytes_remaining > 0) {
     AWAIT(D->step, read_number(codec, 1));
     D->packet.body.disconnect.reason_code = (mqtt_byte)D->number;
-    if (!mqtt_reason_code_valid(type, (mqtt_byte)D->number, codec->protocol_version, peer(codec)) ||
-        (auth && !mqtt_auth_reason_code_allowed(codec, (mqtt_byte)D->number))) {
+    if (!mqtt_codec__reason_code_valid(type, (mqtt_byte)D->number, codec->protocol_version, peer(codec)) ||
+        (auth && !mqtt_codec__auth_reason_code_allowed(codec, (mqtt_byte)D->number))) {
       return fail_last(codec, MQTT_REASON_CODE_PROTOCOL_ERROR, "the Reason Code is not valid for the packet");
     }
     if (D->bytes_remaining > 0) {
@@ -932,7 +966,11 @@ static mqtt_result decode_reason_packet(mqtt_codec *codec) {
     return fail_last(codec, MQTT_REASON_CODE_PROTOCOL_ERROR, "the AUTH packet has no Authentication Method");
   }
   END(D->step);
-  TRY(finish(codec, auth ? s->on_auth_end : s->on_disconnect_end));
+  TRY(check_end(codec));
+  if (!auth) {
+    codec->connection_state = MQTT_CODEC_CONNECTION_STATE_CLOSED;
+  }
+  TRY(CALL0(auth ? s->on_auth_end : s->on_disconnect_end));
   return auth ? MQTT_RESULT_DONE : MQTT_RESULT_CLOSE_CONNECTION;
 }
 
@@ -989,7 +1027,7 @@ static mqtt_result check_first_byte(mqtt_codec *codec, mqtt_byte byte) {
                               : 0x00u)) {
     return fail_last(codec, MQTT_REASON_CODE_MALFORMED_PACKET, "the fixed header flags are not valid");
   }
-  reason_code = mqtt_check_flow(codec, type, peer(codec));
+  reason_code = mqtt_codec__check_flow(codec, type, peer(codec));
   if (reason_code) {
     return fail_last(codec, reason_code, "the packet is not allowed in this direction or connection state");
   }
@@ -1018,12 +1056,9 @@ static mqtt_result check_first_byte(mqtt_codec *codec, mqtt_byte byte) {
   return MQTT_RESULT_DONE;
 }
 
-static uint32_t vbi_size(uint32_t value) {
-  return value < 128u ? 1u : value < 16384u ? 2u : value < 2097152u ? 3u : 4u;
-}
-
 static mqtt_result decode_header(mqtt_codec *codec) {
   mqtt_result result;
+  unsigned int length_bytes = 0;
   uint64_t size;
   uint64_t limit;
   if (!D->header_started) {
@@ -1034,12 +1069,14 @@ static mqtt_result decode_header(mqtt_codec *codec) {
     TRY(check_first_byte(codec, D->data[D->data_parsed - 1]));
     D->header_started = 1;
     D->number_bytes = 0;
+    D->padded_length = 0;
   }
   do {
     if (D->data_parsed == D->data_length) {
       return MQTT_RESULT_CONTINUE;
     }
     D->data_parsed++;
+    length_bytes = D->number_bytes + 1u;
     result = vbi_byte(codec, D->data[D->data_parsed - 1]);
     if (result == MQTT_RESULT_ERROR) {
       return result;
@@ -1047,7 +1084,8 @@ static mqtt_result decode_header(mqtt_codec *codec) {
   } while (result == MQTT_RESULT_CONTINUE);
   D->header_started = 0;
   D->packet.remaining_length = D->number;
-  size = 1u + vbi_size(D->number) + (uint64_t)D->number;
+  /* An MQTT 3.1.1 Remaining Length can use more bytes than it needs, and the packet size counts them all. */
+  size = 1u + length_bytes + (uint64_t)D->number;
   limit = codec->settings->maximum_packet_size ? codec->settings->maximum_packet_size : MQTT_MAX_PACKET_SIZE;
   if (limit > codec->local_limits.maximum_packet_size) {
     limit = codec->local_limits.maximum_packet_size;
@@ -1071,12 +1109,25 @@ static mqtt_result decode_header(mqtt_codec *codec) {
 }
 
 /**
+ * MQTT 3.1.1 has a CONNACK return code for only some errors. For the others, the server closes the connection
+ * without a CONNACK [MQTT-3.1.4-1]. A callback error is the application's decision, so it gets a CONNACK.
+ */
+static int v311_connack_allowed(const mqtt_codec *codec) {
+  return D->callback_failed || D->reason_code == MQTT_REASON_CODE_UNSUPPORTED_PROTOCOL_VERSION ||
+         D->reason_code == MQTT_REASON_CODE_CLIENT_IDENTIFIER_NOT_VALID;
+}
+
+/**
  * After an error, the side that found it can tell the peer why before it closes the connection. A server that has
  * not sent its CONNACK can send one that refuses the connection. Otherwise, on an MQTT 5.0 connection, either side
- * can send a DISCONNECT with a Reason Code of 0x80 or more.
+ * can send a DISCONNECT with a Reason Code of 0x80 or more. There is no reply when a callback already closed the
+ * connection with a packet of its own.
  */
 static void prepare_error_reply(mqtt_codec *codec) {
   mqtt_codec_connection_state state = codec->connection_state;
+  if (state == MQTT_CODEC_CONNECTION_STATE_CLOSED) {
+    return;
+  }
   if (codec->mode == MQTT_CODEC_MODE_SERVER &&
       (state == MQTT_CODEC_CONNECTION_STATE_NEW || state == MQTT_CODEC_CONNECTION_STATE_CONNECTING)) {
     if (codec->protocol_version == 0) {
@@ -1084,7 +1135,9 @@ static void prepare_error_reply(mqtt_codec *codec) {
           D->packet.header.type == MQTT_PACKET_TYPE_CONNECT ? D->packet.body.connect.protocol_version : 0;
       codec->protocol_version = version == MQTT_PROTOCOL_VERSION_5 ? version : MQTT_PROTOCOL_VERSION_3_1_1;
     }
-    codec->session.error_reply = MQTT_ERROR_REPLY_CONNACK;
+    if (is_v5(codec) || v311_connack_allowed(codec)) {
+      codec->session.error_reply = MQTT_ERROR_REPLY_CONNACK;
+    }
   } else if (is_v5(codec) && state != MQTT_CODEC_CONNECTION_STATE_NEW) {
     codec->session.error_reply = MQTT_ERROR_REPLY_DISCONNECT;
   }

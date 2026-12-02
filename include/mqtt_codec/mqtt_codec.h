@@ -25,12 +25,12 @@ void mqtt_codec_init(mqtt_codec *codec, mqtt_codec_mode mode, mqtt_codec_setting
  * - MQTT_RESULT_DONE when the decoder consumed every byte without an error. The bytes can end inside a packet.
  * - MQTT_RESULT_ERROR when the bytes break a rule of the protocol. decoder.reason_code and decoder.reason_string
  *   describe the error, and decoder.data_parsed is the offset of the byte that caused it. The connection state
- *   becomes MQTT_CODEC_CONNECTION_STATE_CLOSED. The encoder then accepts one packet that reports the error to the
- *   peer: a CONNACK that refuses the connection, if the server has not sent one, or else an MQTT 5.0 DISCONNECT
- *   with a Reason Code of 0x80 or more.
- * - MQTT_RESULT_CLOSE_CONNECTION when the connection must close for a reason other than an error: the decoder read
- *   a whole DISCONNECT, or a CONNACK that refuses the connection. decoder.data_parsed is the offset after that
- *   packet, and the decoder ignores the bytes after it.
+ *   becomes MQTT_CODEC_CONNECTION_STATE_CLOSED. mqtt_codec_error_reply tells whether a packet can report the
+ *   error to the peer, and the encoder then accepts that one packet.
+ * - MQTT_RESULT_CLOSE_CONNECTION when the connection must close for a reason other than an error. Either the
+ *   decoder read a whole DISCONNECT or a CONNACK that refuses the connection, or a callback encoded one of those
+ *   packets. decoder.data_parsed is the offset after the last byte that the decoder read, which is the end of the
+ *   packet in the first case. The decoder ignores the bytes after it.
  *
  * After it returns MQTT_RESULT_ERROR or MQTT_RESULT_CLOSE_CONNECTION, every later call returns the same result
  * and consumes nothing.
@@ -40,8 +40,9 @@ mqtt_result mqtt_codec_decode(mqtt_codec *codec, const mqtt_byte *data, size_t d
 /**
  * Encodes one packet to send to the peer.
  *
- * The encoder always sets *length to the number of bytes that the packet needs. When a PUBLISH message has a
- * payload with NULL data, *length leaves out the payload.
+ * On MQTT_RESULT_DONE and MQTT_RESULT_BUFFER_TOO_SMALL, the encoder sets *length to the number of bytes that the
+ * packet needs. When a PUBLISH message has a payload with NULL data, *length leaves out the payload. On
+ * MQTT_RESULT_ERROR, the encoder sets *length to 0.
  *
  * Returns:
  * - MQTT_RESULT_DONE when it wrote *length bytes to `out`. The codec then updates its connection state.
@@ -56,7 +57,8 @@ mqtt_result mqtt_codec_encode(
 /**
  * Sets the Reason Code and reason string for the error that a callback is about to cause. Call it from a callback,
  * then return MQTT_RESULT_ERROR. Without this call, a callback error has the Reason Code 0x83 (Implementation
- * specific error). Returns MQTT_RESULT_ERROR.
+ * specific error). An error needs a Reason Code from 0x80 to 0xFF, so the codec stores 0x80 (Unspecified error)
+ * for any other value. Returns MQTT_RESULT_ERROR.
  */
 mqtt_result mqtt_codec_fail(mqtt_codec *codec, mqtt_reason_code reason_code, const char *reason_string);
 
@@ -73,12 +75,15 @@ mqtt_connect_return_code mqtt_reason_code_to_connect_return_code(mqtt_reason_cod
  *
  * Returns 1 and fills `message` when a reply exists:
  * - A CONNACK, when this is a server that has not sent its CONNACK. On MQTT 3.1.1 it carries the Connect Return
- *   Code from mqtt_reason_code_to_connect_return_code.
+ *   Code from mqtt_reason_code_to_connect_return_code. MQTT 3.1.1 has a CONNACK only for 0x84 (Unsupported
+ *   Protocol Version), 0x85 (Client Identifier not valid), and errors from a callback.
  * - Otherwise, on an MQTT 5.0 connection, a DISCONNECT.
  * The reply carries decoder.reason_code when the packet allows it. Otherwise it carries 0x82 (Protocol Error) for
  * 0x93 and 0x94, and 0x80 (Unspecified error) for the other codes.
  *
- * Returns 0 when the protocol has no reply for the error. Close the Network Connection without one.
+ * Returns 0 when there is no reply. Close the Network Connection without one. This happens when the protocol has
+ * no reply for the error, when the reply is larger than the peer's Maximum Packet Size, and when a callback
+ * already encoded a DISCONNECT or a CONNACK that refuses.
  */
 int mqtt_codec_error_reply(const mqtt_codec *codec, mqtt_message *message);
 

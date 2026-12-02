@@ -35,9 +35,10 @@ function(mqtt_codec_sanitize target)
   endif ()
 endfunction()
 
-# Adds the warning flags to one of this project's C targets.
+# Adds the warning flags to one of this project's C targets. A parent project that adds the codec with
+# add_subdirectory keeps its own warning flags.
 function(mqtt_codec_warnings target)
-  if (CMAKE_C_COMPILER_ID MATCHES "Clang|GNU")
+  if (PROJECT_IS_TOP_LEVEL AND CMAKE_C_COMPILER_ID MATCHES "Clang|GNU")
     target_compile_options(${target} PRIVATE -Wall -Wextra -Wpedantic -Wshadow -Wconversion -Wno-sign-conversion)
     if (MQTT_CODEC_WERROR)
       target_compile_options(${target} PRIVATE -Werror)
@@ -54,8 +55,13 @@ add_library(mqtt_codec STATIC
     include/mqtt_codec/mqtt.h
     include/mqtt_codec/mqtt_codec.h)
 add_library(mqtt_codec::mqtt_codec ALIAS mqtt_codec)
-# The public headers need C99, so a consumer compiles them as C99 or later.
-target_compile_features(mqtt_codec PUBLIC c_std_99)
+# The public headers need C99, so a consumer compiles them as C99 or later. CMake fails on a compile feature that
+# it does not know for the compiler, so the requirement applies only where CMake knows it.
+if ("c_std_99" IN_LIST CMAKE_C_COMPILE_FEATURES)
+  target_compile_features(mqtt_codec PUBLIC c_std_99)
+endif ()
+# A consumer can link the static library into a shared library.
+set_target_properties(mqtt_codec PROPERTIES POSITION_INDEPENDENT_CODE ON)
 target_include_directories(mqtt_codec
     PUBLIC $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include> $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
     PRIVATE src)

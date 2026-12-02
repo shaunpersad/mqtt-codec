@@ -225,19 +225,26 @@ typedef struct {
 } outcome;
 
 /*
- * Checks the reply that mqtt_codec_error_reply builds: its packet type follows from the state before the error,
- * the encoder accepts it, and nothing can follow it.
+ * Checks the reply that mqtt_codec_error_reply builds: its packet type follows from the state before the error and
+ * the Reason Code, it fits the peer's Maximum Packet Size, the encoder accepts it, and nothing can follow it.
  */
 static void check_error_reply(mqtt_codec *codec, mqtt_codec_connection_state before) {
   mqtt_message message;
   mqtt_byte out[512];
   size_t length = 0;
-  int connack = codec->mode == MQTT_CODEC_MODE_SERVER &&
-                (before == MQTT_CODEC_CONNECTION_STATE_NEW || before == MQTT_CODEC_CONNECTION_STATE_CONNECTING);
-  int disconnect =
-      !connack && codec->protocol_version == MQTT_PROTOCOL_VERSION_5 && before != MQTT_CODEC_CONNECTION_STATE_NEW;
+  int v5 = codec->protocol_version == MQTT_PROTOCOL_VERSION_5;
+  mqtt_reason_code reason_code = codec->decoder.reason_code;
+  int before_connack = codec->mode == MQTT_CODEC_MODE_SERVER &&
+                       (before == MQTT_CODEC_CONNECTION_STATE_NEW || before == MQTT_CODEC_CONNECTION_STATE_CONNECTING);
+  /* No callback here fails, so an MQTT 3.1.1 CONNACK exists only for the errors that have a return code. */
+  int connack = before_connack && (v5 || reason_code == MQTT_REASON_CODE_UNSUPPORTED_PROTOCOL_VERSION ||
+                                      reason_code == MQTT_REASON_CODE_CLIENT_IDENTIFIER_NOT_VALID);
+  int disconnect = !before_connack && v5 && before != MQTT_CODEC_CONNECTION_STATE_NEW;
+  /* 20 03 00 rc 00, 20 02 00 rc, or e0 01 rc. */
+  size_t size = connack ? (v5 ? 5u : 4u) : 3u;
+  int fits = size <= codec->peer_limits.maximum_packet_size;
   int reply = mqtt_codec_error_reply(codec, &message);
-  FUZZ_CHECK(reply == (connack || disconnect));
+  FUZZ_CHECK(reply == ((connack || disconnect) && fits));
   if (reply) {
     mqtt_result result;
     FUZZ_CHECK(message.type == (connack ? MQTT_PACKET_TYPE_CONNACK : MQTT_PACKET_TYPE_DISCONNECT));
@@ -251,6 +258,7 @@ static void check_error_reply(mqtt_codec *codec, mqtt_codec_connection_state bef
           (const char *)codec->encoder.reason_string.data);
     }
     FUZZ_CHECK(result == MQTT_RESULT_DONE);
+    FUZZ_CHECK(length == size);
   }
   memset(&message, 0, sizeof(message));
   message.type = MQTT_PACKET_TYPE_DISCONNECT;

@@ -298,20 +298,50 @@ TEST_CASE("v3.1.1 data types: the decoder rejects a Remaining Length of more tha
   REQUIRE(result.state == MQTT_CODEC_CONNECTION_STATE_CLOSED);
 }
 
-TEST_CASE("v3.1.1 data types: the decoder rejects a Remaining Length not in the fewest bytes", "[v311][data_types][decoder]") {
-  auto row = GENERATE(table<std::string, size_t>({ { "c0 80 00", 2 },
-      { "c0 80 80 00", 3 },
-      { "c0 80 80 80 00", 4 },
-      { "30 83 00 00 01 61", 2 },
-      { "30 83 80 00 00 01 61", 3 } }));
+TEST_CASE("v3.1.1 data types: the decoder accepts a Remaining Length not in the fewest bytes", "[v311][data_types][decoder]") {
+  /* MQTT 3.1.1 has no rule like [MQTT-1.5.5-1] of MQTT 5.0. */
+  auto row = GENERATE(table<std::string, Events>({ { "c0 80 00", { "pingreq" } },
+      { "c0 80 80 80 00", { "pingreq" } },
+      { "30 83 00 00 01 61", { "publish_begin", "topic_name=\"a\"", "payload=\"\"", QOS0_END } },
+      { "30 83 80 00 00 01 61", { "publish_begin", "topic_name=\"a\"", "payload=\"\"", QOS0_END } } }));
 
   Decoded result = decode_checked(a_connected_server, hex(std::get<0>(row)));
 
   INFO("bytes " << std::get<0>(row));
-  REQUIRE(result.result == MQTT_RESULT_ERROR);
-  REQUIRE(result.reason_code == MQTT_REASON_CODE_MALFORMED_PACKET);
-  REQUIRE(result.consumed == std::get<1>(row));
-  REQUIRE(result.events.empty());
+  REQUIRE(result.result == MQTT_RESULT_DONE);
+  REQUIRE(result.events == std::get<1>(row));
+}
+
+TEST_CASE("v3.1.1 data types: the server accepts a CONNECT whose Remaining Length is not in the fewest bytes",
+    "[v311][data_types][decoder]") {
+  Bytes minimal = connect_v311();
+  Bytes padded = u8(0x10) + u8(static_cast<uint8_t>(minimal[1] | 0x80u)) + u8(0) + Bytes(minimal.begin() + 2, minimal.end());
+
+  Decoded result = decode_checked(
+      [] {
+        return new_server();
+      },
+      padded);
+
+  REQUIRE(result.result == MQTT_RESULT_DONE);
+  REQUIRE(result.state == MQTT_CODEC_CONNECTION_STATE_CONNECTING);
+}
+
+TEST_CASE("v3.1.1 data types: the Maximum Packet Size counts every byte of a Remaining Length not in the fewest bytes",
+    "[v311][data_types][decoder]") {
+  Factory limited = [] {
+    EndpointPtr server = connected_server(4);
+    server->settings.maximum_packet_size = 2;
+    return server;
+  };
+
+  Decoded minimal = decode_checked(limited, hex("c0 00"));
+  Decoded padded = decode_checked(limited, hex("c0 80 00"));
+
+  REQUIRE(minimal.result == MQTT_RESULT_DONE);
+  REQUIRE(padded.result == MQTT_RESULT_ERROR);
+  REQUIRE(padded.reason_code == MQTT_REASON_CODE_PACKET_TOO_LARGE);
+  REQUIRE(padded.consumed == 2);
 }
 
 TEST_CASE(

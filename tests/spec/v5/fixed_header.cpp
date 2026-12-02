@@ -587,6 +587,21 @@ TEST_CASE("v5 fixed header: the decoder rejects a Remaining Length not in the fe
   REQUIRE(result.events.empty());
 }
 
+TEST_CASE("v5 fixed header: the server rejects a CONNECT whose Remaining Length is not in the fewest bytes at the "
+          "Protocol Version [MQTT-1.5.5-1]",
+    "[v5][fixed_header][decoder]") {
+  /* The server learns the version from the CONNECT, so it finds the error when it reads Protocol Version 5. */
+  Bytes minimal = connect_v5();
+  Bytes padded = u8(0x10) + u8(static_cast<uint8_t>(minimal[1] | 0x80u)) + u8(0) + Bytes(minimal.begin() + 2, minimal.end());
+
+  Decoded result = decode_checked(a_new_server, padded);
+
+  REQUIRE(result.result == MQTT_RESULT_ERROR);
+  REQUIRE(result.reason_code == MQTT_REASON_CODE_MALFORMED_PACKET);
+  REQUIRE(result.consumed == 9);
+  REQUIRE(result.events == Events{ "connect_begin" });
+}
+
 TEST_CASE("v5 fixed header: the server rejects a Remaining Length that ends inside a field", "[v5][fixed_header][decoder]") {
   /* The Remaining Length ends after the length of the first Topic Filter, which asks for 5 bytes. */
   Bytes bytes = hex("82 05 00 01 00 00 05") + raw("abcde") + u8(0);

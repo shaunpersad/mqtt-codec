@@ -14,7 +14,7 @@
 
 static mqtt_result refuse(mqtt_codec *codec, mqtt_reason_code reason_code, const char *text) {
   codec->encoder.reason_code = reason_code;
-  codec->encoder.reason_string = mqtt_text(text);
+  codec->encoder.reason_string = mqtt_codec__text(text);
   return MQTT_RESULT_ERROR;
 }
 
@@ -173,7 +173,7 @@ static unsigned int utf8_mode(const mqtt_codec *codec) {
 }
 
 static mqtt_result check_utf8(mqtt_codec *codec, mqtt_utf8_string string) {
-  if (mqtt_utf8_check(string.data, string.length, utf8_mode(codec))) {
+  if (mqtt_codec__utf8_check(string.data, string.length, utf8_mode(codec))) {
     return refuse(codec, MQTT_REASON_CODE_MALFORMED_PACKET, "a string is not valid UTF-8");
   }
   return MQTT_RESULT_DONE;
@@ -184,13 +184,13 @@ static mqtt_result check_topic(
     mqtt_codec *codec, mqtt_utf8_string string, uint8_t kind, mqtt_private_topic_state *topic) {
   mqtt_int2 i;
   TRY(check_utf8(codec, string));
-  mqtt_topic_init(topic, kind);
+  mqtt_codec__topic_init(topic, kind);
   for (i = 0; i < string.length; i++) {
-    if (mqtt_topic_step(topic, string.data[i])) {
+    if (mqtt_codec__topic_step(topic, string.data[i])) {
       return refuse(codec, MQTT_REASON_CODE_PROTOCOL_ERROR, "a Topic Name or Topic Filter is not valid");
     }
   }
-  if (mqtt_topic_finish(topic)) {
+  if (mqtt_codec__topic_finish(topic)) {
     return refuse(codec, MQTT_REASON_CODE_PROTOCOL_ERROR, "a Topic Filter is not valid");
   }
   return MQTT_RESULT_DONE;
@@ -214,20 +214,20 @@ static mqtt_result check_properties(mqtt_codec *codec, const mqtt_properties *p,
   if (!p) {
     return MQTT_RESULT_DONE;
   }
-  if (present & ~mqtt_properties_allowed(context)) {
+  if (present & ~mqtt_codec__properties_allowed(context)) {
     return refuse(codec, MQTT_REASON_CODE_MALFORMED_PACKET, "a property is not allowed in this packet");
   }
   if (p->subscription_identifiers_count > 1 && context != MQTT_PROPERTIES_PUBLISH) {
     return refuse(codec, MQTT_REASON_CODE_PROTOCOL_ERROR, "a property appears more than once");
   }
   for (id = 1; id <= MQTT_PROPERTY_IDENTIFIER_MAX; id++) {
-    mqtt_property_type type = mqtt_property_type_of(id);
+    mqtt_property_type type = mqtt_codec__property_type_of(id);
     mqtt_reason_code reason_code;
     if (!(present & MQTT_PROPERTY(id))) {
       continue;
     }
     if (type == MQTT_PROPERTY_TYPE_BYTE || type == MQTT_PROPERTY_TYPE_INT2 || type == MQTT_PROPERTY_TYPE_INT4) {
-      reason_code = mqtt_check_number_property(id, number_of(p, id), codec->peer_limits.topic_alias_maximum);
+      reason_code = mqtt_codec__check_number_property(id, number_of(p, id), codec->peer_limits.topic_alias_maximum);
       if (reason_code) {
         return refuse(codec, reason_code, "a property value is not valid");
       }
@@ -236,7 +236,7 @@ static mqtt_result check_properties(mqtt_codec *codec, const mqtt_properties *p,
     }
   }
   for (i = 0; i < p->subscription_identifiers_count; i++) {
-    if (mqtt_check_number_property(
+    if (mqtt_codec__check_number_property(
             MQTT_PROPERTY_IDENTIFIER_SUBSCRIPTION_IDENTIFIER, p->subscription_identifiers[i], 0)) {
       return refuse(codec,
           p->subscription_identifiers[i] > MQTT_MAX_INTV ? MQTT_REASON_CODE_MALFORMED_PACKET
@@ -251,7 +251,8 @@ static mqtt_result check_properties(mqtt_codec *codec, const mqtt_properties *p,
   if (present & P(RESPONSE_TOPIC)) {
     TRY(check_topic_name(codec, p->response_topic));
   }
-  if ((present & (P(REASON_STRING) | P(USER_PROPERTY))) && mqtt_problem_information_forbidden(codec, context, sender)) {
+  if ((present & (P(REASON_STRING) | P(USER_PROPERTY))) &&
+      mqtt_codec__problem_information_forbidden(codec, context, sender)) {
     return refuse(codec, MQTT_REASON_CODE_PROTOCOL_ERROR, "Request Problem Information 0 forbids this property");
   }
   if ((present & P(SUBSCRIPTION_IDENTIFIER)) && context == MQTT_PROPERTIES_PUBLISH && sender == MQTT_SENDER_CLIENT) {
@@ -273,7 +274,7 @@ static mqtt_result check_properties(mqtt_codec *codec, const mqtt_properties *p,
       return refuse(codec, MQTT_REASON_CODE_PROTOCOL_ERROR, "the CONNECT had no Authentication Method");
     }
     if (p->authentication_method.length != codec->session.authentication_method_length ||
-        mqtt_hash(p->authentication_method.data, p->authentication_method.length) !=
+        mqtt_codec__hash(p->authentication_method.data, p->authentication_method.length) !=
             codec->session.authentication_method_hash) {
       return refuse(codec, MQTT_REASON_CODE_BAD_AUTHENTICATION_METHOD, "the Authentication Method changed");
     }
@@ -310,7 +311,7 @@ static void put_property_list(writer *w, const mqtt_properties *p) {
       continue;
     }
     put_vbi(w, id);
-    switch (mqtt_property_type_of(id)) {
+    switch (mqtt_codec__property_type_of(id)) {
       case MQTT_PROPERTY_TYPE_BYTE:
         put_byte(w, (mqtt_byte)number_of(p, id));
         break;
@@ -363,7 +364,7 @@ static mqtt_result check_packet_identifier(mqtt_codec *codec, mqtt_int2 packet_i
 }
 
 static mqtt_result check_reason_code(mqtt_codec *codec, mqtt_packet_type type, mqtt_byte reason_code) {
-  if (!mqtt_reason_code_valid(type, reason_code, codec->protocol_version, self(codec))) {
+  if (!mqtt_codec__reason_code_valid(type, reason_code, codec->protocol_version, self(codec))) {
     return refuse(codec, MQTT_REASON_CODE_PROTOCOL_ERROR, "the Reason Code is not valid for the packet");
   }
   return MQTT_RESULT_DONE;
@@ -402,7 +403,7 @@ static mqtt_result check_connect(mqtt_codec *codec, const mqtt_connect_message *
     }
     TRY(check_topic_name(codec, c->will_topic));
     if (payload_format_utf8(codec, c->will_properties) &&
-        mqtt_utf8_check(c->will_payload.data, c->will_payload.length, 0)) {
+        mqtt_codec__utf8_check(c->will_payload.data, c->will_payload.length, 0)) {
       return refuse(codec, MQTT_REASON_CODE_PAYLOAD_FORMAT_INVALID, "the Will Payload is not valid UTF-8");
     }
   }
@@ -451,7 +452,7 @@ static mqtt_result check_publish(mqtt_codec *codec, const mqtt_publish_message *
     return refuse(codec, MQTT_REASON_CODE_RETAIN_NOT_SUPPORTED, "Retain is not available");
   }
   if (p->payload.data && payload_format_utf8(codec, p->properties) &&
-      mqtt_utf8_check(p->payload.data, p->payload.length, 0)) {
+      mqtt_codec__utf8_check(p->payload.data, p->payload.length, 0)) {
     return refuse(codec, MQTT_REASON_CODE_PAYLOAD_FORMAT_INVALID, "the payload is not valid UTF-8");
   }
   if (is_v5(codec) && p->qos > 0 && codec->send_quota == 0) {
@@ -548,7 +549,7 @@ static mqtt_result check_unsubscribe(mqtt_codec *codec, const mqtt_unsubscribe_m
 static mqtt_result check_reason_message(mqtt_codec *codec, mqtt_packet_type type, const mqtt_reason_message *r) {
   TRY(check_version_properties(codec, r->properties));
   TRY(check_reason_code(codec, type, r->reason_code));
-  if (type == MQTT_PACKET_TYPE_AUTH && !mqtt_auth_reason_code_allowed(codec, r->reason_code)) {
+  if (type == MQTT_PACKET_TYPE_AUTH && !mqtt_codec__auth_reason_code_allowed(codec, r->reason_code)) {
     return refuse(codec, MQTT_REASON_CODE_PROTOCOL_ERROR, "an AUTH before CONNACK must continue authentication");
   }
   if (is_v5(codec)) {
@@ -584,7 +585,7 @@ static mqtt_result check_message(mqtt_codec *codec, const mqtt_message *m) {
     return m->type == MQTT_PACKET_TYPE_CONNACK ? check_connack(codec, &m->body.connack)
                                                : check_reason_message(codec, m->type, &m->body.disconnect);
   }
-  reason_code = mqtt_check_flow(codec, m->type, self(codec));
+  reason_code = mqtt_codec__check_flow(codec, m->type, self(codec));
   if (reason_code) {
     return refuse(codec, reason_code, "the packet is not allowed in this direction or connection state");
   }
@@ -768,7 +769,7 @@ static void after_connect(mqtt_codec *codec, const mqtt_connect_message *c) {
   if (present & P(AUTHENTICATION_METHOD)) {
     codec->session.authentication_method_length = p->authentication_method.length;
     codec->session.authentication_method_hash =
-        mqtt_hash(p->authentication_method.data, p->authentication_method.length);
+        mqtt_codec__hash(p->authentication_method.data, p->authentication_method.length);
   }
   if (present & P(RECEIVE_MAXIMUM)) {
     codec->local_limits.receive_maximum = p->receive_maximum;
@@ -828,7 +829,7 @@ static void after_encode(mqtt_codec *codec, const mqtt_message *m) {
     case MQTT_PACKET_TYPE_PUBLISH:
       if (is_v5(codec) && m->body.publish.qos > 0) {
         codec->encoder.quota_used++;
-        mqtt_update_send_quota(codec);
+        mqtt_codec__update_send_quota(codec);
       }
       break;
     case MQTT_PACKET_TYPE_PUBACK:

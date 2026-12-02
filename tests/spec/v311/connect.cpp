@@ -933,3 +933,76 @@ TEST_CASE("v3.1.1 CONNECT: the server cannot send a DISCONNECT after an error", 
   REQUIRE(encoded.result == MQTT_RESULT_ERROR);
   REQUIRE(encoded.reason_code == MQTT_REASON_CODE_PROTOCOL_ERROR);
 }
+
+/**
+ * ERROR REPLY
+ */
+
+namespace {
+
+/* A new server that decoded bytes that must fail. */
+EndpointPtr server_failing(const Bytes &bytes, const Configure &configure = {}) {
+  EndpointPtr server = new_server(configure);
+  Decoded decoded = decode(*server, bytes);
+  INFO("setup: decode " << decoded);
+  REQUIRE(decoded.result == MQTT_RESULT_ERROR);
+  return server;
+}
+
+/* Builds the reply with mqtt_codec_error_reply, then encodes it. */
+Encoded encode_error_reply(Endpoint &endpoint) {
+  mqtt_message reply{};
+  INFO("setup: mqtt_codec_error_reply returns 1");
+  REQUIRE(mqtt_codec_error_reply(&endpoint.codec, &reply) == 1);
+  return encode(endpoint, reply);
+}
+
+} // namespace
+
+TEST_CASE("v3.1.1 CONNECT: the server has no error reply for a packet that breaks the CONNECT rules [MQTT-3.1.4-1] "
+          "[MQTT-3.1.0-1]",
+    "[v311][connect][encoder]") {
+  Bytes bytes = GENERATE(connect_v311(0x03), connect_v311(0x1E, str("c") + str("w") + bin(raw("x"))), hex("c0 00"));
+  EndpointPtr server = server_failing(bytes);
+  mqtt_message reply{};
+
+  int has_reply = mqtt_codec_error_reply(&server->codec, &reply);
+
+  INFO("bytes " << to_hex(bytes));
+  REQUIRE(has_reply == 0);
+}
+
+TEST_CASE("v3.1.1 CONNECT: the error reply to an unsupported Protocol Level is return code 0x01 [MQTT-3.1.2-2]",
+    "[v311][connect][encoder]") {
+  EndpointPtr server = server_failing(packet(0x10, str("MQTT") + u8(3) + u8(0x02) + u16(60) + str("c")));
+
+  Encoded reply = encode_error_reply(*server);
+
+  REQUIRE(reply.result == MQTT_RESULT_DONE);
+  REQUIRE(reply.bytes == hex("20 02 00 01"));
+}
+
+TEST_CASE("v3.1.1 CONNECT: the error reply to a zero-length Client Identifier with Clean Session 0 is return code 0x02 "
+          "[MQTT-3.1.3-9]",
+    "[v311][connect][encoder]") {
+  EndpointPtr server = server_failing(connect_v311(0x00, str("")));
+
+  Encoded reply = encode_error_reply(*server);
+
+  REQUIRE(reply.result == MQTT_RESULT_DONE);
+  REQUIRE(reply.bytes == hex("20 02 00 02"));
+}
+
+TEST_CASE("v3.1.1 CONNECT: the error reply to a callback error is a CONNACK with the matching return code",
+    "[v311][connect][encoder]") {
+  EndpointPtr server = server_failing(connect_v311(0x82, str("client") + str("user")), [](mqtt_codec_settings &s) {
+    s.on_connect_username = [](mqtt_codec *codec, const mqtt_byte *, mqtt_int2, mqtt_int2) {
+      return mqtt_codec_fail(codec, MQTT_REASON_CODE_BAD_USERNAME_OR_PASSWORD, "test");
+    };
+  });
+
+  Encoded reply = encode_error_reply(*server);
+
+  REQUIRE(reply.result == MQTT_RESULT_DONE);
+  REQUIRE(reply.bytes == hex("20 02 00 04"));
+}

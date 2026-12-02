@@ -6,7 +6,7 @@ void mqtt_codec_settings_init(mqtt_codec_settings *settings) {
   memset(settings, 0, sizeof(*settings));
 }
 
-void mqtt_limits_default(mqtt_codec_limits *limits) {
+void mqtt_codec__limits_default(mqtt_codec_limits *limits) {
   memset(limits, 0, sizeof(*limits));
   limits->receive_maximum = MQTT_MAX_INT2;
   limits->maximum_packet_size = MQTT_MAX_PACKET_SIZE;
@@ -24,23 +24,25 @@ void mqtt_codec_init(mqtt_codec *codec, mqtt_codec_mode mode, mqtt_codec_setting
   codec->connection_state = MQTT_CODEC_CONNECTION_STATE_NEW;
   codec->settings = settings;
   codec->context = context;
-  mqtt_limits_default(&codec->local_limits);
-  mqtt_limits_default(&codec->peer_limits);
+  mqtt_codec__limits_default(&codec->local_limits);
+  mqtt_codec__limits_default(&codec->peer_limits);
   codec->session.request_problem_information = 1;
   codec->session.connect_session_expiry_zero = 1;
   codec->decoder.stop_result = MQTT_RESULT_DONE;
-  mqtt_update_send_quota(codec);
+  mqtt_codec__update_send_quota(codec);
 }
 
-void mqtt_update_send_quota(mqtt_codec *codec) {
+void mqtt_codec__update_send_quota(mqtt_codec *codec) {
   mqtt_int2 maximum = codec->peer_limits.receive_maximum;
   mqtt_int2 used = codec->encoder.quota_used;
   codec->send_quota = used >= maximum ? 0 : (mqtt_int2)(maximum - used);
 }
 
 mqtt_result mqtt_codec_fail(mqtt_codec *codec, mqtt_reason_code reason_code, const char *reason_string) {
-  codec->decoder.reason_code = reason_code;
-  codec->decoder.reason_string = mqtt_text(reason_string ? reason_string : "");
+  /* A decoder error needs a Reason Code from 0x80 to 0xFF. A C caller can pass any int as the enum. */
+  int code = (int)reason_code;
+  codec->decoder.reason_code = code >= 0x80 && code <= 0xFF ? reason_code : MQTT_REASON_CODE_UNSPECIFIED_ERROR;
+  codec->decoder.reason_string = mqtt_codec__text(reason_string ? reason_string : "");
   codec->decoder.fail_called = 1;
   return MQTT_RESULT_ERROR;
 }
@@ -73,11 +75,29 @@ static mqtt_byte reply_fallback(mqtt_reason_code reason_code) {
   }
 }
 
+/* The size of each reply. A reply has no properties, so its size never changes. */
+enum {
+  REPLY_SIZE_CONNACK_V311 = 4, /* 20 02 00 rc */
+  REPLY_SIZE_CONNACK_V5 = 5,   /* 20 03 00 rc 00 */
+  REPLY_SIZE_DISCONNECT = 3    /* e0 01 rc */
+};
+
+static uint32_t reply_size(const mqtt_codec *codec) {
+  if (codec->session.error_reply == MQTT_ERROR_REPLY_DISCONNECT) {
+    return REPLY_SIZE_DISCONNECT;
+  }
+  return codec->protocol_version == MQTT_PROTOCOL_VERSION_5 ? REPLY_SIZE_CONNACK_V5 : REPLY_SIZE_CONNACK_V311;
+}
+
 int mqtt_codec_error_reply(const mqtt_codec *codec, mqtt_message *message) {
   mqtt_reason_code reason_code = codec->decoder.reason_code;
   mqtt_sender sender = codec->mode == MQTT_CODEC_MODE_SERVER ? MQTT_SENDER_SERVER : MQTT_SENDER_CLIENT;
   mqtt_byte code;
   memset(message, 0, sizeof(*message));
+  if (codec->session.error_reply != MQTT_ERROR_REPLY_NONE &&
+      reply_size(codec) > codec->peer_limits.maximum_packet_size) {
+    return 0;
+  }
   switch (codec->session.error_reply) {
     case MQTT_ERROR_REPLY_CONNACK:
       message->type = MQTT_PACKET_TYPE_CONNACK;
@@ -87,7 +107,7 @@ int mqtt_codec_error_reply(const mqtt_codec *codec, mqtt_message *message) {
       }
       code = (mqtt_byte)reason_code;
       message->body.connack.reason_code =
-          mqtt_reason_code_valid(MQTT_PACKET_TYPE_CONNACK, code, MQTT_PROTOCOL_VERSION_5, sender)
+          mqtt_codec__reason_code_valid(MQTT_PACKET_TYPE_CONNACK, code, MQTT_PROTOCOL_VERSION_5, sender)
               ? code
               : reply_fallback(reason_code);
       return 1;
@@ -95,7 +115,7 @@ int mqtt_codec_error_reply(const mqtt_codec *codec, mqtt_message *message) {
       message->type = MQTT_PACKET_TYPE_DISCONNECT;
       code = (mqtt_byte)reason_code;
       message->body.disconnect.reason_code =
-          mqtt_reason_code_valid(MQTT_PACKET_TYPE_DISCONNECT, code, MQTT_PROTOCOL_VERSION_5, sender)
+          mqtt_codec__reason_code_valid(MQTT_PACKET_TYPE_DISCONNECT, code, MQTT_PROTOCOL_VERSION_5, sender)
               ? code
               : reply_fallback(reason_code);
       return 1;

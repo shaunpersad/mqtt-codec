@@ -3,6 +3,11 @@
 
 #include "mqtt_codec/mqtt_codec.h"
 
+/*
+ * The source files share these functions, so the functions have external linkage. Their names start with
+ * mqtt_codec__ so that they cannot clash with a name in the application or in another MQTT library.
+ */
+
 /* The packets and parts of packets that can carry properties. */
 typedef enum {
   MQTT_PROPERTIES_CONNECT,
@@ -42,30 +47,31 @@ typedef enum { MQTT_SENDER_CLIENT, MQTT_SENDER_SERVER } mqtt_sender;
  * Reason Code of the error.
  */
 
-mqtt_utf8_string mqtt_text(const char *text);
+mqtt_utf8_string mqtt_codec__text(const char *text);
 
-mqtt_property_type mqtt_property_type_of(mqtt_intv identifier);
+mqtt_property_type mqtt_codec__property_type_of(mqtt_intv identifier);
 /* The properties that a context allows, as a mask of MQTT_PROPERTY bits. */
-uint64_t mqtt_properties_allowed(mqtt_properties_context context);
+uint64_t mqtt_codec__properties_allowed(mqtt_properties_context context);
 /* 1 when the property can appear more than once in the context. */
-int mqtt_property_repeatable(mqtt_intv identifier, mqtt_properties_context context);
+int mqtt_codec__property_repeatable(mqtt_intv identifier, mqtt_properties_context context);
 /* The context for the properties of an acknowledgement or other packet type. */
-mqtt_properties_context mqtt_properties_context_of(mqtt_packet_type type);
+mqtt_properties_context mqtt_codec__properties_context_of(mqtt_packet_type type);
 
 /* 1 when the sender can use the Reason Code in the packet type on a connection of this version. */
-int mqtt_reason_code_valid(mqtt_packet_type type, mqtt_byte reason_code, mqtt_byte version, mqtt_sender sender);
+int mqtt_codec__reason_code_valid(mqtt_packet_type type, mqtt_byte reason_code, mqtt_byte version, mqtt_sender sender);
 
 /* 1 when an AUTH Reason Code fits the connection state: before CONNACK, only Continue authentication. */
-int mqtt_auth_reason_code_allowed(const mqtt_codec *codec, mqtt_byte reason_code);
+int mqtt_codec__auth_reason_code_allowed(const mqtt_codec *codec, mqtt_byte reason_code);
 
 /* Checks that a packet of this type can pass from the sender, given the connection state. */
-mqtt_reason_code mqtt_check_flow(const mqtt_codec *codec, mqtt_packet_type type, mqtt_sender sender);
+mqtt_reason_code mqtt_codec__check_flow(const mqtt_codec *codec, mqtt_packet_type type, mqtt_sender sender);
 
 /* Checks the value of a numeric property. `limit_topic_alias` is the Topic Alias Maximum that applies. */
-mqtt_reason_code mqtt_check_number_property(mqtt_intv identifier, uint32_t value, mqtt_int2 topic_alias_maximum);
+mqtt_reason_code mqtt_codec__check_number_property(mqtt_intv identifier, uint32_t value, mqtt_int2 topic_alias_maximum);
 
 /* 1 when Request Problem Information 0 forbids a Reason String or User Property in the context. */
-int mqtt_problem_information_forbidden(const mqtt_codec *codec, mqtt_properties_context context, mqtt_sender sender);
+int mqtt_codec__problem_information_forbidden(
+    const mqtt_codec *codec, mqtt_properties_context context, mqtt_sender sender);
 
 /**
  * UTF-8 (rules.c)
@@ -78,9 +84,9 @@ int mqtt_problem_information_forbidden(const mqtt_codec *codec, mqtt_properties_
 #define MQTT_UTF8_CONTROLS 2u /* Also reject control characters and non-characters. */
 
 /* Reads one byte. Returns 0, or 1 when the bytes so far are not valid. */
-int mqtt_utf8_step(uint32_t *state, mqtt_utf8_code_point *code_point, mqtt_byte byte, unsigned int mode);
+int mqtt_codec__utf8_step(uint32_t *state, mqtt_utf8_code_point *code_point, mqtt_byte byte, unsigned int mode);
 /* Checks a whole buffer. Returns 0, or 1 when it is not valid. */
-int mqtt_utf8_check(const mqtt_byte *data, size_t length, unsigned int mode);
+int mqtt_codec__utf8_check(const mqtt_byte *data, size_t length, unsigned int mode);
 
 /**
  * TOPICS (rules.c)
@@ -90,19 +96,19 @@ int mqtt_utf8_check(const mqtt_byte *data, size_t length, unsigned int mode);
 #define MQTT_TOPIC_FILTER 1u
 #define MQTT_TOPIC_FILTER_SHARED 2u /* An MQTT 5.0 Topic Filter, which can be a Shared Subscription. */
 
-void mqtt_topic_init(mqtt_private_topic_state *topic, uint8_t kind);
+void mqtt_codec__topic_init(mqtt_private_topic_state *topic, uint8_t kind);
 /* Reads one byte. Returns 0, or MQTT_REASON_CODE_PROTOCOL_ERROR when a wildcard or ShareName is not valid. */
-mqtt_reason_code mqtt_topic_step(mqtt_private_topic_state *topic, mqtt_byte byte);
+mqtt_reason_code mqtt_codec__topic_step(mqtt_private_topic_state *topic, mqtt_byte byte);
 /* Checks the end. Returns 0 or MQTT_REASON_CODE_PROTOCOL_ERROR. An empty Topic Name passes. */
-mqtt_reason_code mqtt_topic_finish(const mqtt_private_topic_state *topic);
+mqtt_reason_code mqtt_codec__topic_finish(const mqtt_private_topic_state *topic);
 
 /**
  * HASH (rules.c)
  */
 
 #define MQTT_HASH_INIT 0xcbf29ce484222325u
-uint64_t mqtt_hash_step(uint64_t hash, mqtt_byte byte);
-uint64_t mqtt_hash(const mqtt_byte *data, size_t length);
+uint64_t mqtt_codec__hash_step(uint64_t hash, mqtt_byte byte);
+uint64_t mqtt_codec__hash(const mqtt_byte *data, size_t length);
 
 /* The packet that mqtt_codec_encode accepts after the decoder found an error. */
 #define MQTT_ERROR_REPLY_NONE 0u
@@ -113,8 +119,8 @@ uint64_t mqtt_hash(const mqtt_byte *data, size_t length);
  * LIMITS (codec.c)
  */
 
-void mqtt_limits_default(mqtt_codec_limits *limits);
+void mqtt_codec__limits_default(mqtt_codec_limits *limits);
 /* Updates send_quota from the peer's Receive Maximum and the PUBLISH packets in flight. */
-void mqtt_update_send_quota(mqtt_codec *codec);
+void mqtt_codec__update_send_quota(mqtt_codec *codec);
 
 #endif // MQTT_CODEC_INTERNAL_H
