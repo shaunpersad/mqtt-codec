@@ -245,3 +245,106 @@ TEST_CASE("v5 errors: the encoder sends nothing after the peer closes the connec
   REQUIRE(encoded.result == MQTT_RESULT_ERROR);
   REQUIRE(encoded.reason_code == MQTT_REASON_CODE_PROTOCOL_ERROR);
 }
+
+/**
+ * THE ERROR REPLY HELPER
+ */
+
+namespace {
+
+/* Builds the reply with mqtt_codec_error_reply, then encodes it. */
+Encoded encode_error_reply(Endpoint &endpoint) {
+  mqtt_message reply{};
+  INFO("setup: mqtt_codec_error_reply returns 1");
+  REQUIRE(mqtt_codec_error_reply(&endpoint.codec, &reply) == 1);
+  return encode(endpoint, reply);
+}
+
+/* A PUBLISH that uses Topic Alias 1, which is not valid when the receiver announced no Topic Alias Maximum. */
+const Bytes ALIAS_PUBLISH = hex("30 07 00 01 74 03 23 00 01 78");
+
+} // namespace
+
+TEST_CASE("v5 errors: the error reply before the CONNACK is a CONNACK that carries the Reason Code",
+    "[v5][errors][encoder]") {
+  EndpointPtr server = new_server();
+  must_fail(*server, connect_v5(props(), 0x03));
+
+  Encoded reply = encode_error_reply(*server);
+
+  REQUIRE(server->codec.decoder.reason_code == MQTT_REASON_CODE_MALFORMED_PACKET);
+  REQUIRE(reply.result == MQTT_RESULT_DONE);
+  REQUIRE(reply.bytes == hex("20 03 00 81 00"));
+}
+
+TEST_CASE("v5 errors: the error reply before the CONNACK carries 0x82 for an error that a CONNACK cannot carry",
+    "[v5][errors][encoder]") {
+  // A client can send packets before the CONNACK arrives. 0x94 (Topic Alias invalid) is not a CONNACK Reason Code.
+  EndpointPtr server = server_after(connect_v5());
+  must_fail(*server, ALIAS_PUBLISH);
+
+  Encoded reply = encode_error_reply(*server);
+
+  REQUIRE(server->codec.decoder.reason_code == MQTT_REASON_CODE_TOPIC_ALIAS_INVALID);
+  REQUIRE(reply.result == MQTT_RESULT_DONE);
+  REQUIRE(reply.bytes == hex("20 03 00 82 00"));
+}
+
+TEST_CASE("v5 errors: the error reply to an unsupported Protocol Version is an MQTT 3.1.1 CONNACK with return code 1",
+    "[v5][errors][encoder]") {
+  EndpointPtr server = new_server();
+  must_fail(*server, packet(0x10, str("MQTT") + u8(3) + u8(0x02) + u16(60) + str("c")));
+
+  Encoded reply = encode_error_reply(*server);
+
+  REQUIRE(reply.result == MQTT_RESULT_DONE);
+  REQUIRE(reply.bytes == hex("20 02 00 01"));
+}
+
+TEST_CASE("v5 errors: the error reply after the CONNACK is a DISCONNECT that carries the Reason Code",
+    "[v5][errors][encoder]") {
+  SECTION("server") {
+    EndpointPtr server = connected_server(5);
+    must_fail(*server, BAD_PUBLISH);
+
+    Encoded reply = encode_error_reply(*server);
+
+    REQUIRE(reply.bytes == hex("e0 01 82"));
+  }
+  SECTION("client") {
+    EndpointPtr client = connected_client(5);
+    must_fail(*client, ALIAS_PUBLISH);
+
+    Encoded reply = encode_error_reply(*client);
+
+    REQUIRE(reply.bytes == hex("e0 01 94"));
+  }
+}
+
+TEST_CASE("v5 errors: the error reply carries 0x80 for a callback error that the DISCONNECT cannot carry",
+    "[v5][errors][encoder]") {
+  // 0x9E (Shared Subscriptions not supported) is a DISCONNECT Reason Code that only a server sends.
+  EndpointPtr client = connected_client(5, [](mqtt_codec_settings &settings) {
+    settings.on_pingresp = [](mqtt_codec *codec) {
+      return mqtt_codec_fail(codec, static_cast<mqtt_reason_code>(0x9E), "test");
+    };
+  });
+  must_fail(*client, hex("d0 00"));
+
+  Encoded reply = encode_error_reply(*client);
+
+  REQUIRE(client->codec.decoder.reason_code == 0x9E);
+  REQUIRE(reply.bytes == hex("e0 01 80"));
+}
+
+TEST_CASE("v5 errors: there is no error reply on an MQTT 3.1.1 connection after the CONNACK",
+    "[v5][errors][encoder]") {
+  EndpointPtr endpoint = GENERATE(as<std::function<EndpointPtr()>>{}, [] { return connected_server(4); },
+      [] { return connected_client(4); })();
+  mqtt_message reply{};
+  must_fail(*endpoint, hex("f0 00"));
+
+  int has_reply = mqtt_codec_error_reply(&endpoint->codec, &reply);
+
+  REQUIRE(has_reply == 0);
+}

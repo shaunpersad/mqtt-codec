@@ -61,3 +61,45 @@ mqtt_connect_return_code mqtt_reason_code_to_connect_return_code(mqtt_reason_cod
       return MQTT_CONNECT_RETURN_CODE_SERVER_UNAVAILABLE;
   }
 }
+
+/* The Reason Code to report when the packet cannot carry the decoder's own code. */
+static mqtt_byte reply_fallback(mqtt_reason_code reason_code) {
+  switch (reason_code) {
+    case MQTT_REASON_CODE_RECEIVE_MAXIMUM_EXCEEDED:
+    case MQTT_REASON_CODE_TOPIC_ALIAS_INVALID:
+      return MQTT_REASON_CODE_PROTOCOL_ERROR;
+    default:
+      return MQTT_REASON_CODE_UNSPECIFIED_ERROR;
+  }
+}
+
+int mqtt_codec_error_reply(const mqtt_codec *codec, mqtt_message *message) {
+  mqtt_reason_code reason_code = codec->decoder.reason_code;
+  mqtt_sender sender = codec->mode == MQTT_CODEC_MODE_SERVER ? MQTT_SENDER_SERVER : MQTT_SENDER_CLIENT;
+  mqtt_byte code;
+  memset(message, 0, sizeof(*message));
+  switch (codec->session.error_reply) {
+    case MQTT_ERROR_REPLY_CONNACK:
+      message->type = MQTT_PACKET_TYPE_CONNACK;
+      if (codec->protocol_version != MQTT_PROTOCOL_VERSION_5) {
+        message->body.connack.reason_code = (mqtt_byte)mqtt_reason_code_to_connect_return_code(reason_code);
+        return 1;
+      }
+      code = (mqtt_byte)reason_code;
+      message->body.connack.reason_code =
+          mqtt_reason_code_valid(MQTT_PACKET_TYPE_CONNACK, code, MQTT_PROTOCOL_VERSION_5, sender)
+              ? code
+              : reply_fallback(reason_code);
+      return 1;
+    case MQTT_ERROR_REPLY_DISCONNECT:
+      message->type = MQTT_PACKET_TYPE_DISCONNECT;
+      code = (mqtt_byte)reason_code;
+      message->body.disconnect.reason_code =
+          mqtt_reason_code_valid(MQTT_PACKET_TYPE_DISCONNECT, code, MQTT_PROTOCOL_VERSION_5, sender)
+              ? code
+              : reply_fallback(reason_code);
+      return 1;
+    default:
+      return 0;
+  }
+}

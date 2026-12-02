@@ -66,6 +66,21 @@ mqtt_result mqtt_codec_fail(mqtt_codec *codec, mqtt_reason_code reason_code, con
  */
 mqtt_connect_return_code mqtt_reason_code_to_connect_return_code(mqtt_reason_code reason_code);
 
+/**
+ * Builds the packet that reports a decoder error to the peer, after mqtt_codec_decode returns MQTT_RESULT_ERROR.
+ * Encode the message, send it, then close the Network Connection.
+ *
+ * Returns 1 and fills `message` when a reply exists:
+ * - A CONNACK, when this is a server that has not sent its CONNACK. On MQTT 3.1.1 it carries the Connect Return
+ *   Code from mqtt_reason_code_to_connect_return_code.
+ * - Otherwise, on an MQTT 5.0 connection, a DISCONNECT.
+ * The reply carries decoder.reason_code when the packet allows it. Otherwise it carries 0x82 (Protocol Error) for
+ * 0x93 and 0x94, and 0x80 (Unspecified error) for the other codes.
+ *
+ * Returns 0 when the protocol has no reply for the error. Close the Network Connection without one.
+ */
+int mqtt_codec_error_reply(const mqtt_codec *codec, mqtt_message *message);
+
 #ifdef __cplusplus
 }
 #endif

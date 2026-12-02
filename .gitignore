@@ -58,3 +58,4 @@ dkms.conf
 build/
 build-*/
 cmake-build-*/
+fuzz-crash.bin
