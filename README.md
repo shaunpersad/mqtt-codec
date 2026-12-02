@@ -4,15 +4,15 @@ mqtt-codec is a streaming encoder and decoder for MQTT 3.1.1 and MQTT 5.0, writt
 
 ## Status
 
-The project is under active development and has no release yet. The public API can change without notice.
+The codec supports every packet, property, and rule of MQTT 3.1.1 and MQTT 5.0 that a codec can check. The public API is the two headers in `include/mqtt_codec`. Releases follow [Semantic Versioning](https://semver.org), so only a new major version can break code that uses the public API.
 
 ## Core tenets
 
-These rules guide every design decision. A change that breaks one of them needs a strong reason.
+Every part of the codec follows these rules, so code that uses the codec can rely on them.
 
 1. **Stream byte by byte.** The decoder is a state machine that consumes one byte at a time. Input can arrive in chunks of any size, split at any byte. The decoder never buffers a whole packet. For valid input, the decoder produces the same callbacks for every split of the same bytes. A field that breaks a rule can differ: a split can deliver the chunks before the bad byte, which one call would not deliver. So act on a field only after its chunks reach `total_length`.
 
-2. **Allocate nothing, copy nothing.** The caller owns all memory. The codec struct holds all decoder and encoder state. The decoder passes the caller pointers into the caller's own input buffer. The encoder writes into a buffer that the caller supplies. A PUBLISH payload can stay outside that buffer, so the caller can send a large payload without a copy.
+2. **Allocate nothing, copy nothing.** The caller owns all memory. The codec struct holds all decoder and encoder state. The decoder gives each callback a pointer into the caller's own input buffer. The encoder writes into a buffer that the caller supplies. A PUBLISH payload can stay outside that buffer, so the caller can send a large payload without a copy.
 
 3. **Report values through callbacks.** The decoder calls a callback for each variable-length field and each property, in wire order. Fixed-size fields, such as flags, Packet Identifiers, and Reason Codes, are in `decoder.packet` by the end callback. A string or binary field can arrive as more than one chunk, and each chunk carries the full length of the field. The caller sets only the callbacks it needs. A callback that returns anything other than `MQTT_RESULT_DONE` stops decoding with an error.
 
@@ -44,11 +44,24 @@ The application does these things:
 - Keep alive timers.
 - Session state: stored messages, in-flight retries, and packet identifier allocation.
 - The map from topic alias to topic name. The codec validates each alias, and the application stores the map, because a full map needs memory that the codec does not allocate.
+- The decision to accept or refuse a CONNECT, and the CONNACK that reports it.
+- The authentication method. The codec checks the order of the AUTH packets, and the application checks their content.
 - Subscription matching and message routing.
 
 ## Add the codec to a C project
 
 The codec needs a C99 compiler and nothing else. Use one of these:
+
+- **CMake, fetched.** Fetch a release tag at configure time:
+
+  ```cmake
+  include(FetchContent)
+  FetchContent_Declare(mqtt_codec
+      GIT_REPOSITORY https://github.com/shaunpersad/mqtt-codec.git
+      GIT_TAG v1.0.0)
+  FetchContent_MakeAvailable(mqtt_codec)
+  target_link_libraries(my_app PRIVATE mqtt_codec::mqtt_codec)
+  ```
 
 - **CMake, from source.** Add the repository to your project, for example as a Git submodule, then link the target:
 
@@ -57,12 +70,12 @@ The codec needs a C99 compiler and nothing else. Use one of these:
   target_link_libraries(my_app PRIVATE mqtt_codec::mqtt_codec)
   ```
 
-  The codec's tests and install rules are off when another project includes it.
+  When another project fetches or adds the codec, the codec's tests and install rules are off.
 
 - **CMake, installed.** Install the codec, then find it:
 
   ```cmake
-  find_package(mqtt_codec REQUIRED)
+  find_package(mqtt_codec 1.0 REQUIRED)
   target_link_libraries(my_app PRIVATE mqtt_codec::mqtt_codec)
   ```
 
@@ -141,6 +154,8 @@ After an error or a close, every later call returns the same result. The error r
 - A callback already encoded a DISCONNECT or a CONNACK that refuses.
 
 The codec applies each packet to its state before the end callback runs. So `on_connect_end` can encode the CONNACK, and `on_connack_end` sees the send quota from the CONNACK.
+
+A client can send packets after its CONNECT and before the CONNACK arrives. A server that refuses the CONNECT must not process those packets. To refuse, encode the CONNACK in `on_connect_end`, and the decoder stops at the end of the CONNECT. A server that decides later must ignore the callbacks for the packets after the CONNECT until it sends the CONNACK.
 
 ### Encode
 
@@ -247,6 +262,17 @@ The `dev` and `release` presets build them with a standalone driver that mutates
 When a check fails, the driver writes the input to `fuzz-crash.bin`. Pass a file to run it again: `./build/dev/mqtt_codec_fuzz fuzz-crash.bin`. Set `FUZZ_STATS=1` to print how many messages of each type the round-trip encoder accepted.
 
 The `libfuzzer` preset builds them for coverage-guided fuzzing. It needs a clang that ships libFuzzer, and Apple clang does not. CI runs each target with libFuzzer on Linux.
+
+## Make a change
+
+A change to the codec must keep the core tenets. Before a change merges, CI runs these checks:
+
+- The formatting check.
+- The spec test suite with gcc and clang, on Linux and macOS, and the `c-only` build.
+- The spec coverage script.
+- Both fuzz targets, with libFuzzer.
+
+A change to a protocol rule needs a test whose name includes the statement ID. When a statement does not apply to a codec, its coverage file gives the reason. A change that breaks the public API needs a new major version.
 
 ## Specifications
 

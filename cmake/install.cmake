@@ -18,9 +18,9 @@ install(EXPORT mqtt_codec_targets
 configure_package_config_file(cmake/mqtt_codec-config.cmake.in
     "${PROJECT_BINARY_DIR}/mqtt_codec-config.cmake"
     INSTALL_DESTINATION ${MQTT_CODEC_CMAKE_DIR})
-# Before 1.0, a minor version can break the API.
+# Releases follow Semantic Versioning, so any release with the same major version is compatible.
 write_basic_package_version_file("${PROJECT_BINARY_DIR}/mqtt_codec-config-version.cmake"
-    COMPATIBILITY SameMinorVersion)
+    COMPATIBILITY SameMajorVersion)
 install(FILES "${PROJECT_BINARY_DIR}/mqtt_codec-config.cmake" "${PROJECT_BINARY_DIR}/mqtt_codec-config-version.cmake"
     DESTINATION ${MQTT_CODEC_CMAKE_DIR})
 

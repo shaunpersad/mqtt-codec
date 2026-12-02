@@ -3,7 +3,7 @@ cmake_minimum_required(VERSION 3.21)
 # The library is C only. C++ is enabled only for the test suite, so a C project can build and use the codec
 # without a C++ compiler.
 project(mqtt_codec
-    VERSION 0.1.0
+    VERSION 1.0.0
     DESCRIPTION "A streaming MQTT 3.1.1 and MQTT 5.0 codec in C99"
     HOMEPAGE_URL "https://github.com/shaunpersad/mqtt-codec"
     LANGUAGES C)
