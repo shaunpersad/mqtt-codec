@@ -7,7 +7,7 @@ These tests check the codec against the MQTT 5.0 and MQTT 3.1.1 specifications. 
 - `v5/<packet>.cpp`: MQTT 5.0 rules for one packet type, for both the decoder and the encoder.
 - `v5/<topic>.cpp`: MQTT 5.0 rules that span packets, for example `data_types.cpp`, `flow_control.cpp`, and `topics.cpp`.
 - `v311/<packet>.cpp` and `v311/<topic>.cpp`: the same for MQTT 3.1.1.
-- `coverage/v5.md` and `coverage/v311.md`: every normative statement, with the tests that cover it or the reason it does not apply to a codec.
+- `coverage/<version>-<area>.md`: every normative statement, with "tested" or the reason it does not apply to a codec. `coverage/check.py` checks that every statement has a row, and that every tested statement appears in a test name.
 - `../codec/`: the API contract that the specifications do not define, for example chunked input and the result of a failed callback.
 
 ## Test names
@@ -54,10 +54,10 @@ The decoder can read the packet, but the content is not allowed:
 - A property value outside its range, for example a Receive Maximum of 0, or a byte property that must be 0 or 1.
 - A packet in the wrong direction or the wrong connection state, for example a second CONNECT.
 - A Packet Identifier of 0 where the packet needs one.
-- A Reason Code that is not valid for the packet type.
+- A Reason Code that is not valid for the packet type, or that the specification reserves for the other sender. For example, only a server sends 0x10 (No matching subscribers) in a PUBACK or PUBREC.
 - A Topic Name with a wildcard, or an empty Topic Name without a Topic Alias.
 - A Topic Filter with a wildcard in the wrong place, an empty Topic Filter, or a Shared Subscription with an empty or invalid ShareName.
-- A SUBSCRIBE or UNSUBSCRIBE with no Topic Filters.
+- A SUBSCRIBE or UNSUBSCRIBE with no Topic Filters, or a SUBACK or MQTT 5.0 UNSUBACK with no Reason Codes.
 - Authentication Data without an Authentication Method, or an AUTH packet when the CONNECT had no Authentication Method.
 
 ### Specific Reason Codes
@@ -83,12 +83,32 @@ The encoder applies the same rules to outgoing messages, and reports the same Re
 
 The codec reports MQTT 3.1.1 errors with the same MQTT 5.0 Reason Codes. A server can convert one to a Connect Return Code with `mqtt_reason_code_to_connect_return_code`.
 
+- A zero-length Client Identifier with Clean Session 0 is error 0x85 (Client Identifier not valid), which converts to Connect Return Code 0x02.
+- A Password Flag without the User Name Flag is a Malformed Packet.
+- Packet type 15 is a Protocol Error, because AUTH is an MQTT 5.0 packet.
+
 ### Callbacks
 
 - A begin callback runs after the decoder reads the fixed header.
 - A `properties_begin` callback runs whenever the packet contains a Property Length, including a Property Length of 0.
 - A string, binary, or payload callback runs at least once for every field that the packet contains, including a field of zero length. It does not run for an absent field.
 - An end callback runs after the last byte of the packet. The decoded fields in `decoder.packet` are final at that point.
+- The decoder checks a field before it delivers the field. A field that breaks a rule produces no event, and a property that the packet does not allow fails before its callback runs.
+- A PUBLISH payload callback runs once with a length of 0 for an empty payload.
+
+### Error offsets
+
+When `mqtt_codec_decode` returns `MQTT_RESULT_ERROR`, `decoder.data_parsed` is the offset of the byte that caused the error. The tests assert these offsets:
+
+- A fixed header error (packet type, flags, direction, connection state, or a PUBLISH limit): the first byte.
+- A Remaining Length error: the byte that shows it. A fifth length byte fails at the fourth byte. A length that is not in the fewest bytes fails at its last byte. A packet above the Maximum Packet Size fails at the last length byte.
+- A value that breaks a rule: the last byte of the value. Examples are a Protocol Version, a reserved flag, a Packet Identifier of 0, a Reason Code, and a property value.
+- A property identifier that is unknown, repeated, or not allowed: the last byte of the identifier.
+- A length prefix larger than the bytes left: the last byte of the prefix.
+- UTF-8, a wildcard, or a ShareName that breaks a rule: the first byte where the field can no longer be valid. A field that ends inside a UTF-8 character fails at its last byte.
+- A field that is required and missing, or a field that runs past the end of the packet: the last byte of the packet.
+- Bytes after the last field: the first extra byte.
+- A callback that returns an error: the last byte that the decoder read before the callback.
 
 ## Connection state
 
@@ -111,7 +131,7 @@ A Reason Code that the specification lists for the other sender only is a Protoc
 ### States
 
 1. **New.** The client must send CONNECT first, and the server must receive it first. Any other packet is a Protocol Error.
-2. **Connecting.** CONNECT has passed, and CONNACK has not.
+2. **Connecting.** CONNECT has passed, and CONNACK has not. An AUTH packet in this state must carry Reason Code 0x18 (Continue authentication).
    - The server decoder accepts any client packet except a second CONNECT, because a client can send packets before it receives CONNACK. After a CONNECT with an Authentication Method, the server decoder accepts only AUTH and DISCONNECT.
    - The client encoder follows the same rules.
    - The server encoder accepts only CONNACK, and AUTH when the CONNECT had an Authentication Method.
@@ -150,6 +170,7 @@ Other rules that depend on the CONNECT:
 
 - Request Problem Information 0: a client that sent it rejects a Reason String or User Property in any packet other than PUBLISH, CONNACK, and DISCONNECT. The server encoder refuses to send one.
 - Request Response Information: Response Information in a CONNACK is a Protocol Error unless the CONNECT asked for it with the value 1.
+- Clean Start: a server must not send Session Present 1 after a CONNECT with Clean Start 1. An MQTT 5.0 client rejects it as a Protocol Error. An MQTT 3.1.1 client accepts it, because that specification leaves the choice to the client.
 - Session Expiry Interval: when the CONNECT had none, or had 0, a client DISCONNECT with a non-zero Session Expiry Interval is a Protocol Error. A server DISCONNECT with any Session Expiry Interval is a Protocol Error.
 - Authentication Method: when the CONNECT had one, every AUTH and a successful CONNACK must carry the same one. A missing method is a Protocol Error. A different method is error 0x8C. The codec compares a hash of the method, because it does not store the bytes. When the CONNECT had no Authentication Method, an AUTH packet, or an Authentication Method in the CONNACK, is a Protocol Error.
 - Topic Alias: an empty Topic Name needs a Topic Alias. A Topic Alias of 0, or above `local_limits.topic_alias_maximum`, is error 0x94. The application keeps the map from alias to topic.
@@ -160,8 +181,10 @@ Other rules that depend on the CONNECT:
 - The encoder writes the shortest form that the specification allows.
   - PUBACK, PUBREC, PUBREL, and PUBCOMP with Reason Code 0x00 and no properties have a Remaining Length of 2.
   - With another Reason Code and no properties, they have a Remaining Length of 3, with no Property Length.
-  - DISCONNECT and AUTH with Reason Code 0x00 and no properties have a Remaining Length of 0.
-  - With another Reason Code and no properties, they have a Remaining Length of 1.
+  - DISCONNECT with Reason Code 0x00 and no properties has a Remaining Length of 0.
+  - With another Reason Code and no properties, it has a Remaining Length of 1.
+  - AUTH always carries an Authentication Method, so it always has a Reason Code and properties.
 - A NULL properties pointer and an empty `mqtt_properties` both encode a Property Length of 0 where the packet needs one.
-- On an MQTT 3.1.1 connection, a message with a non-NULL properties pointer is a Protocol Error. So are Reason Codes in an UNSUBACK, and a DISCONNECT Reason Code other than 0x00.
+- On an MQTT 3.1.1 connection, a message with a non-NULL properties pointer is a Protocol Error. So are Reason Codes in an UNSUBACK, a Reason Code other than 0x00 in an acknowledgement or a DISCONNECT, and the MQTT 5.0 Subscription Options (a Malformed Packet).
+- A value that no Variable Byte Integer can hold, such as a Subscription Identifier above 268,435,455, is a Malformed Packet. A packet with a Remaining Length above 268,435,455 is error 0x95.
 - Properties appear in increasing order of identifier. Subscription Identifiers and User Properties appear in array order at their place in that sequence.
