@@ -1,7 +1,7 @@
 #ifndef MQTT_CODEC_TESTS_RECORDER_H
 #define MQTT_CODEC_TESTS_RECORDER_H
 
-#include "mqtt_codec.h"
+#include "mqtt_codec/mqtt_codec.h"
 
 #include <string>
 #include <vector>

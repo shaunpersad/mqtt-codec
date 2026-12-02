@@ -1,11 +1,12 @@
 #ifndef MQTT_CODEC_MQTT_H
 #define MQTT_CODEC_MQTT_H
-#ifdef __cplusplus
-extern "C" {
-#endif
 
 #include <stddef.h>
 #include <stdint.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
 
 #define MQTT_MAX_INT2 65535u
 #define MQTT_MAX_INT4 4294967295u
@@ -691,4 +692,4 @@ struct mqtt_codec {
 #ifdef __cplusplus
 }
 #endif
-#endif // MQTT_CODEC_MQTT_H
+#endif /* MQTT_CODEC_MQTT_H */

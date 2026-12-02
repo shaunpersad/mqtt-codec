@@ -1,10 +1,11 @@
 #ifndef MQTT_CODEC_MQTT_CODEC_H
 #define MQTT_CODEC_MQTT_CODEC_H
+
+#include "mqtt.h"
+
 #ifdef __cplusplus
 extern "C" {
 #endif
-
-#include "mqtt.h"
 
 /**
  * Sets every setting to 0 and every callback to NULL.
@@ -84,4 +85,4 @@ int mqtt_codec_error_reply(const mqtt_codec *codec, mqtt_message *message);
 #ifdef __cplusplus
 }
 #endif
-#endif // MQTT_CODEC_MQTT_CODEC_H
+#endif /* MQTT_CODEC_MQTT_CODEC_H */

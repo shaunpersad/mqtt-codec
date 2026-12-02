@@ -2,7 +2,7 @@
 #define MQTT_CODEC_TESTS_HARNESS_H
 
 #include "bytes.h"
-#include "mqtt_codec.h"
+#include "mqtt_codec/mqtt_codec.h"
 #include "recorder.h"
 
 #include <cstring>

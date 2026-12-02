@@ -24,7 +24,7 @@ These rules guide every design decision. A change that breaks one of them needs 
 
 7. **Enforce the limits that each side announces.** The codec records the limits that it sends to the peer: Receive Maximum, Maximum Packet Size, and Topic Alias Maximum. The decoder enforces them on incoming packets. The codec also records the limits and capabilities that the peer announces. The encoder enforces them on outgoing packets.
 
-8. **Stay small and portable.** The code is C99 with no dependencies outside the C standard library. Small layers build on each other. Data type codecs (integers, variable byte integers, binary data, UTF-8 strings, string pairs) make up the property codec. The data type codecs and the property codec make up the packet codecs.
+8. **Stay small and portable.** The code is C99 with no dependencies outside the C standard library. A C project builds and links the codec with only a C compiler. The test suite uses C++, and C++ is never a requirement for using the codec. Small layers build on each other. Data type codecs (integers, variable byte integers, binary data, UTF-8 strings, string pairs) make up the property codec. The data type codecs and the property codec make up the packet codecs.
 
 9. **Trace every rule to the specification.** Each normative statement in the specification (for example `[MQTT-3.1.2-3]`) that applies to a codec has at least one test. The test name includes the statement ID. A coverage file lists the statements that do not apply to a codec, with the reason for each.
 
@@ -46,16 +46,52 @@ The application does these things:
 - The map from topic alias to topic name. The codec validates each alias, and the application stores the map, because a full map needs memory that the codec does not allocate.
 - Subscription matching and message routing.
 
+## Add the codec to a C project
+
+The codec needs a C99 compiler and nothing else. Use one of these:
+
+- **CMake, from source.** Add the repository to your project, for example as a Git submodule, then link the target:
+
+  ```cmake
+  add_subdirectory(third_party/mqtt-codec)
+  target_link_libraries(my_app PRIVATE mqtt_codec::mqtt_codec)
+  ```
+
+  The codec's tests and install rules are off when another project includes it.
+
+- **CMake, installed.** Install the codec, then find it:
+
+  ```cmake
+  find_package(mqtt_codec REQUIRED)
+  target_link_libraries(my_app PRIVATE mqtt_codec::mqtt_codec)
+  ```
+
+- **Any other build system.** The install includes a pkg-config file:
+
+  ```bash
+  cc -std=c99 $(pkg-config --cflags mqtt_codec) my_app.c $(pkg-config --libs mqtt_codec) -o my_app
+  ```
+
+To install the codec without building the tests, which need C++:
+
+```bash
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DMQTT_CODEC_BUILD_TESTS=OFF
+cmake --build build
+cmake --install build --prefix /usr/local
+```
+
+The library is static. The headers compile as C99, C11, C17, C23, and C++.
+
 ## Usage
 
-Include `mqtt_codec.h`. `src/mqtt.h` documents every type, setting, and callback.
+Include `<mqtt_codec/mqtt_codec.h>`. `include/mqtt_codec/mqtt.h` documents every type, setting, and callback.
 
 ### Set up a codec
 
 Each Network Connection gets its own `mqtt_codec`, as a client or as a server. The settings hold the callbacks, and the codec keeps a pointer to them, so the settings must outlive the codec. Several codecs can share one settings struct. The context pointer is for the application.
 
 ```c
-#include "mqtt_codec.h"
+#include <mqtt_codec/mqtt_codec.h>
 
 static mqtt_result on_topic_name(mqtt_codec *codec, const mqtt_byte *at, mqtt_int2 length, mqtt_int2 total) {
   /* A field can arrive in chunks. `at` points into the buffer given to mqtt_codec_decode. */
@@ -147,6 +183,54 @@ The codec reads the limits from the CONNECT and CONNACK packets that pass throug
 To announce a limit, set the property in the CONNECT or CONNACK message. For example, a client that sets `receive_maximum` to 10 in its CONNECT makes its decoder reject an eleventh unacknowledged QoS 1 or QoS 2 PUBLISH with 0x93 (Receive Maximum exceeded).
 
 `settings.maximum_packet_size` is the largest packet that the decoder accepts. When the CONNECT or CONNACK that this side sends announces a smaller Maximum Packet Size, the decoder uses that one.
+
+## Build and test
+
+The build needs CMake 3.21 or later. The library needs a C99 compiler, and the spec test suite also needs a C++17 compiler. The presets in `CMakePresets.json` cover the common builds:
+
+| Preset | Build |
+|---|---|
+| `dev` | Debug, with AddressSanitizer and UndefinedBehaviorSanitizer |
+| `release` | Optimized, with no sanitizers |
+| `c-only` | The library and the C checks, with no C++ compiler |
+| `libfuzzer` | The fuzz targets linked with libFuzzer |
+
+```bash
+cmake --preset dev
+cmake --build --preset dev
+ctest --preset dev
+```
+
+Each preset builds in `build/<preset>` and treats warnings as errors. `ctest` runs three tests:
+
+- `tests_run`, the spec test suite. It uses [Catch2](https://github.com/catchorg/Catch2) v3, vendored in `tests/_catch`. `tests/spec/README.md` describes how the spec tests are organized, and the decisions where the specification leaves room.
+- `c_smoke`, a C program that uses the codec through its public headers.
+- `c_consumer`, which builds that program as a separate C-only project in three ways: `add_subdirectory`, `find_package`, and pkg-config. A C++ compiler is not available to it, so any step that needs C++ fails.
+
+The build also compiles each public header on its own as C99, C11, C17, and C23, with `-pedantic-errors`.
+
+Each spec test name includes the IDs of the normative statements it covers. This script checks that every statement has a test or a reason it does not apply:
+
+```bash
+python3 tests/spec/coverage/check.py
+```
+
+### Fuzzing
+
+There are two fuzz targets in `fuzz/`:
+
+- `mqtt_codec_fuzz` decodes arbitrary bytes from 8 connection states. It decodes each input whole and in split calls, and requires the same result from both.
+- `mqtt_codec_round_trip_fuzz` builds messages from arbitrary bytes and encodes them. The peer must decode each message that the encoder accepts, and report the same values.
+
+The `dev` and `release` presets build them with a standalone driver that mutates built-in seeds, so they run with any compiler:
+
+```bash
+./build/dev/mqtt_codec_fuzz --iterations 1000000
+```
+
+When a check fails, the driver writes the input to `fuzz-crash.bin`. Pass a file to run it again: `./build/dev/mqtt_codec_fuzz fuzz-crash.bin`. Set `FUZZ_STATS=1` to print how many messages of each type the round-trip encoder accepted.
+
+The `libfuzzer` preset builds them for coverage-guided fuzzing. It needs a clang that ships libFuzzer, and Apple clang does not. CI runs each target with libFuzzer on Linux.
 
 ## Specifications
 

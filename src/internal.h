@@ -1,7 +1,7 @@
 #ifndef MQTT_CODEC_INTERNAL_H
 #define MQTT_CODEC_INTERNAL_H
 
-#include "mqtt_codec.h"
+#include "mqtt_codec/mqtt_codec.h"
 
 /* The packets and parts of packets that can carry properties. */
 typedef enum {

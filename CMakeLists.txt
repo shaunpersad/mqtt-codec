@@ -1,50 +1,91 @@
-cmake_minimum_required(VERSION 3.15)
-project(mqtt_codec C CXX)
+cmake_minimum_required(VERSION 3.21)
 
-set(CMAKE_C_STANDARD 99)
-set(CMAKE_C_STANDARD_REQUIRED ON)
+# The library is C only. C++ is enabled only for the test suite, so a C project can build and use the codec
+# without a C++ compiler.
+project(mqtt_codec
+    VERSION 0.1.0
+    DESCRIPTION "A streaming MQTT 3.1.1 and MQTT 5.0 codec in C99"
+    HOMEPAGE_URL "https://github.com/shaunpersad/mqtt-codec"
+    LANGUAGES C)
 
+option(MQTT_CODEC_BUILD_TESTS "Build the tests. The test suite needs a C++17 compiler." ${PROJECT_IS_TOP_LEVEL})
+option(MQTT_CODEC_BUILD_FUZZER "Build the fuzz targets" OFF)
+option(MQTT_CODEC_LIBFUZZER "Link the fuzz targets with libFuzzer instead of the standalone driver" OFF)
 option(MQTT_CODEC_SANITIZE "Build with AddressSanitizer and UndefinedBehaviorSanitizer" OFF)
-option(MQTT_CODEC_BUILD_TESTS "Build the test suite" ON)
-option(MQTT_CODEC_BUILD_FUZZER "Build the fuzz target mqtt_codec_fuzz" OFF)
-option(MQTT_CODEC_LIBFUZZER "Link the fuzz target with libFuzzer instead of the standalone driver" OFF)
+option(MQTT_CODEC_WERROR "Treat compiler warnings as errors" OFF)
+option(MQTT_CODEC_INSTALL "Generate the install rules" ${PROJECT_IS_TOP_LEVEL})
 
-file(GLOB_RECURSE MQTT_CODEC_SOURCES CONFIGURE_DEPENDS src/*.c src/*.h)
-add_library(mqtt_codec STATIC ${MQTT_CODEC_SOURCES})
-target_include_directories(mqtt_codec PUBLIC src)
-if (CMAKE_C_COMPILER_ID MATCHES "Clang|GNU")
-  # The decoder resumes inside a switch, so its AWAIT macro falls through into a case label on purpose.
-  target_compile_options(mqtt_codec PRIVATE -Wall -Wextra -Wpedantic -Wshadow -Wconversion -Wno-sign-conversion
-      -Wno-implicit-fallthrough)
+if (PROJECT_IS_TOP_LEVEL)
+  set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 endif ()
 
-if (MQTT_CODEC_SANITIZE)
-  add_compile_options(-fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer)
-  add_link_options(-fsanitize=address,undefined)
-  target_compile_options(mqtt_codec PRIVATE -fsanitize=address,undefined -fno-sanitize-recover=all)
+# These apply to this project's directories only, never to a parent project.
+set(CMAKE_C_STANDARD 99)
+set(CMAKE_C_STANDARD_REQUIRED ON)
+set(CMAKE_C_EXTENSIONS OFF)
+
+include(GNUInstallDirs)
+
+# Adds the sanitizer flags to one of this project's targets.
+function(mqtt_codec_sanitize target)
+  if (MQTT_CODEC_SANITIZE)
+    target_compile_options(${target} PRIVATE -fsanitize=address,undefined -fno-sanitize-recover=all
+        -fno-omit-frame-pointer)
+    target_link_options(${target} PRIVATE -fsanitize=address,undefined)
+  endif ()
+endfunction()
+
+# Adds the warning flags to one of this project's C targets.
+function(mqtt_codec_warnings target)
+  if (CMAKE_C_COMPILER_ID MATCHES "Clang|GNU")
+    target_compile_options(${target} PRIVATE -Wall -Wextra -Wpedantic -Wshadow -Wconversion -Wno-sign-conversion)
+    if (MQTT_CODEC_WERROR)
+      target_compile_options(${target} PRIVATE -Werror)
+    endif ()
+  endif ()
+endfunction()
+
+add_library(mqtt_codec STATIC
+    src/codec.c
+    src/decode.c
+    src/encode.c
+    src/rules.c
+    src/internal.h
+    include/mqtt_codec/mqtt.h
+    include/mqtt_codec/mqtt_codec.h)
+add_library(mqtt_codec::mqtt_codec ALIAS mqtt_codec)
+# The public headers need C99, so a consumer compiles them as C99 or later.
+target_compile_features(mqtt_codec PUBLIC c_std_99)
+target_include_directories(mqtt_codec
+    PUBLIC $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include> $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
+    PRIVATE src)
+mqtt_codec_warnings(mqtt_codec)
+if (CMAKE_C_COMPILER_ID MATCHES "Clang|GNU")
+  # The decoder resumes inside a switch, so its AWAIT macro falls through into a case label on purpose.
+  target_compile_options(mqtt_codec PRIVATE -Wno-implicit-fallthrough)
+endif ()
+mqtt_codec_sanitize(mqtt_codec)
+if (MQTT_CODEC_BUILD_FUZZER AND MQTT_CODEC_LIBFUZZER)
+  # libFuzzer needs coverage feedback from the codec, not only from the fuzz target.
+  target_compile_options(mqtt_codec PRIVATE -fsanitize=fuzzer-no-link)
+endif ()
+
+if (MQTT_CODEC_INSTALL)
+  include(cmake/install.cmake)
 endif ()
 
 if (MQTT_CODEC_BUILD_TESTS)
+  include(CheckLanguage)
+  check_language(CXX)
+  if (CMAKE_CXX_COMPILER)
+    enable_language(CXX)
+  else ()
+    message(WARNING "mqtt_codec: no C++ compiler, so only the C tests build. The spec test suite needs C++17.")
+  endif ()
   enable_testing()
   add_subdirectory(tests)
 endif ()
 
 if (MQTT_CODEC_BUILD_FUZZER)
-  if (MQTT_CODEC_LIBFUZZER)
-    # libFuzzer needs coverage feedback from the codec, not only from the fuzz target.
-    target_compile_options(mqtt_codec PRIVATE -fsanitize=fuzzer-no-link)
-  endif ()
-  # Each target links libFuzzer, or the standalone driver when libFuzzer is not available.
-  function(mqtt_codec_add_fuzzer name source)
-    if (MQTT_CODEC_LIBFUZZER)
-      add_executable(${name} ${source} fuzz/fuzz_support.c)
-      target_compile_options(${name} PRIVATE -fsanitize=fuzzer)
-      target_link_options(${name} PRIVATE -fsanitize=fuzzer)
-    else ()
-      add_executable(${name} ${source} fuzz/fuzz_support.c fuzz/standalone.c)
-    endif ()
-    target_link_libraries(${name} PRIVATE mqtt_codec)
-  endfunction()
-  mqtt_codec_add_fuzzer(mqtt_codec_fuzz fuzz/decode_fuzzer.c)
-  mqtt_codec_add_fuzzer(mqtt_codec_round_trip_fuzz fuzz/round_trip_fuzzer.c)
+  add_subdirectory(fuzz)
 endif ()

@@ -1,7 +1,7 @@
 // One test for each bug found in the first version of the codec, before the rewrite. Each name starts with
 // "regression:" and says what the old code did wrong. The spec tests cover the same rules in more depth.
 
-#include "../_catch/catch.hpp"
+#include <catch_amalgamated.hpp>
 #include "../_support/harness.h"
 
 using Events = std::vector<std::string>;

@@ -1,6 +1,6 @@
 #include "harness.h"
 
-#include "../_catch/catch.hpp"
+#include <catch_amalgamated.hpp>
 
 #include <cstdio>
 

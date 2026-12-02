@@ -1,7 +1,7 @@
 #ifndef MQTT_CODEC_FUZZ_SUPPORT_H
 #define MQTT_CODEC_FUZZ_SUPPORT_H
 
-#include "mqtt_codec.h"
+#include "mqtt_codec/mqtt_codec.h"
 
 #include <stdint.h>
 #include <stdio.h>

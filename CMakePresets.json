@@ -1,0 +1,71 @@
+{
+  "version": 3,
+  "cmakeMinimumRequired": { "major": 3, "minor": 21, "patch": 0 },
+  "configurePresets": [
+    {
+      "name": "base",
+      "hidden": true,
+      "binaryDir": "${sourceDir}/build/${presetName}",
+      "cacheVariables": {
+        "MQTT_CODEC_BUILD_FUZZER": "ON",
+        "MQTT_CODEC_WERROR": "ON"
+      }
+    },
+    {
+      "name": "dev",
+      "displayName": "Debug with AddressSanitizer and UndefinedBehaviorSanitizer",
+      "inherits": "base",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug",
+        "MQTT_CODEC_SANITIZE": "ON"
+      }
+    },
+    {
+      "name": "release",
+      "displayName": "Optimized, with no sanitizers",
+      "inherits": "base",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release"
+      }
+    },
+    {
+      "name": "c-only",
+      "displayName": "C compiler only: the library, the C checks, and no spec suite",
+      "inherits": "base",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug",
+        "CMAKE_CXX_COMPILER": "false",
+        "MQTT_CODEC_BUILD_FUZZER": "OFF"
+      }
+    },
+    {
+      "name": "libfuzzer",
+      "displayName": "Fuzz targets linked with libFuzzer (needs a clang that ships it)",
+      "inherits": "base",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "RelWithDebInfo",
+        "CMAKE_C_COMPILER": "clang",
+        "MQTT_CODEC_BUILD_TESTS": "OFF",
+        "MQTT_CODEC_LIBFUZZER": "ON",
+        "MQTT_CODEC_SANITIZE": "ON"
+      }
+    }
+  ],
+  "buildPresets": [
+    { "name": "dev", "configurePreset": "dev" },
+    { "name": "release", "configurePreset": "release" },
+    { "name": "c-only", "configurePreset": "c-only" },
+    { "name": "libfuzzer", "configurePreset": "libfuzzer" }
+  ],
+  "testPresets": [
+    {
+      "name": "base",
+      "hidden": true,
+      "output": { "outputOnFailure": true },
+      "execution": { "noTestsAction": "error" }
+    },
+    { "name": "dev", "inherits": "base", "configurePreset": "dev" },
+    { "name": "release", "inherits": "base", "configurePreset": "release" },
+    { "name": "c-only", "inherits": "base", "configurePreset": "c-only" }
+  ]
+}

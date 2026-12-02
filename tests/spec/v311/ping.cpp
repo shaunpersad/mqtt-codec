@@ -1,4 +1,4 @@
-#include "../../_catch/catch.hpp"
+#include <catch_amalgamated.hpp>
 #include "../../_support/harness.h"
 
 using Events = std::vector<std::string>;

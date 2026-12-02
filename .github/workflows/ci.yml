@@ -6,43 +6,59 @@ on:
 
 jobs:
   test:
-    name: Tests (${{ matrix.os }}, ${{ matrix.cc }}, ${{ matrix.build }})
+    name: Tests (${{ matrix.os }}, ${{ matrix.cc }}, ${{ matrix.preset }})
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
         include:
-          # Debug builds run with AddressSanitizer and UndefinedBehaviorSanitizer.
-          - { os: ubuntu-latest, cc: gcc, cxx: g++, build: Debug, sanitize: "ON" }
-          - { os: ubuntu-latest, cc: clang, cxx: clang++, build: Debug, sanitize: "ON" }
-          - { os: macos-latest, cc: clang, cxx: clang++, build: Debug, sanitize: "ON" }
+          # The dev preset runs with AddressSanitizer and UndefinedBehaviorSanitizer.
+          - { os: ubuntu-latest, cc: gcc, cxx: g++, preset: dev }
+          - { os: ubuntu-latest, cc: clang, cxx: clang++, preset: dev }
+          - { os: macos-latest, cc: clang, cxx: clang++, preset: dev }
           # An optimized build can expose undefined behavior that a debug build hides.
-          - { os: ubuntu-latest, cc: gcc, cxx: g++, build: Release, sanitize: "OFF" }
+          - { os: ubuntu-latest, cc: gcc, cxx: g++, preset: release }
     env:
       CC: ${{ matrix.cc }}
       CXX: ${{ matrix.cxx }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Configure
-        run: >
-          cmake -S . -B build
-          -DCMAKE_BUILD_TYPE=${{ matrix.build }}
-          -DMQTT_CODEC_SANITIZE=${{ matrix.sanitize }}
-          -DMQTT_CODEC_BUILD_FUZZER=ON
+        run: cmake --preset ${{ matrix.preset }}
       - name: Build
-        run: cmake --build build --parallel
+        run: cmake --build --preset ${{ matrix.preset }} --parallel
+      # Runs the spec suite, the C smoke test, and the C consumer builds.
       - name: Run the tests
-        run: ctest --test-dir build --output-on-failure
+        run: ctest --preset ${{ matrix.preset }}
       - name: Run the fuzz targets with the standalone driver
         run: |
-          ./build/mqtt_codec_fuzz --iterations 200000 --seed 1
-          ./build/mqtt_codec_round_trip_fuzz --iterations 200000 --seed 1
+          ./build/${{ matrix.preset }}/mqtt_codec_fuzz --iterations 200000 --seed 1
+          ./build/${{ matrix.preset }}/mqtt_codec_round_trip_fuzz --iterations 200000 --seed 1
+
+  c-only:
+    name: C compiler only (${{ matrix.cc }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        cc: [gcc, clang]
+    env:
+      CC: ${{ matrix.cc }}
+    steps:
+      - uses: actions/checkout@v7
+      # The preset sets CMAKE_CXX_COMPILER to "false", so any step that needs a C++ compiler fails.
+      - name: Configure
+        run: cmake --preset c-only
+      - name: Build
+        run: cmake --build --preset c-only --parallel
+      - name: Run the C checks
+        run: ctest --preset c-only
 
   coverage:
     name: Spec coverage
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Check that every normative statement has a test or a reason
         run: python3 tests/spec/coverage/check.py
 
@@ -57,25 +73,24 @@ jobs:
       CC: clang
       CXX: clang++
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Install the libFuzzer runtime
         run: sudo apt-get update && sudo apt-get install -y clang libclang-rt-dev
       - name: Write the seed corpus with the standalone driver
         run: |
-          cmake -S . -B seeds -DMQTT_CODEC_BUILD_TESTS=OFF -DMQTT_CODEC_BUILD_FUZZER=ON
-          cmake --build seeds --parallel --target ${{ matrix.target }}
+          cmake --preset release
+          cmake --build --preset release --parallel --target ${{ matrix.target }}
           mkdir corpus
-          ./seeds/${{ matrix.target }} --write-corpus corpus
+          ./build/release/${{ matrix.target }} --write-corpus corpus
       - name: Build with libFuzzer
         run: |
-          cmake -S . -B build -DCMAKE_BUILD_TYPE=RelWithDebInfo -DMQTT_CODEC_BUILD_TESTS=OFF \
-            -DMQTT_CODEC_BUILD_FUZZER=ON -DMQTT_CODEC_LIBFUZZER=ON -DMQTT_CODEC_SANITIZE=ON
-          cmake --build build --parallel --target ${{ matrix.target }}
+          cmake --preset libfuzzer
+          cmake --build --preset libfuzzer --parallel --target ${{ matrix.target }}
       - name: Fuzz for 5 minutes
-        run: ./build/${{ matrix.target }} -max_total_time=300 -timeout=10 -artifact_prefix=crash- corpus
+        run: ./build/libfuzzer/${{ matrix.target }} -max_total_time=300 -timeout=10 -artifact_prefix=crash- corpus
       - name: Keep the failing input
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.target }}-crash
           path: crash-*

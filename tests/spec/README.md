@@ -1,6 +1,6 @@
 # Specification tests
 
-These tests check the codec against the MQTT 5.0 and MQTT 3.1.1 specifications. They use only the public API in `src/mqtt_codec.h`, so a refactor of the internals cannot break them.
+These tests check the codec against the MQTT 5.0 and MQTT 3.1.1 specifications. They use only the public API in `include/mqtt_codec/mqtt_codec.h`, so a refactor of the internals cannot break them.
 
 ## Layout
 
